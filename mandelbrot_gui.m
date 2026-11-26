@@ -334,7 +334,6 @@ function mandelbrot_gui
         zoom_frac = 10^(-15 / 1800);
         n_zooms = 50;
 
-        frames_written = 0;
         video = VideoWriter('movie', 'MPEG-4');
         video.FrameRate = 30;
         open(video);
@@ -344,7 +343,6 @@ function mandelbrot_gui
             frames(zoom_iter) = im2frame(mat2im(generate_frame( ...
                 zoom_frac^(zoom_iter - 1) * initial_width, center, resolution, depth_levels, ...
                 log_colour, computation_mode), cmap));
-            frames_written = frames_written + 1
         end
         toc;
         writeVideo(video, frames)

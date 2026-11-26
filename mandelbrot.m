@@ -9,8 +9,8 @@
 %   callbacks. In 'movie' mode it hides the figure, renders n_zooms frames in a parfor
 %   loop, each zoom_frac times the width of the one before, starting from initial_width,
 %   colours them with mat2im using the global cmap, and writes them to movie.mp4 in the
-%   current folder at 30 frames per second. It prints frames_written after every frame
-%   and the elapsed time at the end, and opens a waitbar that is never advanced.
+%   current folder at 30 frames per second. It prints the elapsed time at the end,
+%   and opens a waitbar that is never advanced.
 %
 %   As written, both modes pass max_depth to generate_frame where it expects log_colour,
 %   so every later argument lands one slot late (computation_mode receives log_colour)
@@ -79,7 +79,6 @@ elseif strcmp(app_mode, 'movie')
     zoom_frac = 10^(-15 / 1800);
     n_zooms = 50;
 
-    frames_written = 0;
     video = VideoWriter('movie', 'MPEG-4');
     video.FrameRate = 30;
     open(video);
@@ -90,11 +89,10 @@ elseif strcmp(app_mode, 'movie')
         frames(zoom_iter) = im2frame(mat2im(generate_frame( ...
             zoom_frac^(zoom_iter - 1) * initial_width, center, resolution, depth_levels, ...
             max_depth, log_colour, computation_mode), cmap));
-        frames_written = frames_written + 1
         %disp(frames_written)
         %waitbar(frames_written/n_zooms)
     end
-    toc
+    toc  % no semicolon on purpose: prints the elapsed time
     writeVideo(video, frames)
     close(video);
     close(progress_bar)

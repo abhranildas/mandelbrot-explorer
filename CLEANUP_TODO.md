@@ -39,7 +39,7 @@ Work continues around each of these; the item each one blocks stays open until i
 </details>
 
 <details style="margin:0.7em 0 0.7em 1.5em">
-<summary><h3 style="display:inline; margin:0; font-size:1.05em">🚧 0.2 · Stage 2 · Hygiene</h3></summary>
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">✅ 0.2 · Stage 2 · Hygiene</h3></summary>
 
 <div style="margin-left:1.5em">
 
@@ -52,7 +52,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [x] **0.2.0.** Extend the golden harness to cover every tranche that has a callable entry point.
 - [x] **0.2.1.** Compute core (same files as 0.1.2). Known candidates: the two `mp.Digits(...)` calls in `generate_frame.m`'s variable-precision block carry no `;` (reachable only with Advanpix installed, B2.4).
 - [x] **0.2.2.** Explore-mode callbacks (same files as 0.1.3). Known candidates: missing semicolons at `explore_click.m:10` and `:12`.
-- [ ] **0.2.3.** User-facing drivers (same files as 0.1.4). Known candidates: `frames_written = frames_written + 1` inside both `parfor` loops prints to the console and is never read (`mandelbrot.m:93`, `mandelbrot_gui.m:347`) — an unused assignment, and also the only reduction variable in either loop.
+- [x] **0.2.3.** User-facing drivers (same files as 0.1.4). Known candidates: `frames_written = frames_written + 1` inside both `parfor` loops prints to the console and is never read (`mandelbrot.m:93`, `mandelbrot_gui.m:347`) — an unused assignment, and also the only reduction variable in either loop.
 
 </div>
 
@@ -85,6 +85,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [ ] 🟡 **O3.2.** [`-mechanical`] `.gitignore` additions: `*.avi` (currently only `movie.avi`), `*.mj2`, `*.mat` caches, `slprj/`, `codegen/`, `*.mex*`, `resources/project/` if a MATLAB Project is added.
 - [ ] 🟡 **O3.3.** [`stage3`] Remotes: there are both `origin` (abhranildas) and `upstream` (adownard). Decide which is canonical and say so in the README.
 - [ ] 🟡 **O3.4.** [`-mechanical`] The `mandelbrot_gui` window title is still `'Preliminary Mandelbrot App'` (`fig.Name`), from before step 0.1.1 renamed `preliminaryApp`. Retitle it, e.g. `'Mandelbrot Explorer'`. A string-literal change, so not Stage 1; marginal, and best done with O2.1 once the surviving GUI is known. Found in step 0.1.4.
+- [ ] 🟡 **O3.5.** [`-mechanical`] `mandelbrot_gui.m` assigns 15 `uicontrol` handles it never reads (`checkcode` NASGU at lines 99, 104, 114, 119, 153, 163, 178, 184, 193, 198, 204, 209, 215, 220, 226). Either drop the unused left-hand side so each is a bare `uicontrol(...)` call, or leave them as documentation of what each control is; several are named by the commented-out block T11. Not a Stage 2 deletion, since the right-hand side must still run. Marginal, and best done with O2.1 once the surviving GUI is known. Found in step 0.2.3.
 
 </div>
 
@@ -704,6 +705,45 @@ golden_harness replay: all 12 entries identical
 ```
 
 **New findings.** None.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">Step 3 — user-facing drivers</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Tranche 0.2.3: `mandelbrot.m` and `mandelbrot_gui.m`. Neither has a callable entry point without a live figure (and every launch path is broken, B2.1–B2.8), so this tranche is verified by pattern check and canonical diff only; the golden replay below is a regression guard on the unchanged compute core.
+
+**Pattern 4, unused assignments flagged by `checkcode`: one hit, fixed.** `frames_written = 0;` and `frames_written = frames_written + 1` (no `;`) in both movie loops were deleted: `mandelbrot.m:82` and `:93`, `mandelbrot_gui.m:337` and `:347`. In the GUI `checkcode` flagged them: `347: NASGU Value assigned to variable might be unused.` and `347: PFRUS The reduction variable 'frames_written' might not be used after the PARFOR loop.` (37 messages before, 35 after; both gone). In the script `checkcode` is silent, because a script's variables stay in the base workspace, but the variable is never read in live code: its only other mentions are in the commented-out block T5 (`%disp(frames_written)`, `%waitbar(...)`, left alone as an *unfinished* verdict). Deleting both statements also removes the only `parfor` reduction variable in either loop, so both loops now write only sliced output. The `mandelbrot.m` help block said the script "prints frames_written after every frame"; that sentence was trimmed to the elapsed time (comment-only, invisible to `canon`). **Not deleted: 15 other `NASGU` messages in `mandelbrot_gui.m`** (lines 99, 104, 114, 119, 153, 163, 178, 184, 193, 198, 204, 209, 215, 220, 226): the handle variables `explore_mode`, `movie_mode`, `color_mode_bright`, `color_mode_smooth`, `plus_i_text`, `zoom_level_text`, `resolution_input`, `resolution_text`, `color_map`, `color_map_text`, `color_levels`, `color_levels_text`, `max_depth_input`, `max_depth_text`, `gpu_mode`. Their right-hand sides are `uicontrol(...)` calls whose side effect, creating the control, is the point, so removing the assignment would turn `x = uicontrol(...)` into `uicontrol(...)`: a rewrite of the line rather than the deletion of a provably unused statement, outside the whitelist. Several names are also what the commented-out block T11 (verdict *alternative*) refers to. Recorded as 🟡 O3.5, not acted on.
+
+**Pattern 1, missing suppressing semicolons: no suppression needed; one deliberate print documented.** `mandelbrot.m:97` `toc` has no `;` on purpose, since it prints the elapsed time and nothing else does: a comment saying so was added (`toc  % no semicolon on purpose: prints the elapsed time`). Checked and not targets, because none displays anything with no output requested: `figure(...)`, `show_frame(...)` and `show_frame(generate_frame(...))` calls (the function has no output), `tic`, `writeVideo(video, frames)`, `close(progress_bar)`, `movegui`, `open(video)`. The two `frames_written = ...` lines without `;` went with pattern 4. `mandelbrot_gui.m:349` `toc;` already has a `;`, so it suppresses the elapsed time that the script prints; a difference between the two files, noted here and not changed. `display(get_color_mode);` carries a `;` and is O1.2. **Pattern 2, `find` to logical indexing: none found.** No `find(` in either file. **Pattern 3, unpreallocated growth in a loop: none found, with one judged non-target.** `frames(zoom_iter) = im2frame(...)` in both `parfor` loops (`mandelbrot.m:90`, `mandelbrot_gui.m:342`) is a sliced output indexed by the loop variable, the standard `parfor` form that MATLAB itself allocates; `checkcode` raises no `AGROW`; and preallocating it would mean building a struct array with `im2frame`'s field layout by hand, which no runtime check here can verify. No other loop grows an array.
+
+**Canonical-diff evidence.** Baseline: HEAD (`0c6e9a9`, the previous tranche's commit), each file copied out with `git show HEAD:<path>` into a scratch directory outside the repo; `canon(old)` and `canon(new)` compared with `diff`. Every differing line is an unused-assignment deletion; there is no other difference, so the added `toc` comment (invisible to `canon`) and the help-text edit changed nothing:
+
+```
+--- mandelbrot
+25d24
+<     frames_written = 0;
+33d31
+<         frames_written = frames_written + 1
+--- mandelbrot_gui
+81d80
+<         frames_written = 0;
+88d86
+<             frames_written = frames_written + 1
+```
+
+**Golden output.** Verbatim, MATLAB R2024a (24.1.0.2537033):
+
+```
+golden_harness replay: all 12 entries identical
+24.1.0.2537033 (R2024a)
+```
+
+**New findings.** 🟡 O3.5 (see section 0.3). `mandelbrot_gui.m`'s `toc;` suppresses the elapsed time that `mandelbrot.m`'s `toc` prints; not recorded as a bug, as it only affects what is printed to the console. No new bug or optimization.
 
 </div>
 
