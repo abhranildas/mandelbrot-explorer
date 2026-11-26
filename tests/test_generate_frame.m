@@ -6,10 +6,13 @@ classdef test_generate_frame < mandelbrot_test_case
 %   frames whose every pixel escapes. interior_pixels_stay_nan and its GPU twin check
 %   that pixels that never escape come back NaN, and frame_inside_set_returns and its
 %   GPU twin that a frame wholly inside the set comes back all NaN once the search for
-%   an escape reaches its hard cap. GPU tests need canUseGPU() and are filtered without
-%   it. Frames are a few dozen pixels, so the class runs in seconds.
+%   an escape reaches its hard cap. deep_zoom_without_advanpix checks that a frame
+%   below a width of 1e-11 falls back to double, with one warning, when Advanpix mp is
+%   not installed, and is filtered when it is. GPU tests need canUseGPU() and are
+%   filtered without it. Frames are a few dozen pixels, so the class runs in seconds.
 %
-% See also GENERATE_FRAME, FRAME_GRID, TEST_ESCAPE_DEPTH, MANDELBROT_TEST_CASE
+% See also GENERATE_FRAME, FRAME_GRID, TEST_ESCAPE_DEPTH, MANDELBROT_TEST_CASE,
+%          USE_MULTIPRECISION
 
     properties (Constant)
         % a frame wholly outside the set, above the real axis, so every pixel escapes
@@ -129,13 +132,20 @@ classdef test_generate_frame < mandelbrot_test_case
         end
 
         function deep_zoom_without_advanpix(test_case)
-            pending_bug(test_case, 'B2.4', ...
-                'below a width of 1e-11, generate_frame falls back to double without mp');
-            test_case.assumeFalse(exist('mp', 'class') == 8, ...
+            % Below a width of 1e-11 without Advanpix mp, the frame is computed in
+            % double, with one warning per session: the second frame is warning-free.
+            test_case.assumeTrue(isempty(which('mp')), ...
                 'Advanpix mp is installed, so the fallback cannot be exercised.');
-            depth_map = generate_frame(1e-12, -0.75 + 0.1i, [6, 4], 50, false, 'cpu');
+            clear('use_multiprecision');  % reset its once-per-session warning
+            test_case.addTeardown(@clear, 'use_multiprecision');
+            frame = {1e-12, -0.75 + 0.1i, [6, 4], 50, false, 'cpu'};
+            depth_map = test_case.verifyWarning(@() generate_frame(frame{:}), ...
+                'use_multiprecision:no_advanpix');
             test_case.verifyClass(depth_map, 'double');
             test_case.verifyEqual(size(depth_map), [4, 6]);
+            test_case.verifyTrue(all(isfinite(depth_map(:)) | isnan(depth_map(:))));
+            test_case.verifyFalse(all(isnan(depth_map(:))), 'frame should have escapes');
+            test_case.verifyWarningFree(@() generate_frame(frame{:}));
         end
     end
 end

@@ -11,7 +11,10 @@
 %   colours them with depth_to_rgb using the global cmap, and writes them to movie.mp4
 %   in the current folder at 30 frames per second. It prints the elapsed time at the
 %   end, and opens a waitbar that is never advanced. Without the Parallel Computing
-%   Toolbox the parfor loop still runs, one frame after another in the client.
+%   Toolbox the parfor loop still runs, one frame after another in the client. Every
+%   frame after the first is narrower than 1e-11, so without the Advanpix toolbox it is
+%   computed in double and pixelates, with one warning per parfor worker
+%   (USE_MULTIPRECISION).
 %
 %   In 'movie' mode cmap is never set, since only show_frame sets it, so the movie
 %   fails (B2.8). The script changes two root graphics defaults (DefaultFigureWindowStyle,

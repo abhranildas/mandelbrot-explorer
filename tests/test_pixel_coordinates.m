@@ -7,7 +7,8 @@ classdef test_pixel_coordinates < mandelbrot_test_case
 %   their previous values when it ends. The core must invert FRAME_GRID: at every grid
 %   point it returns that point, to within a few rounding steps, and at the centre pixel
 %   of an odd-sized frame it returns the frame centre exactly (B1.3). A frame one pixel
-%   wide or tall maps every position in that direction to its one grid point.
+%   wide or tall maps every position in that direction to its one grid point. Below a
+%   width of 1e-11 without Advanpix mp, both stay double and warn once per session.
 %
 % See also COMPLEX_AT_PIXEL, PIXEL_TO_COMPLEX, FRAME_GRID, MANDELBROT_TEST_CASE
 
@@ -73,6 +74,32 @@ classdef test_pixel_coordinates < mandelbrot_test_case
             z = complex_at_pixel((resolution + 1) / 2, center, width, resolution);
             test_case.verifyEqual(real(z), real(center));
             test_case.verifyEqual(imag(z), imag(center));
+        end
+
+        function deep_zoom_without_advanpix(test_case)
+            % Below a width of 1e-11 without Advanpix mp, both stay double, with one
+            % warning per session, and the wrapper leaves the global center double.
+            test_case.assumeTrue(isempty(which('mp')), ...
+                'Advanpix mp is installed, so the fallback cannot be exercised.');
+            clear('use_multiprecision');  % reset its once-per-session warning
+            test_case.addTeardown(@clear, 'use_multiprecision');
+            center = -0.743643887037151 + 0.131825904205330i;
+            width = 1e-13;
+            resolution = [7, 5];
+            set_frame_globals(test_case, center, width, resolution);
+            z = test_case.verifyWarning( ...
+                @() complex_at_pixel((resolution + 1) / 2, center, width, resolution), ...
+                'use_multiprecision:no_advanpix');
+            test_case.verifyClass(z, 'double');
+            test_case.verifyEqual(z, center);
+            [x, y] = frame_grid(center, width, resolution);
+            z_corner = test_case.verifyWarningFree( ...
+                @() pixel_to_complex(resolution));
+            test_case.verifyEqual(z_corner, complex(x(end), y(end)), ...
+                'AbsTol', 8 * eps(abs(center) + width));
+            center_now = get_frame_globals();
+            test_case.verifyClass(center_now, 'double');
+            test_case.verifyEqual(center_now, center);
         end
 
         function thin_frame_maps_to_its_grid(test_case, thin_frame)

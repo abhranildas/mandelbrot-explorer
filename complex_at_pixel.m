@@ -23,6 +23,8 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
 %   of both of its rows. Below a width of 1e-11, center is converted to Advanpix
 %   multiprecision (mp) locally, so the result is an mp value; the offset from the
 %   centre stays double, which is ample for a distance of under one frame width.
+%   Without Advanpix, USE_MULTIPRECISION warns once per session and the result stays
+%   double.
 %
 % Inputs
 %   pixel_coords  [x y] position in the frame, pixels, as the axes' CurrentPoint gives
@@ -33,9 +35,9 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
 % Output
 %   complex_coords  complex scalar, complex-plane units
 %
-% See also PIXEL_TO_COMPLEX, FRAME_GRID, GENERATE_FRAME
+% See also PIXEL_TO_COMPLEX, FRAME_GRID, GENERATE_FRAME, USE_MULTIPRECISION
 
-    if log10(width) < -11
+    if use_multiprecision(width)
         center = mp(center);
     end
     columns = resolution(1);

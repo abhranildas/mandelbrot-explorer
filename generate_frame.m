@@ -18,8 +18,10 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   frame whose first escape is found still runs on to m + depth_levels - 1, even past
 %   the cap. A wholly interior frame pays for all 10001 steps on every pixel.
 %   Below a width of 1e-11 the frame is computed in Advanpix multiprecision
-%   (mp), with more digits the deeper the zoom. The point each pixel stands for is
-%   defined by FRAME_GRID.
+%   (mp), with more digits the deeper the zoom, if that toolbox is installed. Without
+%   it, USE_MULTIPRECISION warns once per session (identifier
+%   use_multiprecision:no_advanpix) and the frame is computed in double, which
+%   pixelates at this depth. The point each pixel stands for is defined by FRAME_GRID.
 %
 %   The GPU path needs the Parallel Computing Toolbox and a supported GPU. If
 %   computation_mode is 'gpu' but canUseGPU() is false, it warns (identifier
@@ -43,7 +45,7 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %              them from the shallowest escapes: SHOW_FRAME and DEPTH_TO_RGB draw them
 %              in their own colour, black.
 %
-% See also FRAME_GRID, ESCAPE_DEPTH, PIXEL_TO_COMPLEX, SHOW_FRAME
+% See also FRAME_GRID, ESCAPE_DEPTH, PIXEL_TO_COMPLEX, SHOW_FRAME, USE_MULTIPRECISION
 
     if nargin < 7 || isempty(min_depth)
         min_depth = 0;
@@ -52,7 +54,7 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
     max_search_depth = 1e4;
 
     % variable precision
-    if log10(width) < -11
+    if use_multiprecision(width)
         if log10(width) > -33
             mp.Digits(34);  % optimized quad precision
         else
