@@ -4,19 +4,22 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %
 %   Each test launches mandelbrot_gui itself, since its callbacks are nested functions
 %   that only the GUI can reach, and hides its figure straight away. The launch must open
-%   exactly one figure, undocked and resolution pixels in size whatever the root default
-%   WindowStyle (B2.12). A control is driven by calling its callback the way MATLAB
-%   would, with a synthetic event, rather than by clicking it. Every global the GUI
-%   writes is restored, and every figure the launch opened is closed, when each test
-%   ends. GO! is never pressed: it would render full-size frames, open a parallel pool
-%   for its parfor loop, and write movie.mp4 to the current folder, so the movie centre,
-%   zoom level and movie time are tested up to what GO! reads, and the frame widths GO!
-%   takes from them by TEST_MOVIE_WIDTHS. The GPU checkbox's tick is tested only where
-%   canUseGPU() is true; its disabled state is tested everywhere, by putting a temporary
-%   canUseGPU that returns false first on the path. Whether the screen can hold a
-%   resolution menu entry's frame one pixel per pixel depends on the screen, so for each
-%   entry the test accepts either a 1:1 frame with no warning or a scaled-down one with
-%   mandelbrot_gui:frame_exceeds_screen, and checks the layout either way.
+%   exactly one figure, undocked whatever the root default WindowStyle (B2.12), and
+%   sized to hold the frame, resolution pixels, above the control row (B2.27). The
+%   row's layout is checked by each control's text Extent and by overlaps in figure
+%   pixels, which depend on the font MATLAB draws with here. A control is driven by
+%   calling its callback the way MATLAB would, with a synthetic event, rather than by
+%   clicking it. Every global the GUI writes is restored, and every figure the launch
+%   opened is closed, when each test ends. GO! is never pressed: it would render
+%   full-size frames, open a parallel pool for its parfor loop, and write movie.mp4 to
+%   the current folder, so the movie centre, zoom level and movie time are tested up to
+%   what GO! reads, and the frame widths GO! takes from them by TEST_MOVIE_WIDTHS. The
+%   GPU checkbox's tick is tested only where canUseGPU() is true; its disabled state is
+%   tested everywhere, by putting a temporary canUseGPU that returns false first on the
+%   path. Whether the screen can hold a resolution menu entry's frame one pixel per pixel
+%   depends on the screen, so for each entry the test accepts either a 1:1 frame with no
+%   warning or a scaled-down one with mandelbrot_gui:frame_exceeds_screen, and checks
+%   the layout either way.
 %
 % See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS, MANDELBROT_TEST_CASE
 
@@ -373,15 +376,15 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         function centre_boxes_fit_full_precision(test_case)
             % In both modes, both centre boxes must be wide enough for the longest text
             % FORMAT_COORDINATE writes at 17 significant digits, negative, in fixed point
-            % or with an exponent (B2.26); and widening them must not make two visible
-            % controls overlap, beyond those drawn over the Colours group (B2.27).
+            % or with an exponent (B2.26); and with that text in them, no two visible
+            % controls may overlap, the Colours group included, nor cover the frame
+            % (B2.27).
             global show_x_center show_y_center
             % each written with all 17 digits, 19 to 23 characters
             values = [-0.88888888888888884, -0.77777777777777779, -1.9999999999999998, ...
                 -0.00012345678901234567, -0.00088888888888888893, -1.2345678901234568e-05];
             fig = start_gui(test_case);
             group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
-            colours = findall(fig, 'Type', 'uibuttongroup', 'Title', 'Colours');
             for app_mode = {'Explore', 'Movie'}
                 select_button(fig, group, app_mode{1});
                 drawnow
@@ -394,22 +397,35 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                             text, box.Style, box.Position(1:2)));
                     end
                 end
+                verify_row_layout(test_case, fig, [app_mode{1}, ', 17 digits']);
+            end
+            select_button(fig, group, 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
+        end
 
-                controls = [findall(fig, 'Type', 'uicontrol', 'Visible', 'on'); ...
-                    findall(fig, 'Type', 'uibuttongroup', 'Visible', 'on')];
-                controls = controls(arrayfun(@(h) h ~= colours && h.Parent ~= colours, ...
-                    controls));
-                for i = 1:numel(controls)
-                    for j = i + 1:numel(controls)
-                        if controls(i).Parent == controls(j) || controls(j).Parent == controls(i)
-                            continue  % a radio button inside its own group
-                        end
-                        test_case.verifyEqual(rectint(getpixelposition(controls(i), true), ...
-                            getpixelposition(controls(j), true)), 0, sprintf( ...
-                            '%s: the %s at [%g %g] overlaps the %s at [%g %g]', app_mode{1}, ...
-                            controls(i).Type, controls(i).Position(1:2), controls(j).Type, ...
-                            controls(j).Position(1:2)));
-                    end
+        function control_row_is_readable_and_clear_of_the_frame(test_case)
+            % At launch, and at the smallest and the largest resolution entries, in both
+            % modes: every visible label, button and box is at least as big as its text,
+            % no two visible controls overlap, the Colours group included, and none
+            % covers the frame, which sits above the row (B2.27).
+            fig = start_gui(test_case);
+            group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
+            menu = find_control(fig, 'set_resolution');
+            labels = menu.String;
+            pixels = cellfun(@(label) prod(sscanf(label, '%dx%d')), labels);
+            [~, smallest] = min(pixels);
+            [~, largest] = max(pixels);
+            states = {'launch', 0; labels{smallest}, smallest; labels{largest}, largest};
+            for row = states'
+                [state, entry] = row{:};
+                if entry > 0
+                    menu.Value = entry;
+                    fire_capturing_warning(fig, menu);  % the largest may not fit the screen
+                end
+                for app_mode = {'Explore', 'Movie'}
+                    select_button(fig, group, app_mode{1});
+                    drawnow
+                    verify_row_layout(test_case, fig, [state, ', ', app_mode{1}]);
                 end
             end
             select_button(fig, group, 'Explore');
@@ -481,8 +497,14 @@ function fig = start_gui(test_case)
     test_case.assertSize(fig, [1, 1], 'no figure with a button-down callback');
     fig.Visible = 'off';
     test_case.verifyEqual(fig.WindowStyle, 'normal', 'the GUI figure is undocked (B2.12)');
+    % the frame, one pixel per pixel, above the control row, centred across (B2.27)
     position = getpixelposition(fig);
-    test_case.verifyEqual(position(3:4), resolution, 'the GUI figure size, pixels (B2.12)');
+    shown = getpixelposition(fig.CurrentAxes);
+    row = control_row(fig);
+    test_case.verifyEqual(position(3:4), [max(resolution(1), row(1)), resolution(2) + row(2)], ...
+        'the GUI figure size, pixels: the frame above the control row');
+    test_case.verifyEqual(shown, [floor((position(3) - resolution(1)) / 2) + 1, row(2) + 1, ...
+        resolution], 'AbsTol', 1e-6, 'the axes, pixels: the frame above the control row');
 end
 
 function select_button(fig, group, label)
@@ -535,10 +557,10 @@ function warning_id = fire_capturing_warning(fig, control)
 end
 
 function verify_frame_fits_figure(test_case, fig, label, warning_id)
-% VERIFY_FRAME_FITS_FIGURE  The axes must show the frame one pixel per pixel, centred in
-%   the figure, or, if the callback warned that the screen cannot hold it, scaled down
-%   with its aspect ratio kept; every control must lie on the figure, and every radio
-%   button inside its group.
+% VERIFY_FRAME_FITS_FIGURE  The axes must show the frame one pixel per pixel, above the
+%   control row and centred in the rest of the figure, or, if the callback warned that
+%   the screen cannot hold it, scaled down with its aspect ratio kept; every control
+%   must lie on the figure, and every radio button inside its group.
     global resolution
     window = getpixelposition(fig);
     shown = getpixelposition(fig.CurrentAxes);
@@ -551,8 +573,11 @@ function verify_frame_fits_figure(test_case, fig, label, warning_id)
         test_case.verifyEqual(shown(3) / shown(4), resolution(1) / resolution(2), ...
             'RelTol', 2 / min(shown(3:4)), [label, ': aspect ratio kept']);
     end
-    margins = [shown(1:2) - 1; window(3:4) - shown(1:2) - shown(3:4) + 1];
-    test_case.verifyGreaterThanOrEqual(margins, -1e-6, [label, ': axes inside the figure']);
+    % left and below, then right and above, in the figure less the control row (B2.27)
+    row = control_row(fig);
+    margins = [shown(1:2) - 1 - [0, row(2)]; window(3:4) - shown(1:2) - shown(3:4) + 1];
+    test_case.verifyGreaterThanOrEqual(margins, -1e-6, ...
+        [label, ': axes inside the figure, above the control row']);
     test_case.verifyLessThanOrEqual(abs(diff(margins)), 1 + 1e-6, [label, ': axes centred']);
     children = allchild(fig);
     controls = children(ismember(get(children, 'Type'), {'uicontrol', 'uibuttongroup'}));
@@ -578,6 +603,69 @@ function verify_frame_fits_figure(test_case, fig, label, warning_id)
                 sprintf('%s: %s inside its group', label, button.String));
         end
     end
+end
+
+function row = control_row(fig)
+% CONTROL_ROW  The control row's size, [width height] in pixels: the right and top edges
+%   of fig's controls and button groups, hidden ones included, in figure pixels.
+    children = allchild(fig);
+    controls = children(ismember(get(children, 'Type'), {'uicontrol', 'uibuttongroup'}));
+    row = [0, 0];
+    for control = controls'
+        box = getpixelposition(control);
+        row = max(row, box(1:2) + box(3:4) - 1);
+    end
+end
+
+function verify_row_layout(test_case, fig, label)
+% VERIFY_ROW_LAYOUT  In fig as it is now, every visible label, button and box must be at
+%   least as wide and as tall as its text's Extent, a radio button or checkbox with 16
+%   pixels more across for its glyph (the menus are left out: B2.32); no two visible
+%   controls or button groups may overlap, except a radio button and its own group; and
+%   no control or group may overlap the frame's axes (B2.27).
+    glyph = 16;  % a radio button's or checkbox's glyph and the gap beside it, pixels
+    controls = [findall(fig, 'Type', 'uicontrol', 'Visible', 'on'); ...
+        findall(fig, 'Type', 'uibuttongroup', 'Visible', 'on')];
+    test_case.assertNotEmpty(controls, [label, ': controls on screen']);
+    boxes = cell2mat(arrayfun(@(h) getpixelposition(h, true), controls, ...
+        'UniformOutput', false));
+    names = arrayfun(@control_name, controls, 'UniformOutput', false);
+    for k = 1:numel(controls)
+        control = controls(k);
+        if isprop(control, 'Style') && ~strcmp(control.Style, 'popupmenu')
+            needed = control.Extent(3:4);
+            if any(strcmp(control.Style, {'radiobutton', 'checkbox'}))
+                needed(1) = needed(1) + glyph;
+            end
+            test_case.verifyLessThanOrEqual(needed, control.Position(3:4), sprintf( ...
+                '%s: the %s is smaller than its text', label, names{k}));
+        end
+    end
+    for i = 1:numel(controls)
+        for j = i + 1:numel(controls)
+            if controls(i).Parent == controls(j) || controls(j).Parent == controls(i)
+                continue  % a radio button inside its own group
+            end
+            test_case.verifyEqual(rectint(boxes(i, :), boxes(j, :)), 0, sprintf( ...
+                '%s: the %s overlaps the %s', label, names{i}, names{j}));
+        end
+    end
+    frame = getpixelposition(fig.CurrentAxes);
+    for k = find(arrayfun(@(h) h.Parent == fig, controls))'
+        test_case.verifyEqual(rectint(boxes(k, :), frame), 0, sprintf( ...
+            '%s: the %s covers the frame', label, names{k}));
+    end
+end
+
+function name = control_name(control)
+% CONTROL_NAME  A control or button group, for a message: its style or type, its text or
+%   title, and its position in figure pixels.
+    if isprop(control, 'Style')
+        name = sprintf('%s "%s"', control.Style, strjoin(cellstr(control.String), '|'));
+    else
+        name = sprintf('button group "%s"', control.Title);
+    end
+    name = sprintf('%s at %s', name, mat2str(round(getpixelposition(control, true), 1)));
 end
 
 function check_click_zooms(test_case, fig, label)
