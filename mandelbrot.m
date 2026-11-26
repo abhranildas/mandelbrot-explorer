@@ -65,7 +65,6 @@ zoom_rect_frac = .2;  % frame fraction occupied by magnifying rectangle
 
 figure('Position', [100, 100, resolution(1), resolution(2)], 'Pointer', 'crosshair')
 set(gca, 'position', [0, 0, 1, 1]);
-%global location
 
 if strcmp(app_mode, 'explore')
     zoom_rect_size = zoom_rect_frac * resolution;
@@ -85,7 +84,6 @@ elseif strcmp(app_mode, 'movie')
     progress_bar = waitbar(0, 'Creating movie...');
     tic
     parfor zoom_iter = 1:n_zooms
-        %zoom_iter
         frames(zoom_iter) = im2frame(depth_to_rgb(generate_frame( ...
             zoom_frac^(zoom_iter - 1) * initial_width, center, resolution, depth_levels, ...
             max_depth, log_colour, computation_mode), cmap));

@@ -49,7 +49,6 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         % generate complex grid within frame:
         [x_grid, y_grid] = meshgrid(linspace(left, right, resolution(1)), ...
             linspace(top, bottom, resolution(2)));
-        %[X,Y]=meshgrid(linspace(mp(left),mp(right),resolution(1)),linspace(mp(top),mp(bottom),resolution(2)));
         c_grid = complex(x_grid, y_grid);
 
         % initiate arrays:

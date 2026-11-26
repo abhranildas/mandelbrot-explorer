@@ -50,6 +50,5 @@ function explore_click()
     end
     depth_map = generate_frame(width, center, resolution, depth_levels, log_colour, ...
         computation_mode, min_depth);
-    %D=D*depth_levels/max(D(:))+1;
     show_frame(depth_map);
 end
