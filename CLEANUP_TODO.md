@@ -1,0 +1,491 @@
+# Repo-wide cleanup plan
+
+- ✅ done
+- ☑️ provisionally done (every 🔴 item done)
+- 🚧 in progress
+- ⬜ not started
+
+---
+
+## ❓ Waiting on your input
+
+Work continues around each of these; the item each one blocks stays open until it's answered. Where a reasonable default existed, it was taken and is listed here so you can overrule it.
+
+- **Q1 — move the clone off Google Drive?** Drive sync can corrupt `.git`. Work is proceeding in place on branch `cleanup`; nothing is pushed.
+- **Q2 — defaults taken without sign-off** (overrule any): the scope exclusions in section 2; the file-rename map in section 3.1.1; the global renames `mode` → `app_mode`, `D` → `depth_map`, `magrect*` → `zoom_rect*`.
+
+---
+
+<details open>
+<summary><h2 style="display:inline; margin:0; font-size:1.15em">0. Status</h2></summary>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">🚧 0.1 · Stage 1 · Style</h3></summary>
+
+<div style="margin-left:1.5em">
+
+**Description.** Comments, header docs, whitespace, operator and bracket spacing, indentation, reflow, blank-line grouping, renames — file-local identifiers to snake_case, plus function and file names repo-wide in their own tranche — and triaging any commented-out code found in each tranche's files (verdict only, nothing deleted). Checked by `isequal` on a canonical AST fingerprint — no execution needed.
+
+**To-do.**
+
+- [x] **0.1.0.** Tooling: `canon`/`check_stage1`/`assert_rename_bijection`, golden-output harness (entry points in section 1), and the scope sign-off in section 2.
+- [ ] **0.1.1.** Function and file renames, repo-wide — the map in section 3.1.1, verified over every file.
+- [ ] **0.1.2.** Compute core: `generate_frame.m`, `pctdemo_processMandelbrotElement.m`, `convert_pixel_to_complex_coords.m` (93 lines) — sets in-file naming conventions, including the global-variable vocabulary.
+- [ ] **0.1.3.** Explore-mode callbacks: `explore_click.m`, `show_magrect_and_location.m`, `show_frame.m` (52 lines).
+- [ ] **0.1.4.** User-facing drivers: `mandelbrot.m`, `preliminaryApp.m` (400 lines).
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">⬜ 0.2 · Stage 2 · Hygiene</h3></summary>
+
+<div style="margin-left:1.5em">
+
+**Description.** Semicolon insertion, preallocation, `find`→logical indexing, deleting a provably unused assignment. Checked by a whitelisted-pattern diff **plus** a runtime golden-output match. A closed list of four: anything bigger is a Speed item (0.5), not a widening of this stage.
+
+**Status.** Only the compute core has a callable entry point; the GUI and callback tranches are pattern-check-only (section 1).
+
+**To-do.**
+
+- [ ] **0.2.0.** Extend the golden harness to cover every tranche that has a callable entry point.
+- [ ] **0.2.1.** Compute core (same files as 0.1.2).
+- [ ] **0.2.2.** Explore-mode callbacks (same files as 0.1.3). Known candidates: missing semicolons at `explore_click.m:10` and `:12`.
+- [ ] **0.2.3.** User-facing drivers (same files as 0.1.4). Known candidates: `frames_written=frames_written+1` inside both `parfor` loops prints to the console and is never read (`mandelbrot.m:46`, `preliminaryApp.m:284`) — an unused assignment, and also the only reduction variable in either loop.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">⬜ 0.3 · Stage 3 · Organize</h3></summary>
+
+<div style="margin-left:1.5em">
+
+**Description.** Signature changes, `arguments` blocks, merging duplicate functions, reordering statements, float/RNG-order changes, renaming a config struct field or a frozen `save`/`load` name, acting on the Stage 1 commented-out-code triage — not behaviour-preserving, done after Stage 1/2, and not Bugs (0.4) or Speed (0.5) even if a fix here happens to speed something up. **Rating:** 🔴 clear win, low risk · 🟠 real cost (design decision or wide call-site surface) · 🟡 marginal, defer — a joint call, not a formula. Id `O<tier>.<n>`, a flat sequence sorted by tier then discovery order, never renumbered. **Agent** in brackets: `-mechanical` = `matlab-cleanup-stage3-mechanical` (fix fully specified), `stage3` = `matlab-cleanup-stage3` (design decision or judgment left).
+
+**Status.** O2.1 (one entry point) gates most of the rest: O2.2–O2.4 and O3.1 are shaped by which GUI survives.
+
+**To-do.**
+
+- [ ] 🔴 **O1.1.** [`-mechanical`] Delete the dead and prototype files excluded from scope in section 2 (or move them to `archive/` if their history should stay visible): `simple_gui/` (the MathWorks GUIDE tutorial from 2002/2003, unrelated to this project); `mandelApp.m` + `.fig` and `mandelbrotApp.m` + `.fig` (broken GUIDE prototypes); `createColormapDropdown.m` (a standalone `surf(peaks)` snippet — fold colormap selection into the main app instead); `mandelbrot_parallel_test.m` (a benchmark copied from a MathWorks blog post — delete, or fix and move to `benchmarks/`). Clear win, and it dissolves B2.17–B2.20 and B3.3 outright.
+- [ ] 🔴 **O1.2.** [`-mechanical`] Remove the leftover `display(get_color_mode)` debug output at `preliminaryApp.m:306`. It is live code rather than commented-out code, so it is not covered by the Stage 1 triage.
+- [ ] 🔴 **O1.3.** [`-mechanical`] Add a `LICENSE` file for the project, and settle the two pieces of third-party code still in use: `mat2im.m` is from File Exchange (Rob Campbell, 2009) — replace it with built-ins, `ind2rgb(im2uint8(rescale(D)), cmap)` or similar, at its two call sites (`mandelbrot.m:45`, `preliminaryApp.m:283`), which also dissolves B2.9; `pctdemo_processMandelbrotElement.m` is a modified MathWorks example ("Copyright 2011 The MathWorks") — rewrite it as the project's own ~10-line kernel. Output-changing: recapture the golden reference deliberately.
+- [ ] 🔴 **O1.4.** [`-mechanical`] Write a README (currently just `# Mandelbrot`): what the explorer does with a screenshot, how to launch it, the controls (left/right click, modes), the minimum MATLAB release, and required vs optional toolboxes (Parallel Computing, Advanpix `mp`) with what degrades without each. Depends on O2.1 for "how to launch it".
+- [ ] 🔴 **O1.5.** <!-- one item per file/block cluster, generated from the Stage 1 triage table (section 3.1.4) once Stage 1 has run --> Act on the Stage 1 commented-out-code verdicts.
+- [ ] 🟠 **O2.1.** [`stage3`] Pick one GUI approach and one entry point. Today there are three competing ones and none fully works (section 2). GUIDE is deprecated and slated for removal. Options: port `preliminaryApp` to a `uifigure`-based app (App Designer `.mlapp`, or programmatic `uifigure` + `uigridlayout`) with a single entry function; or keep classic `figure`/`uicontrol` in one clean function file. Then delete whichever of `mandelbrot.m` / `preliminaryApp.m` loses. A real design decision for the user.
+- [ ] 🟠 **O2.2.** [`stage3`] Remove the global state. The main files share 23 distinct `global` names (`center`, `width`, `resolution`, `cmap`, `D`, …; Code Analyzer flags GVMIS / PFGV / TLEV). Stale state leaks between runs — `clear variables` at `mandelbrot.m:4` does **not** clear globals — and two windows at once are impossible. Hold the state in one struct or `handle` class and pass it explicitly. Wide call-site surface; shaped by O2.1. Dissolves B3.1.
+- [ ] 🟠 **O2.3.** [`stage3`] Separate computation from UI: `generate_frame` becomes a pure function (bounds, size, options) → depth array, and pixel↔complex conversion uses the same grid definition from one shared helper (the clean fix for B1.3). Makes the core unit-testable.
+- [ ] 🟠 **O2.4.** [`stage3`] Turn the configuration into inputs. Resolution, centre, initial width, depth levels and so on are hard-coded in two places with different values (`mandelbrot.m:9-18`, `preliminaryApp.m:16-25`). Use one defaults struct or name-value arguments with an `arguments` block (R2019b+).
+- [ ] 🟠 **O2.5.** [`stage3`] Make toolboxes optional and fail gracefully, so the core explorer runs on base MATLAB: Parallel Computing (`parfor`, `gpuArray`) — check `canUseGPU()` / `license('test','Distrib_Computing_Toolbox')` and fall back to `for` and CPU; Advanpix `mp` — optional, see B2.4; Image Processing (`imrect`, `show_frame.m:9`) — replace with a plain `rectangle` whose `'Position'` is updated on mouse move, or `drawrectangle`; Statistics (`nanmin`, "not recommended", `generate_frame.m:33`, `:58`) — `min(x, [], 'all', 'omitnan')`.
+- [ ] 🟠 **O2.6.** [`stage3`] Add `matlab.unittest` tests for the compute core: known points (`c = 0` and `c = -1` never escape; `c = 1` escapes after a known count; `c = 0.25 + ε` escapes slowly); a frame entirely inside the set returns within the iteration cap (regression test for B2.3); CPU and GPU give identical depth arrays (skip when `~canUseGPU`); pixel → complex → pixel round-trips at the grid points; `generate_frame` works with `double` when `mp` is unavailable. Then a `buildfile.m` (R2022b+) with a `codeIssues` task and a test task, optionally GitHub Actions via `matlab-actions/run-build`. Best after O2.3.
+- [ ] 🟠 **O2.7.** [`stage3`] Movie-mode output handling: it writes `movie.mp4` to the current folder with no prompt, and has no progress indicator (the `waitbar` in `mandelbrot.m` is commented out) — report progress from `parfor` with a `parallel.pool.DataQueue`.
+- [ ] 🟡 **O3.1.** [`stage3`] Organize the layout, e.g. one entry-point file + a `+mandel/` package (compute, colour, coords, movie) + `tests/`. Better decided once O2.1–O2.3 have settled.
+- [ ] 🟡 **O3.2.** [`-mechanical`] `.gitignore` additions: `*.avi` (currently only `movie.avi`), `*.mj2`, `*.mat` caches, `slprj/`, `codegen/`, `*.mex*`, `resources/project/` if a MATLAB Project is added.
+- [ ] 🟡 **O3.3.** [`stage3`] Remotes: there are both `origin` (abhranildas) and `upstream` (adownard). Decide which is canonical and say so in the README.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">⬜ 0.4 · Stage 4 · Bugs</h3></summary>
+
+<div style="margin-left:1.5em">
+
+**Description.** Bugs found anywhere during Stage 1/2/3, fixed here after Organize so a later organizational change can't clobber or duplicate a fix. **Rating:** 🔴 severity 1, silently wrong results on a path that has actually been run · 🟠 severity 2, reachable but not silent — errors out, hangs, or touches only display · 🟡 severity 3, latent, not reachable with the current config but a hazard for plausible future use. Id `B<severity>.<n>`, a flat sequence sorted by severity then discovery order, never renumbered. For this repo the rendered image *is* the result, so a silently wrong image counts as 🔴 while a readout-only error is 🟠. **(verified)** = reproduced in R2024a by running the code headlessly; the rest come from reading it. File:line references are as found, before any Stage 1 rename.
+
+**Status.** Every launch path is broken until 🟠 B2.1–B2.8 land, so the app cannot be used end to end before Stage 4 — the golden harness in section 1 deliberately avoids depending on it.
+
+**To-do.**
+
+- [ ] 🔴 **B1.1.** CPU and GPU give different iteration counts (verified: median difference = 1). The GPU kernel starts at `z = z0` (`pctdemo_processMandelbrotElement.m:16`), the CPU path at `z = 0`. Start the GPU kernel at `z = 0` too.
+- [ ] 🔴 **B1.2.** The GPU path ignores adaptive depth on the first frame (verified: the depth cap was exactly 50). Its limit is `min_depth + depth_levels`, and `min_depth` is 0 at that point.
+- [ ] 🔴 **B1.3.** Pixel → complex mapping is off by about half a pixel. `convert_pixel_to_complex_coords.m:7` uses spacing `width/N` and centre `N/2`, but `linspace(left,right,N)` puts pixel 1 at `left` and pixel N at `right`, so the spacing is `width/(N-1)` and the centre `(N+1)/2`. Every click zooms slightly off target. Cleanest fixed via O2.3's shared grid helper.
+- [ ] 🔴 **B1.4.** Interior points share a colour with the shallowest escaped points. `generate_frame.m:58` assigns NaN (interior) pixels the minimum depth, so both get colour index 1 (black). Keep NaN and render the interior explicitly (`AlphaData` or a separate mask colour).
+- [ ] 🟠 **B2.1.** `mandelbrot.m` calls `generate_frame` with the wrong arguments (verified). It passes `(width, center, resolution, depth_levels, max_depth, log_colour, computation_mode)`; the signature is `(width, center, resolution, depth_levels, log_colour, computation_mode, min_depth)`. So `computation_mode` receives `1`, neither branch runs, and line 58 fails with `Unrecognized function or variable 'D'`. At `mandelbrot.m:29`, `:45`.
+- [ ] 🟠 **B2.2.** Click-to-zoom crashes in CPU mode (verified). `explore_click.m:21` always passes `min_depth`, which is only assigned inside the `if gpu` block (`explore_click.m:5-14`). Explore mode can't zoom at all.
+- [ ] 🟠 **B2.3.** Infinite loop when the whole frame is inside the set (verified: never finishes for a 40×40 frame inside the main cardioid). The loop at `generate_frame.m:33` only stops once at least one pixel has escaped. `max_depth` is defined in `mandelbrot.m` but never passed or used. Add a hard iteration cap.
+- [ ] 🟠 **B2.4.** Deep zoom crashes without the Advanpix toolbox (verified: `Unable to resolve the name 'mp.Digits'`). Below a width of 1e-11, `generate_frame.m:3-11` and `convert_pixel_to_complex_coords.m:4-6` call `mp`, the commercial Advanpix Multiprecision toolbox, which isn't installed or documented. Options: detect it with `exist('mp','class')` and fall back to `double` with a pixelation warning; or fall back to `vpa` (Symbolic Math, very slow); long term, perturbation theory (see section 4).
+- [ ] 🟠 **B2.5.** The mouse-move readout errors in `mandelbrot.m` (verified for `uicontrol([])`). `show_magrect_and_location.m:13-14` uses the globals `show_x_center` / `show_y_center`, which only `preliminaryApp` creates; in `mandelbrot.m` they're empty, so it errors on every mouse move.
+- [ ] 🟠 **B2.6.** The colour-mode toggle crashes (verified). `preliminaryApp.m:300` calls `get(hObject,'String')` on the *button group*, which has no `String` property — use `eventdata.NewValue.String`. The comparisons are also wrong: `'Bright'`/`'Smooth'` vs the labels `'bright'`/`'smooth'`.
+- [ ] 🟠 **B2.7.** GO! (movie) crashes if no centre was typed (verified: `linspace: Inputs must be scalars`). `x_center`/`y_center` start empty (`preliminaryApp.m:271`). Default them to the current centre and validate with `isfinite`.
+- [ ] 🟠 **B2.8.** The movie in `mandelbrot.m` would also fail on `cmap`, which is only set in `show_frame` — never called in movie mode (`mandelbrot.m:45`) — so `mat2im` receives an empty colormap.
+- [ ] 🟠 **B2.9.** `mat2im` divides by zero on a constant image (verified), `max - min = 0` at `mat2im.m:84`. Dissolved by O1.3.
+- [ ] 🟠 **B2.10.** The GPU zoom logic indexes a stale or empty `D`. `explore_click.m:2` reads `global D`, but nothing stores the first frame there, so the first GPU click indexes an empty array; and the sub-window `top_left` / `bottom_right` (`explore_click.m:6-8`) isn't clamped, so clicking near an edge goes out of bounds.
+- [ ] 🟠 **B2.11.** The coordinate readout shows only about 6 significant digits (verified: `"-3.34004"`), useless at deep zoom. `show_magrect_and_location.m:13-14` and `preliminaryApp.m:248` assign a number to `String`, which formats it with `num2str` defaults. Use `sprintf('%.17g', ...)` or a digit count derived from `width`.
+- [ ] 🟠 **B2.12.** Startup side effects in `preliminaryApp`: `colormap(...)` at `preliminaryApp.m:21` runs before `figure` exists and opens a stray empty figure (verified: 2 figures open) — build the colormap with `hot(n)` instead; and the figure position is ignored when the user's default `WindowStyle` is `'docked'` (verified warning) — set `'WindowStyle','normal'` on the figure (`preliminaryApp.m:28`).
+- [ ] 🟠 **B2.13.** Dead controls in `preliminaryApp` (verified for the colormap menu): the bright/smooth radio buttons both sit at `[480 10 70 15]` inside a button group only ~164 px wide, so they're invisible (`preliminaryApp.m:56-64`, verified); five callbacks point to functions that don't exist — `set_zoom_level` (L113), `set_movie_time` (L118), `set_color_map` (L138), `enter_color_levels` (L149), `enter_max_depth` (L160), their stubs commented out at L309-343; the GPU checkbox has no callback (L168-172), so `computation_mode` can never change (also check `canUseGPU()` before enabling it).
+- [ ] 🟠 **B2.14.** Resolution menu (`preliminaryApp.m:120-124`, L317-331): entries are `[height width]` (e.g. `[1080 1920]`) but the code treats `resolution` as `[width height]`; the menu shows `1080x1920` while the real resolution is `[1100 600]`; changing it doesn't resize the axes, recompute `magrect_size`, or redraw.
+- [ ] 🟠 **B2.15.** Mode switching: switching back to Explore resets the zoom to `initial_width` (`preliminaryApp.m:251`); clicking in Movie mode still zooms, because `show_frame.m:14-16` clears `WindowButtonMotionFcn` but leaves `WindowButtonDownFcn` set.
+- [ ] 🟠 **B2.16.** The movie ignores its own settings: `n_zooms`, `zoom_frac` and the start width are hard-coded (`preliminaryApp.m:273-274`), so the `zoom_level` / `movie_time` boxes have no effect.
+- [ ] 🟠 **B2.17.** `mandelbrotApp` errors on launch (verified): `handles.mode` doesn't exist (`mandelbrotApp.m:57`); `elseif mode==2` calls the built-in `mode`; undefined variables and wrong `show_frame`/`generate_frame` signatures; radio callbacks change `handles` without `guidata`. Moot if O1.1 deletes the file.
+- [ ] 🟠 **B2.18.** `mandelApp` errors on launch (verified): the property name is misspelled `'Positon'` (`mandelApp.m:6-7`); script code sits before a local function wrongly named `mandelbrotApp`; the `OpeningFcn` holds sine-plot/`ginput` test code; `str2double(get(hObject),'String')` has its parentheses in the wrong place (L110, L131); lowercase dot properties like `.visible` (verified error). Moot if O1.1 deletes the file.
+- [ ] 🟠 **B2.19.** `createColormapDropdown.m` calls `rgbconv`, which doesn't exist (verified). Moot if O1.1 deletes the file.
+- [ ] 🟠 **B2.20.** `mandelbrot_parallel_test.m` calls the GPU kernel with 3 arguments where 4 are required (verified crash), and shadows `xlim`/`ylim`. Moot if O1.1 deletes the file.
+- [ ] 🟠 **B2.21.** `mandelbrot.m:2-3` changes root graphics defaults (`DefaultFigureWindowStyle`, `DefaultFigureMenu`), which affect every figure for the rest of the MATLAB session (verified: the `MenuBar` default becomes `'none'`). Set these on the app's own figure instead.
+- [ ] 🟡 **B3.1.** `convert_pixel_to_complex_coords.m:5` overwrites the global `center` with an `mp` value as a hidden side effect, so `center` stays `mp` even after zooming back out past 1e-11. Latent: unreachable while `mp` isn't installed (B2.4). Dissolved by O2.2.
+- [ ] 🟡 **B3.2.** `VideoWriter('…','MPEG-4')` is not available on Linux. Fall back to `'Motion JPEG AVI'` when the profile isn't available.
+- [ ] 🟡 **B3.3.** HTML strings in `uicontrol` popups (`createColormapDropdown.m`) rely on Java rendering, which the web-based figures of R2025a+ don't support. Moot if O1.1 deletes the file.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">⬜ 0.5 · Stage 5 · Speed</h3></summary>
+
+<div style="margin-left:1.5em">
+
+**Description.** Optimization candidates found during the survey (section 2) or anywhere in Stage 1–4, never made at the time — done last, once the code is structurally settled and correct, so a bug fix can't dissolve the optimization out from under it. Every item needs a before timing, golden-output equality, and an after timing; **if the speedup isn't worth the diff, the change is reverted and the null result recorded** — that is a completed item, not a failure. **Rating:** 🔴 large win, low risk · 🟠 real cost (moderate gain, or a large one that perturbs float/RNG/`parfor`-reduction order and needs a tolerance decision) · 🟡 small, speculative, or unverified — most items start here. Id `S<tier>.<n>`. Separate axis, **verification status** — Proven, Perturbing, or Unprofiled (**not implementable as recorded, whatever its tier**; the profile either promotes or closes it).
+
+**Status.** No timing data exists for the per-frame compute, so every item below is Unprofiled.
+
+**To-do.**
+
+- [ ] 🟠 **S2.1.** `generate_frame.m:35` — the escape test `abs(z) > 2` takes a square root on every pixel on every iteration, in what is certainly the hot loop; `real(z).^2 + imag(z).^2 > 4` avoids it. Perturbing: points whose modulus rounds to exactly 2 could flip, so it needs a tolerance decision (likely "identical depth arrays on the golden frames"). Unprofiled.
+- [ ] 🟡 **S3.1.** `generate_frame.m` — deleting escaped pixels with `I(I_esc)=[]` reallocates the working arrays on every iteration; compacting every k iterations instead should be output-identical. Unprofiled: profile the loop to see whether reallocation or arithmetic dominates.
+- [ ] 🟡 **S3.2.** `show_frame.m:9` creates a new `imrect` on every redraw; create the rectangle once and only move it. Affects UI responsiveness, not compute. Unprofiled, and may be dissolved by O2.5 replacing `imrect`.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">⬜ 0.6 · Stage 6 · Closing</h3></summary>
+
+<div style="margin-left:1.5em">
+
+**Description.** A single fixed gate, run once 0.1 and 0.2 are done and every 🔴 item in 0.3 through 0.5 is done — not a findings list, so no rating legend and no items beyond the four below. Confirms the whole repo agrees with the plan's record, rather than trusting the sum of the per-item checks. The orchestrator runs all four itself.
+
+**To-do.**
+
+- [ ] **0.6.1.** `check_stage1` re-run across every in-scope file against current HEAD.
+- [ ] **0.6.2.** `golden_harness('replay', ...)` clean, end to end.
+- [ ] **0.6.3.** Every 🔴 item in 0.3, 0.4, and 0.5 ticked, or explicitly closed with a reason.
+- [ ] **0.6.4.** Section 2 re-checked against the repo as it now stands.
+
+</div>
+
+</details>
+
+</details>
+
+---
+
+<details>
+<summary><h2 style="display:inline; margin:0; font-size:1.15em">1. How an agent should execute this cleanup plan</h2></summary>
+
+<div style="margin-left:1.5em">
+
+`mtree` parses a `.m` file into MATLAB's own syntax tree, and `tree2str` prints it back in canonical form: comments stripped, whitespace/bracket spacing normalised, missing `end` supplied.
+
+```matlab
+canon = @(f) tree2str(mtree(f,'-file'));
+```
+
+This gives a fingerprint blind to exactly what stage 1 is allowed to change, sensitive to everything else. Not yet verified on the in-scope files — that is part of 0.1.0.
+
+Reverse-rename check: clean a file (renames, header, reflow), then undo the rename map on the canonical form of the new file and assert it's identical to the canonical form of the old one:
+
+```matlab
+c_new = canon(new_file);
+for k = 1:size(renames,1)   % renames = {new_name, old_name}
+    c_new = regexprep(c_new, ['(?<![A-Za-z0-9_.])' renames{k,1} '(?![A-Za-z0-9_])'], renames{k,2});
+end
+isequal(canon(old_file), c_new)   % must be true
+```
+
+The lookahead `(?![A-Za-z0-9_])` matters: without it a short name (`D`) can wrongly match inside a longer one. The rename map itself must be a bijection with disjoint domain/range — assert this before using it:
+
+```matlab
+dom = renames(:,1); ran = renames(:,2);
+assert(numel(unique(dom)) == numel(dom));
+assert(numel(unique(ran)) == numel(ran));
+assert(isempty(intersect(dom, ran)));
+```
+
+Caveat: `mtree`/`tree2str` are undocumented MATLAB APIs — pin the MATLAB version (R2024a, 24.1.0.2537033) in commit messages.
+
+**Stage 2's extra requirement: runtime golden output.** The repo has no RNG, so determinism is free. The harness calls `generate_frame` directly on the CPU path (`computation_mode = 'cpu'`) for a few fixed frames that each contain escaping pixels — never a frame entirely inside the set, which hangs (B2.3) — plus `pctdemo_processMandelbrotElement` through CPU `arrayfun` on a fixed grid, and reduces each depth array to a size vector and an `'all'` checksum. The GPU path is gated on `canUseGPU()` and the `mp` path on `exist('mp','class')`, warning rather than erroring. `convert_pixel_to_complex_coords` reads globals, so the harness sets them explicitly before calling it. Everything else — `mandelbrot.m`, `preliminaryApp.m`, and the explore callbacks — has no callable entry point that runs without a live figure, and every launch path is currently broken (B2.1–B2.8), so those tranches' Stage 2 edits are verified by pattern check only. **`parfor` finding:** both loops (`mandelbrot.m:43`, `preliminaryApp.m:281`) write frames into a sliced output, so worker order can't change any image; their only reduction variable is the integer counter `frames_written`, which is order-independent and slated for deletion in 0.2.3.
+
+Semicolon insertion is stage 2, not stage 1: `tree2str` preserves display-vs-suppress, so the canonical diff is exactly `X` → `X;` — trivially whitelisted, but not invisible.
+
+Speed is its own stage rather than a corner of Organize because the verification differs: an Organize item is reviewed and reasoned about, a Speed item is not done until a stopwatch says it worked. Being last also makes it the one stage that can be dropped entirely without touching anything else.
+
+Stage 3 matters most. The tempting changes are all stage 3 (see section 0.3's list). Every one of them changes output, call sites, or validation behaviour, so none of them belong in the behaviour-preserving pass — keeping them out is what makes that pass's diff skimmable instead of line-by-line. They are the next step of the same overall cleanup, not abandoned.
+
+**All three of Organize, Bugs, and Speed rate their items on the same three-colour scale** — 🔴 highest, 🟠 middle, 🟡 lowest — though what the tier means differs by list: how bad a bug is if left unfixed, versus overall cost/benefit for an organizational item, versus overall risk/benefit for an optimization. See sections 0.3, 0.4, and 0.5 for each list's specific criteria.
+
+When the pass uncovers an *organizational opportunity* — and it will — **record it in 0.3 with its tier emoji and do not make the change**, the same discipline as a bug or an optimization.
+
+When the pass uncovers an *optimization* — and it will — **record it in 0.5 with its tier emoji and do not make it**, however small it looks. The "easy" one spotted mid-tranche is the likeliest way this rule gets broken.
+
+When the pass uncovers a *bug* — and it will — **record it in 0.4 first, marked with its severity emoji**, so the recording survives even before the fix happens; the fix itself comes later, as a stage 4 item. Even a 🔴 waits: the severity sets the fix order within stage 4, it does not pull a fix forward or interrupt the tranche that found it. This applies to the many launch-breaking bugs above too.
+
+Statement reordering is kept out of stage 1/2 even though it looks cosmetic, purely because the check cannot distinguish a safe reorder from an unsafe one — it gets the same individual review as the rest of stage 3.
+
+**Before working section 0.3, check whether section 2 is still current.** If meaningful time has passed since it was measured, or the file set has changed, re-measure it.
+
+**Golden-reference maintenance, Stage 3 and Stage 4.** Run `golden_harness('replay', ...)` after every Stage 3 or Stage 4 item. If the item was meant to be output-preserving and replay still passes, nothing to do. If replay fails, decide which happened before touching the reference: the item was *expected* to change output (a bug fix such as B1.1–B1.4, or an organizational change already flagged as behaviour-changing, such as O1.3) — recapture deliberately and log what changed and by how much — or it was supposed to be output-preserving and something moved that shouldn't have, which is a new bug for section 0.4, not a reason to recapture.
+
+**Stage 6 (Closing), once Stages 1 and 2 are done and every 🔴 item of Stages 3 through 5 is done:** re-run the full check suite end to end (section 0.6's checklist) rather than trusting the sum of the per-item checks.
+
+</div>
+
+</details>
+
+---
+
+<details>
+<summary><h2 style="display:inline; margin:0; font-size:1.15em">2. Scope and measurements</h2></summary>
+
+<div style="margin-left:1.5em">
+
+Every number in this section was measured on the repo as it stands, with MATLAB R2024a (24.1.0.2537033), on 2026-11-25. R2025a is also installed; stay on R2024a for every checker run so the `mtree` output stays comparable. Re-measure before trusting any of them after substantial changes.
+
+**What this project is.** A MATLAB Mandelbrot set viewer, written in 2017, with two modes. **Explore**: a full-window image with a "magnifying rectangle" that follows the cursor, plus a live readout of the complex coordinate under it; left-click zooms in to the rectangle (width × `magrect_frac`), right-click zooms out. **Movie**: renders a sequence of zoom frames toward a chosen centre, in parallel with `parfor`, and writes them to `movie.mp4`. Partly-done features: adaptive iteration depth (iterate until `depth_levels` levels past the shallowest escape, instead of a fixed max), log colour mapping, a GPU path (`gpuArray` + `arrayfun`), arbitrary precision for deep zooms below a width of 1e-11 via the Advanpix `mp` toolbox, and a control-panel GUI (resolution, colormap, colour levels, max depth, GPU toggle).
+
+**Entry points.** Three compete, and none fully works (tested in R2024a: Code Analyzer on every file, and each entry point and callback executed headlessly):
+
+| File | Status |
+|---|---|
+| `mandelbrot.m` | Original script with globals. **Errors on launch** (B2.1). |
+| `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**, but click-to-zoom, colour mode, colormap, GO! and several other controls error or do nothing (B2.2, B2.6, B2.7, B2.13). |
+| `mandelApp.m` / `mandelbrotApp.m` (+ `.fig`) | GUIDE prototypes. **Both error on launch** (B2.17, B2.18). |
+
+**Scope, precisely** — proposed, needs sign-off before tranche 0. The repo has 15 `.m` files, 1368 lines. **Excluded** (7 files, 823 lines), each slated for deletion or replacement in O1.1 / O1.3, so polishing them first would be wasted work: `simple_gui/` (2 files, 248 lines — an unrelated MathWorks tutorial); `mandelApp.m` (204) and `mandelbrotApp.m` (143) — broken GUIDE prototypes, and their `.fig` files store callback names as strings inside a binary MAT file, so a Stage 1 rename would break them invisibly to `check_stage1`; `createColormapDropdown.m` (58) and `mandelbrot_parallel_test.m` (76) — standalone snippets; `mat2im.m` (94) — vendored File Exchange code. That leaves **8 files, 545 lines** in scope, all at the repo root: `preliminaryApp.m` 347, `generate_frame.m` 58, `mandelbrot.m` 53, `pctdemo_processMandelbrotElement.m` 28, `explore_click.m` 23, `show_frame.m` 15, `show_magrect_and_location.m` 14, `convert_pixel_to_complex_coords.m` 7. `preliminaryApp.m` alone is 64% of the scope.
+
+**What is actually wrong with the files**, measured, not assumed:
+
+- **Lint.** `checkcode`: 122 messages repo-wide, 2 of 15 files clean. In scope: 56 messages, 1 of 8 clean (`pctdemo_processMandelbrotElement.m`); `preliminaryApp.m` carries 38, `mandelbrot.m` 8.
+- **Formatting.** No tab-indented file in scope (only `simple_gui/simple_gui.m`). Lines over 100 characters in 4 in-scope files: `mandelbrot.m` (3, worst 172 chars at L45), `preliminaryApp.m` (5, worst 167 at L283), `generate_frame.m` (2, worst 112 at L22), `convert_pixel_to_complex_coords.m` (1, 104 at L7) — mostly long `generate_frame(...)` call chains, which can be broken across `...` continuations in Stage 1.
+- **Spacing consistency.** Unspaced assignments (`a=b`) dominate the in-scope code — 123 unspaced against 63 spaced — and five files have no spaced assignment at all (`convert_pixel_to_complex_coords`, `explore_click`, `mandelbrot`, `show_frame`, `show_magrect_and_location`). Every tranche carries real step-2b work.
+- **Header docs.** 4 of 8 in-scope files have no comment after the `function` line (`explore_click`, `preliminaryApp`, `show_frame`, `show_magrect_and_location`); `mandelbrot.m` is a script. The others have a one-line comment, not an `Inputs`/`Output` block — except `pctdemo_processMandelbrotElement.m`, which has the MathWorks H1-and-`See also` header. No `Contents.m`.
+- **Names, inside files.** The real problem is the 23 `global` names shared across files: `width`, `center`, `resolution`, `show_x_center`, `show_y_center` (4 files each), `mode`, `magrect_size`, `magrect_frac`, `log_colour`, `location`, `depth_levels`, `computation_mode`, `cmap` (3 each), and `D`, `magrect`, `pick_center`, `enter_x`/`enter_y`, `current_center`, `x_center`/`y_center`, `max_depth`, `go_button`. Abbreviations worth expanding: `magrect` → the magnifying rectangle, `D` → the depth array, `cmap`.
+- **Names, of files.** `preliminaryApp.m` is camelCase, says "preliminary" rather than what it is, and its `function` line says `myfunc` (`preliminaryApp.m:12`); `pctdemo_processMandelbrotElement.m` is camelCase and carries the MathWorks demo prefix; `show_magrect_and_location.m` is really the explore-mode mouse-move callback, the sibling of `explore_click.m`; `convert_pixel_to_complex_coords.m` is longer than it needs to be. `generate_frame`, `show_frame`, `explore_click`, `mandelbrot` are fine.
+- **Casing census.** Files: 6 of 8 in scope are snake_case, 2 camelCase. Identifiers: in-scope camelCase is small — `hObject` (11, the callback argument), `maxIterations` (2, in the vendored header), `cmapList` (2) — plus external-API names that stay (`gpuArray`, `writeVideo`, `setPosition`).
+- **Convention splits.** None beyond the two camelCase files; the in-house code was snake_case from the start.
+- **Builtin shadows.** The global `mode` shadows the built-in `mode` (`mandelbrot.m:16`, `preliminaryApp.m:23`, `:242`, `:254`; in excluded `mandelbrotApp.m:67` it calls the builtin by mistake). In excluded files: `xlim`/`ylim` in `mandelbrot_parallel_test.m:4-5`.
+- **Commented-out code.** Concentrated in `preliminaryApp.m`, roughly 70 lines in blocks at L1-7 (the old script header), L66-70, L80-88, L185-207 (the `normalized` layout block), L223-228, L309-316 and L332-343 (the missing callback stubs, see B2.13). Smaller: `mandelbrot.m` L22 (`%global location`), L44, L47-48 (`%disp`/`%waitbar` inside `parfor`); `explore_click.m` L22. Rough sizing only; triage happens per tranche in section 3.1.4.
+- **Argument validation.** No `arguments` blocks and no `inputParser` anywhere. Adding them is O2.4.
+- **Performance shape.** The compute is one function: `generate_frame`'s per-iteration loop over the shrinking set of unescaped pixels (`generate_frame.m:33-48`). Within it: a square root per pixel per iteration in the escape test (S2.1), and array reallocation by deletion every iteration (S3.1). No file I/O in any loop; no `inv`/`pinv`/`det`; no growing arrays beyond `frames(zoom_iter)` inside `parfor`, which is sliced and preallocated by the loop. The movie is already parallel over frames, and the GPU path is already vectorized. UI side: a new `imrect` per redraw (S3.2).
+- **Is there any timing data at all?** Only a bare `tic`/`toc` around each movie `parfor` (`mandelbrot.m:42-50`, `preliminaryApp.m:280-286`), printed and never logged. Nobody has measured where the per-frame time goes.
+
+**The style target.** No in-repo file has the full shape (summary, signature, `Inputs`/`Output` with units, `See also`). The closest is `pctdemo_processMandelbrotElement.m`'s header, which tranche 0.1.2 extends to that shape and which then becomes the exemplar for later tranches. Units for this repo: widths and centres in complex-plane units, resolution in pixels `[width height]` (see B2.14 for where that is violated), depths in iteration counts, `log_colour` a logical.
+
+</div>
+
+</details>
+
+---
+
+<details>
+<summary><h2 style="display:inline; margin:0; font-size:1.15em">3. Stage-by-stage details and work log</h2></summary>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">3.1 · Stage 1 · Style</h3></summary>
+
+<div style="margin-left:1.5em">
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h4 style="display:inline; margin:0; font-size:0.98em">3.1.1 Renaming: the three zones, and the function/file map</h4></summary>
+
+<div style="margin-left:1.5em">
+
+The rename map is the pass's most valuable artifact and its main divergence risk — build it first, once, repo-wide.
+
+**Casing: snake_case for everything this repo owns** — variables, arguments, functions, scripts, filenames. Not camelCase, not TitleCase. It is a casing rule only: a one-word name stays one word, and nothing is padded or qualified just to look like the convention. Not ours to rename: MATLAB/toolbox builtins and name-value strings (`'WindowButtonMotionFcn'`, `'SelectionChangedFcn'`), external API names (`gpuArray`, `writeVideo`, `setPosition`), and zone-3 frozen names.
+
+1. **File-local variables — free.** Proposed: `hObject, eventdata, handles` → `src, event` in the `preliminaryApp` callbacks (the unused `handles` dropped would be a signature change, so it stays and is renamed only); `cmapList` → `cmap_list`; loop counters named for what they index. Settled in tranche 0.1.2 and recorded in its findings-log entry.
+2. **Cross-file vocabulary — repo-wide, or not at all.**
+   - Function and file names: the map below. Checkable, so **Stage 1**, in its own repo-wide tranche run before every other tranche.
+   - The `global` names. They are bare identifiers, so `check_stage1` covers them exactly as it covers function names. Proposed, to be confirmed in tranche 0.1.2: `mode` → `app_mode` (builtin shadow), `D` → `depth_map` (not `depth`, which `generate_frame` already uses as its iteration counter, so the map would not be a bijection), `magrect` / `magrect_frac` / `magrect_size` → `zoom_rect` / `zoom_rect_frac` / `zoom_rect_size`. Each must be renamed in every file declaring it in the same tranche — a half-done rename of a global silently creates two variables.
+   - The config struct: none exists yet (configuration is loose globals); creating one is O2.4.
+3. **Serialised variable names — frozen.** None: no `save` or `load` anywhere in the repo. The only derived filename is the `VideoWriter` output `'movie'`, which `.gitignore` matches as `movie.avi` / `*.mp4`; leave the string as is.
+
+**Function and file rename map** (skill step 2a). A file rename *is* the function rename — MATLAB dispatches on the filename — so the `function` line is fixed to agree in the same edit. Renames are done with `git mv`, so history follows. Family rules: explore-mode callbacks share the `explore_` prefix and name the event; functions that return a value are nouns; nothing keeps a vendor demo prefix. Each new name must be checked against `which('<new>', '-all')` for a builtin or toolbox collision before the tranche starts — not yet done.
+
+| old file | new file | why |
+|---|---|---|
+| `preliminaryApp.m` (`function myfunc`) | `mandelbrot_gui.m` | camelCase; "preliminary" says nothing; `function` line disagrees with the filename |
+| `pctdemo_processMandelbrotElement.m` | `escape_depth.m` | camelCase, MathWorks demo prefix; it returns the escape depth of one point |
+| `show_magrect_and_location.m` | `explore_mouse_move.m` | it is the explore-mode mouse-move callback, sibling of `explore_click` |
+| `convert_pixel_to_complex_coords.m` | `pixel_to_complex.m` | shorter, equally unambiguous |
+
+**The four sweeps the check cannot do for you**, each answered explicitly in the tranche's findings-log entry:
+
+- Package-qualified call sites (`pkg.fn(...)`): none — the repo has no packages.
+- Old names referenced outside `.m` files: this plan; the excluded GUIDE `.fig` files reference their own functions only, not the renamed ones. Re-grep before the tranche.
+- Dynamic references (`feval`/`str2func`/`exist`/`which`/`help` with the name as a string): none in scope — every callback is wired with a function handle (`@explore_click`, etc.).
+- Case-only renames: none.
+
+**Units are the other half of naming** — see the units line at the end of section 2.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h4 style="display:inline; margin:0; font-size:0.98em">3.1.2 Tranches, sequencing, and model assignment</h4></summary>
+
+<div style="margin-left:1.5em">
+
+The work is concentrated far more than the file count suggests: `preliminaryApp.m` is 347 of 545 in-scope lines and carries 38 of the 56 in-scope lint messages, so it gets its own budget late, after the conventions are set on the small compute core.
+
+The **Agent** column is what the orchestrator dispatches to. Tranches run in order, one at a time.
+
+| # | Tranche | Files / lines | Agent | Why |
+|---|---|---|---|---|
+| 0 | Rename map + `canon`/checker + golden harness | — | `matlab-cleanup-lead` | Every other step trusts this being right |
+| 1 | Function and file renames, repo-wide (section 3.1.1) | all files | `matlab-cleanup-lead` | Must land before any header or `See also` names a file. Repo-wide; never parallel with anything |
+| 2 | Compute core (0.1.2) | 3 files / 93 | `matlab-cleanup-lead` | Sets in-file naming conventions and the global-variable vocabulary for everything downstream |
+| 3 | Explore-mode callbacks (0.1.3) | 3 files / 52 | `matlab-cleanup-mechanical` | Mechanical once tranche 2's vocabulary exists |
+| 4 | User-facing drivers (0.1.4) | 2 files / 400 | `matlab-cleanup-lead` | The user-facing entry points, and most of the commented-out code to triage |
+
+**Escalation rule, any tranche:** if `check_stage1` fails and the cause isn't obvious from the diff — stop, don't retry with a bigger prompt, hand that one file to `matlab-cleanup-escalation`. Don't loosen the check instead.
+
+**"Done" checklist for a stage 1 tranche:**
+
+- [ ] `check_stage1(old, new, renames)` true for every file.
+- [ ] Every file has a header matching the exemplar's shape: summary, signature, `Inputs`/`Output` with units, `See also`.
+- [ ] Every identifier the repo owns is snake_case — no camelCase variable, argument, or filename left except the external-API names listed in section 3.1.1 — and no name padded out just to fit the convention.
+- [ ] Each file's `function` line agrees with its filename.
+- [ ] Formatting harmonized (skill step 2b): spacing around `=` and binary operators, space after commas, no space inside brackets, 4-space indent, no tabs, no trailing whitespace.
+- [ ] No line exceeds 100 characters except documented string-literal exceptions (listed per tranche in section 3.1.3).
+- [ ] No `save`/`load` string literal changed (there are none today).
+- [ ] Every commented-out block in the tranche's files has a verdict in section 3.1.4, and nothing was deleted or converted on the strength of it.
+- [ ] Bugs found are written down with a severity tag and not fixed (section 0.4).
+- [ ] Optimizations spotted are written down with a tier tag and not made (section 0.5).
+
+One commit per tranche, each stating the checker result and the MATLAB version. Commit, never push.
+
+**Housekeeping done first:** move the clone off Google Drive (0.1 Status); `CLEANUP_TODO.md` is untracked and should be committed with the tools; `movie.mp4` is ignored and stays out.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h4 style="display:inline; margin:0; font-size:0.98em">3.1.3 Findings log</h4></summary>
+
+<div style="margin-left:1.5em">
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">Step 0 — tooling</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Copied `canon.m`, `check_stage1.m` and `assert_rename_bijection.m` from the skill into `tools/` unchanged apart from their `See also` lines, and wrote `tools/golden_harness.m`. MATLAB R2024a (24.1.0.2537033); GPU an NVIDIA GeForce RTX 4080, so the GPU path is covered too. `canon` parses all 8 in-scope files plus `mandelbrot_parallel_test.m` (the one excluded file that calls an in-scope function). The harness calls `generate_frame` directly on three fixed frames that each contain escaping pixels (full view `[60 40]`; `-0.75+0.1i` width 0.05 `[48 48]`; the deep-zoom centre at width 1e-6 `[40 30]`), CPU with `log_colour` 0 and 1 and GPU with 1; the escape kernel via CPU `arrayfun` over a 30×25 grid with `max_depth` 200; and the pixel→complex conversion at four pixels with the globals set and restored. Each output is reduced to `[size, NaN count, sum, sum of squares]`. Capture took 0.56 s and replayed identically: `golden_harness replay: all 12 entries identical`. The capture already shows B1.2 at work: `gpu_frame3` is `[30 40 1200 0 0]` — every pixel NaN, because the first GPU frame's depth cap is only 50 iterations and nothing escapes that soon at width 1e-6. Baseline for every later tranche: HEAD (the tree is clean apart from the untracked plan, committed here). No commit identity is configured on this machine, so commits pass `-c user.name -c user.email` with the identity of the repo's existing commits, leaving git config untouched.
+
+</div>
+
+</details>
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h4 style="display:inline; margin:0; font-size:0.98em">3.1.4 Commented-out code — triage verdicts</h4></summary>
+
+<div style="margin-left:1.5em">
+
+One row per block, added as each stage 1 tranche reaches the file it's in. Filled in by reading the surrounding code, not the git history. Verdicts: *superseded* → delete; *scaffolding* → delete or promote to a real debug flag; *alternative* → keep, but convert into a documented option or a note in the header docs; *unfinished* → keep, rewritten as a prose TODO; *unknown* → leave exactly as is. **Unknown is the default whenever the evidence runs out.** Acting on a verdict is stage 3 (O1.5), never done here.
+
+| block | file:lines | tranche | what the surrounding code says it was for | verdict |
+|---|---|---|---|---|
+|  |  |  |  |  |
+
+</div>
+
+</details>
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">3.2 · Stage 2 · Hygiene</h3></summary>
+
+<div style="margin-left:1.5em">
+
+**Coverage gaps found while extending the golden harness, and their resolutions:**
+
+- `mandelbrot.m`, `preliminaryApp.m`, and the explore callbacks have no entry point that runs without a live figure, and every launch path is broken until Stage 4: pattern-check only, no runtime golden check (section 1).
+
+**Per-tranche work log:**
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">3.3 · Stage 3 · Organize</h3></summary>
+
+<div style="margin-left:1.5em">
+
+Fills in as each stage 3 item (section 0.3) is actually done. Commented-out code was already triaged in stage 1 (section 3.1.4) — this log only records what was actually deleted or converted as a result, citing the verdict row it acted on.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">3.4 · Stage 4 · Bugs</h3></summary>
+
+<div style="margin-left:1.5em">
+
+Fixes to the items in section 0.4, done in id order, get logged here — what was wrong, the fix, and how it was verified. Re-locate each bug by description, not by its recorded file:line, since Stage 1 renames will have moved it. If a bug turns out to already be fixed as a side effect of Stage 3 (several are marked "moot if" / "dissolved by"), say so and tick it without a code change. If a severity turns out wrong, re-file it in 0.4 under the correct severity's next `n`.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">3.5 · Stage 5 · Speed</h3></summary>
+
+<div style="margin-left:1.5em">
+
+One entry per section 0.5 item, filled in as it's measured: the re-triage verdict, the **before** timing with input size and repeat count, the golden-output result, and the **after** timing on the same input and repeats. **A measured null result is a completed item.**
+
+| item | re-triage | before | after | output check | kept? |
+|---|---|---|---|---|---|
+|  |  |  |  |  |  |
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">3.6 · Stage 6 · Closing</h3></summary>
+
+<div style="margin-left:1.5em">
+
+One entry, filled in once, when 0.6 is actually run: the result of each of the four checks, verbatim checker output for the two mechanical ones, and any discrepancy found and how it was resolved.
+
+</div>
+
+</details>
+
+</details>
+
+---
+
+<details>
+<summary><h2 style="display:inline; margin:0; font-size:1.15em">4. Feature backlog (after the cleanup)</h2></summary>
+
+<div style="margin-left:1.5em">
+
+New features, not cleanup — outside the six stages, and only worth starting once the app works end to end.
+
+- [ ] Smooth (continuous) colouring using the normalized iteration count, to remove the banding.
+- [ ] Perturbation / series approximation for fast deep zooms: one high-precision reference orbit plus `double` deltas, far faster than per-pixel multiprecision (the long-term answer to B2.4).
+- [ ] Draw progressively, or at a coarse resolution first, so the GUI stays responsive. Make long renders cancellable.
+- [ ] Bookmark or save locations (centre + width) and export a high-resolution PNG of the current view.
+- [ ] Make the movie mode zoom smoothly between the current view and a target, with frame count / duration taken from the UI.
+
+</div>
+
+</details>
