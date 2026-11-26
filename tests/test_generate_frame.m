@@ -3,8 +3,8 @@ classdef test_generate_frame < mandelbrot_test_case
 %   results = runtests('tests/test_generate_frame.m')
 %
 %   The CPU path is checked against a plain per-pixel iteration written here, on
-%   frames whose every pixel escapes. A frame with interior pixels is used only where
-%   the test does not depend on what the interior is set to (B1.4). Never call
+%   frames whose every pixel escapes. interior_pixels_stay_nan and its GPU twin check
+%   that pixels that never escape come back NaN. Never call
 %   generate_frame's CPU path on a frame wholly inside the set until B2.3 is fixed: it
 %   does not return. GPU tests need canUseGPU() and are filtered without it. Frames
 %   are a few dozen pixels, so the class runs in seconds.
@@ -101,13 +101,18 @@ classdef test_generate_frame < mandelbrot_test_case
         end
 
         function interior_pixels_stay_nan(test_case)
-            pending_bug(test_case, 'B1.4', ...
-                'pixels that never escape stay NaN instead of taking the frame minimum');
             % This frame's grid passes exactly through c = -1 and c = 0 (row 3, columns
             % 3 and 5), both in the set, and has escaping pixels, so it returns (B2.3).
             [x, y] = frame_grid(-0.5, 3, [7, 5]);
             test_case.assertEqual([x(3), x(5), y(3)], [-1, 0, 0]);
             depth_map = generate_frame(3, -0.5, [7, 5], 50, false, 'cpu');
+            test_case.verifyTrue(all(isnan(depth_map(3, [3, 5]))));
+            test_case.verifyFalse(any(isnan(depth_map(:, 7))));
+        end
+
+        function interior_pixels_stay_nan_on_gpu(test_case)
+            test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
+            depth_map = generate_frame(3, -0.5, [7, 5], 50, false, 'gpu');
             test_case.verifyTrue(all(isnan(depth_map(3, [3, 5]))));
             test_case.verifyFalse(any(isnan(depth_map(:, 7))));
         end

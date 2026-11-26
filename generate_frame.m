@@ -30,17 +30,20 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   depth_levels      how far past the shallowest escape to keep iterating, iterations
 %   log_colour        logical; if true, depths are returned as log(depth + 1)
 %   computation_mode  'cpu' or 'gpu'; 'gpu' falls back to 'cpu' when canUseGPU() is false
-%   min_depth         optional, default 0: a guess at the frame's shallowest escape
-%                     depth, iterations. GPU path only, where it sets the first cap
-%                     tried; it changes how long the frame takes, never the map
+%   min_depth         optional, default 0 (also when empty): a guess at the frame's
+%                     shallowest escape depth, iterations. GPU path only, where it sets
+%                     the first cap tried; it changes how long the frame takes, never
+%                     the map. NaN, negative and Inf are safe
 % Output
 %   depth_map  resolution(2)-by-resolution(1) array of escape depths, iterations (or
 %              log(depth + 1) if log_colour), row 1 at the top of the frame. Pixels
-%              that never escaped are set to the frame's minimum depth.
+%              that never escaped (the interior) are NaN, so that a renderer can tell
+%              them from the shallowest escapes: SHOW_FRAME and DEPTH_TO_RGB draw them
+%              in their own colour, black.
 %
 % See also FRAME_GRID, ESCAPE_DEPTH, PIXEL_TO_COMPLEX, SHOW_FRAME
 
-    if nargin < 7
+    if nargin < 7 || isempty(min_depth)
         min_depth = 0;
     end
     % hard cap on the search for the frame's shallowest escape, step index
@@ -128,8 +131,6 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
             depth_map = log(depth_map + 1);
         end
     end
-    % to make adaptive colour levels work:
-    depth_map(isnan(depth_map)) = min(depth_map(:), [], 'omitnan');
 end
 
 function last = last_step(shallowest, depth_levels)

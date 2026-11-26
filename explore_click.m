@@ -8,7 +8,9 @@ function explore_click()
 %   Any other click type recentres without changing the width. The frame is then
 %   regenerated and drawn with show_frame. In gpu mode it first takes min_depth as the
 %   shallowest escape depth inside the current depth_map, over a window the size of the
-%   zoom rectangle around the click (undoing log_colour first if set). In cpu mode
+%   zoom rectangle around the click (undoing log_colour first if set), ignoring the
+%   interior's NaN pixels; it is NaN if the window holds no escape, which generate_frame
+%   accepts, since min_depth only sets its GPU path's first guess. In cpu mode
 %   min_depth is never assigned, so the call to generate_frame fails.
 %
 % Inputs
@@ -17,7 +19,8 @@ function explore_click()
 %   none; the new frame is stored in the globals below and drawn in the current figure
 % Globals
 %   depth_map         read: previous frame, gpu mode only; written: the new frame, escape
-%                     depths, iterations (or log(depth + 1) if log_colour)
+%                     depths, iterations (or log(depth + 1) if log_colour), NaN for the
+%                     interior
 %   center            written: clicked point, complex-plane units
 %   width             read and written: frame width, complex-plane units
 %   zoom_rect_frac    read: zoom rectangle as a fraction of the frame, also the zoom factor
@@ -37,9 +40,9 @@ function explore_click()
         bottom_right = round(pixel_coords + zoom_rect_frac * resolution / 2);
         depth_sub = depth_map(top_left(2):bottom_right(2), top_left(1):bottom_right(1));
         if log_colour
-            min_depth = min(exp(depth_sub(:)) - 1);
+            min_depth = min(exp(depth_sub(:)) - 1, [], 'omitnan');
         else
-            min_depth = min(depth_sub(:));
+            min_depth = min(depth_sub(:), [], 'omitnan');
         end
     end
     center = pixel_to_complex(pixel_coords);

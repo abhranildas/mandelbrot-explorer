@@ -47,7 +47,8 @@ function mandelbrot_gui
 %                     and on every switch to explore mode
 %   depth_levels      written: how far past the shallowest escape to keep iterating,
 %                     iterations
-%   cmap              written: black then hot(depth_levels - 1), n-by-3 RGB
+%   cmap              written: hot(depth_levels), n-by-3 RGB, the escapes' colormap
+%                     (the interior is drawn black); show_frame replaces it on every draw
 %   log_colour        written: logical; if true, depths are coloured on a log scale
 %   computation_mode  written: 'cpu' or 'gpu'
 %   zoom_rect_frac    written: zoom rectangle as a fraction of the frame, also the zoom
@@ -76,7 +77,7 @@ function mandelbrot_gui
     location = center;
     depth_levels = 50;  % adaptive number of depth levels
     log_colour = 1;  % logarithmic colour map
-    cmap = colormap([0, 0, 0; colormap(hot(depth_levels - 1))]);  % colour map
+    cmap = colormap(hot(depth_levels));  % colour map for the escapes; interior is black
     initial_width = 5;  % initial frame width on complex plane
     app_mode = 'explore';  % 'explore' or 'movie'
     computation_mode = 'cpu';  % 'cpu' or 'gpu'

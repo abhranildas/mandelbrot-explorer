@@ -97,7 +97,7 @@ Work continues around each of these; the item each one blocks stays open until i
 </details>
 
 <details style="margin:0.7em 0 0.7em 1.5em">
-<summary><h3 style="display:inline; margin:0; font-size:1.05em">🚧 0.4 · Stage 4 · Bugs</h3></summary>
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">☑️ 0.4 · Stage 4 · Bugs</h3></summary>
 
 <div style="margin-left:1.5em">
 
@@ -110,7 +110,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [x] 🔴 **B1.1.** CPU and GPU give different iteration counts (verified: median difference = 1). The GPU kernel starts at `z = z0` (`pctdemo_processMandelbrotElement.m:16`), the CPU path at `z = 0`. Start the GPU kernel at `z = 0` too. Note for the fix: a plain `z = 0;` in `escape_depth` breaks the GPU path, because GPU `arrayfun` will not let `z` change from real to complex (`parallel:gpu:compiler:FunfunUsage`, seen when O2.6 tried it in a scratch copy, and caught by `test_generate_frame/gpu_returns_gathered_frame`); `z = complex(0, 0);` works. Pending tests: `test_escape_depth/one_escapes_at_step_two`; `test_generate_frame/cpu_and_gpu_agree` (with B1.2, which it also needs). **Fixed** (work log 3.4): `escape_depth` now starts at `z = complex(0, 0)`, so both paths give the same step index for every point; `one_escapes_at_step_two` is enabled; `cpu_and_gpu_agree` stays pending, on B1.2 and B3.6.
 - [x] 🔴 **B1.2.** The GPU path ignores adaptive depth on the first frame (verified: the depth cap was exactly 50). Its limit is `min_depth + depth_levels`, and `min_depth` is 0 at that point. Pending test: `test_generate_frame/cpu_and_gpu_agree` (B1.1 is fixed; its log-colour cases also need B3.6). Note for the fix, found in B1.1: the two caps are off by one. The CPU loop stops once `depth` reaches the shallowest escape plus `depth_levels`, so the last step index it records is `min + depth_levels - 1`, while the kernel's cap `max_depth = min_depth + depth_levels` records up to index `min_depth + depth_levels`. With `min_depth` set to the CPU frame's minimum minus 1, the non-log maps were bit-identical on all seven frames tried. **Fixed** (work log 3.4): the GPU path now finds the frame's shallowest escape `m` itself, running the kernel with a cap that doubles until some pixel escapes, and then caps the frame at the CPU path's last step index, `m + depth_levels - 1`; it takes the log on the CPU after `gather`. Over 1200 combinations of frame, `depth_levels`, log colour and `min_depth`, the GPU map is `isequaln` to the CPU map. `min_depth` is now optional and only sets the first cap tried. `cpu_and_gpu_agree` is enabled and passes.
 - [x] 🔴 **B1.3.** Pixel → complex mapping is off by about half a pixel. `convert_pixel_to_complex_coords.m:7` uses spacing `width/N` and centre `N/2`, but `linspace(left,right,N)` puts pixel 1 at `left` and pixel N at `right`, so the spacing is `width/(N-1)` and the centre `(N+1)/2`. Every click zooms slightly off target. Cleanest fixed via O2.3's shared grid helper. Since O2.3, the grid is defined once in `frame_grid.m` and the inverse lives in `complex_at_pixel.m` (which `pixel_to_complex` now wraps); both headers state the difference, and the fix is the single `offset` statement in `complex_at_pixel`. One decision comes with it: the grid's row spacing is `height/(resolution(2)-1)` with `height = width*resolution(2)/resolution(1)`, not `width/(resolution(1)-1)`, so its pixels are not quite square unless the resolution is (a factor of about 1.00076 at 1100×600). An exact inverse must use the row spacing for the imaginary part; making the pixels square instead means redefining `frame_grid`, which changes every frame and needs a golden recapture. Pending test: `test_pixel_coordinates/core_inverts_frame_grid` (all three frames; it holds under either choice). The square-pixel choice would also change, deliberately, the row endpoints and spacing that `test_frame_grid/endpoints_on_frame_edges` and `test_frame_grid/even_spacing` pin today. **Fixed** (work log 3.4): `complex_at_pixel` is now the inverse of `frame_grid` as it stands, centre at pixel `(resolution + 1) / 2`, spacing `width / (resolution(1) - 1)` across and the grid's own `height / (resolution(2) - 1)` down; `frame_grid` is unchanged, and the square-pixel option is filed as 🟡 O3.6. At every grid point of 330 frames the two agree to within 6 rounding steps of the coordinates, and the centre pixel of an odd-sized frame returns the centre exactly. Before the fix a click landed up to one pixel right of and below the pixel clicked, half a pixel at the centre, none at the bottom-right corner. The three `core_inverts_frame_grid` cases are enabled and pass, with new tests for the centre pixel and for one-pixel-wide or -tall frames; only `pixel_to_complex` moved in the golden reference, which was recaptured.
-- [ ] 🔴 **B1.4.** Interior points share a colour with the shallowest escaped points. `generate_frame.m:58` assigns NaN (interior) pixels the minimum depth, so both get colour index 1 (black). Keep NaN and render the interior explicitly (`AlphaData` or a separate mask colour). Pending test: `test_generate_frame/interior_pixels_stay_nan`.
+- [x] 🔴 **B1.4.** Interior points share a colour with the shallowest escaped points. `generate_frame.m:58` assigns NaN (interior) pixels the minimum depth, so both get colour index 1 (black). Keep NaN and render the interior explicitly (`AlphaData` or a separate mask colour). Pending test: `test_generate_frame/interior_pixels_stay_nan`. **Fixed** (work log 3.4): `generate_frame` no longer fills the interior, so its pixels stay NaN on both paths. The interior is drawn black, and the escapes now use `hot(n)`, which has no black row, in place of black followed by `hot(n - 1)`. `show_frame` sizes its colormap from the distinct escape depths and paints the NaN pixels black with a truecolor overlay image, opaque only on them. `depth_to_rgb` takes an optional interior colour, black by default; on NaN-free input it is bit-identical to before. `explore_click`'s `min_depth` hint uses `'omitnan'`, and `generate_frame` treats an empty `min_depth` as omitted. On 88 maps the escaped pixels are unchanged and every new NaN held the old fill. `interior_pixels_stay_nan` is enabled, with a GPU twin and four new `depth_to_rgb` tests. The golden reference was recaptured: only the six `cpu_frame*` and three `gpu_frame*` entries moved, by exactly the fill.
 - [ ] 🟠 **B2.1.** `mandelbrot.m` calls `generate_frame` with the wrong arguments (verified). It passes `(width, center, resolution, depth_levels, max_depth, log_colour, computation_mode)`; the signature is `(width, center, resolution, depth_levels, log_colour, computation_mode, min_depth)`. So `computation_mode` receives `1`, neither branch runs, and line 58 fails with `Unrecognized function or variable 'D'`. At `mandelbrot.m:29`, `:45`.
 - [ ] 🟠 **B2.2.** Click-to-zoom crashes in CPU mode (verified). `explore_click.m:21` always passes `min_depth`, which is only assigned inside the `if gpu` block (`explore_click.m:5-14`). Explore mode can't zoom at all. Since B1.2, `generate_frame`'s `min_depth` is optional and only a speed hint for the GPU path, so the fix can leave it out of the call in CPU mode (or compute it in both modes); the frame is the same either way.
 - [ ] 🟠 **B2.3.** Infinite loop when the whole frame is inside the set (verified: never finishes for a 40×40 frame inside the main cardioid). The loop at `generate_frame.m:33` only stops once at least one pixel has escaped. `max_depth` is defined in `mandelbrot.m` but never passed or used. Add a hard iteration cap. Pending test: `test_generate_frame/frame_inside_set_returns`; its `pending_bug` line must stay first until the fix lands, since the call below it never returns today. Note for the fix, from B1.2: the hard cap already exists, as `max_search_depth = 1e4` at the top of `generate_frame`, and only the GPU path uses it so far. It caps the search for the frame's shallowest escape: a frame with no escape by step index `max_search_depth` comes back all NaN, while a frame whose first escape is found still runs on to `m + depth_levels - 1`, even past the cap. For the two paths to stay identical, the CPU loop should stop the same way: keep its `isnan(...)` branch true only while `depth <= max_search_depth`. A 600-by-400 frame wholly inside the set takes 0.53 s on the GPU with this cap; the CPU will be far slower, so the value may want revisiting here, in that one place. The GPU twin of the pending test, `frame_inside_set_returns_on_gpu`, already passes.
@@ -135,6 +135,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [ ] 🟠 **B2.22.** The coordinate readout's imaginary part is computed from the wrong number. `explore_mouse_move.m` passes the whole 2-by-3 `CurrentPoint` matrix to `pixel_to_complex`, which reads `pixel_coords(1)` and `pixel_coords(2)` by linear index: that is `coords(1,1)` (x, right) and `coords(2,1)` (the x of the back point), not `coords(1,2)` (y). So `imag(location)` is derived from x, and the readout and the global `location` are wrong; `explore_click.m` passes `pixel_coords(1,[1,2])` correctly, so zooming is unaffected. Display only, hence 🟠 (and only reachable once B2.5 is fixed, in `mandelbrot.m`). Found in step 0.1.3, from reading.
 - [ ] 🟠 **B2.23.** Switching back from Movie to Explore in `mandelbrot_gui` leaves the movie controls on screen. The Movie case of `set_app_mode` makes the zoom-level and movie-time edit boxes visible, but the Explore case only hides `go_button` and `set_center_text`, never `zoom_level` or `movie_time`. Display only. Found in step 0.1.4, from reading.
 - [ ] 🟠 **B2.24.** The zoom-level and movie-time edit boxes in `mandelbrot_gui` are black on black: both set `'BackgroundColor', 'black'` and leave `ForegroundColor` at its default, which is black, so typed text cannot be seen. Display only; their callbacks do not exist anyway (B2.13). Found in step 0.1.4, from reading.
+- [ ] 🟠 **B2.25.** Adjacent escape depths can share a colour on screen while colormap rows go unused. `show_frame` gives the colormap one row per distinct escape depth, but `imagesc` bins the range from the smallest depth to the largest linearly, so the bins only line up with the depths when the distinct values are evenly spaced. With gaps in the integer depths, or with log colour, where the values are never evenly spaced, some rows hold two depths and others none. On the 60-by-40 harness frame at width 3, the 38 distinct depths run from 0 to 48: 7 rows hold two depths each, including depths 0 and 1, and 7 rows are unused. `depth_to_rgb`, which rounds into `n` rows over the same range, has the same mismatch. Display only. Either size the colormap from the range (`max - min + 1` rows for integer depths), or map distinct values to rows directly. Found in B1.4, by running it.
 - [ ] 🟡 **B3.1.** `convert_pixel_to_complex_coords.m:5` overwrites the global `center` with an `mp` value as a hidden side effect, so `center` stays `mp` even after zooming back out past 1e-11. Latent: unreachable while `mp` isn't installed (B2.4). Dissolved by O2.2.
 - [ ] 🟡 **B3.2.** `VideoWriter('…','MPEG-4')` is not available on Linux. Fall back to `'Motion JPEG AVI'` when the profile isn't available.
 - [x] 🟡 **B3.3.** HTML strings in `uicontrol` popups (`createColormapDropdown.m`) rely on Java rendering, which the web-based figures of R2025a+ don't support. Moot if O1.1 deletes the file. — closed: file deleted in O1.1, no code change
@@ -1456,6 +1457,157 @@ golden_harness replay: all 12 entries identical
 **What else this touches.** Nothing closes with it. B2.22's note that zooming is unaffected still holds. The 0.4 heading stays 🚧, since B1.4 is still open.
 
 **New findings.** 🟡 O3.6, filed in 0.3: making the grid's pixels exactly square, the option this fix did not take. 🟡 B3.7, filed in 0.4: `frame_grid` puts a single column or row on the frame's edge, not at its centre. No speed item was found.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">B1.4 — interior colour</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What was wrong.** I re-located this by name, not by line. The last statement of `generate_frame`, under the comment `% to make adaptive colour levels work:`, set every NaN pixel to the frame's minimum depth: `depth_map(isnan(depth_map)) = min(depth_map(:), [], 'omitnan')`. NaN marks the interior, the pixels that never escaped. Both renderers map the minimum to the first row of their colormap. Both colormaps started with black: `show_frame` used `[0 0 0; hot(n - 1)]`, and `mandelbrot_gui` and the movie loops used the same shape. So the interior and the shallowest escapes were the same black. On the harness's 60-by-40 frame at width 3, 614 interior pixels and the 96 pixels at depth 0 rendered identically.
+
+**Design: the interior colour.** The interior is black, which is the convention and what the app already showed. So that no escape is ever black too, the escapes' colormap is now `hot(n)` instead of black followed by `hot(n - 1)`. `hot(n)` has no black row for any n: its red channel starts at `1 / fix(3n/8)`, and `hot(1)` and `hot(2)` start at white and yellow-white. That was checked in R2024a. The shallowest escape becomes the darkest red, `[0.0714 0 0]` at 38 rows, which renders as `[18 0 0]` in an 8-bit frame. The escapes still use the whole colormap, from its first row to its last.
+
+**`generate_frame`.** The fill statement and its comment are deleted, so interior pixels stay NaN on both paths. The GPU path's NaNs come from `escape_depth` and from its cut-off, and the log keeps them, since `log(NaN + 1)` is NaN. The CPU loop's adaptive rule reads `min(depth_map(:), [], 'omitnan')` inside the loop, before the fill ever ran, so it is unaffected. The GPU path's `shallowest` was already taken with `'omitnan'` before the fill, so it is unaffected too. The header's Output now says that the interior is NaN and that both renderers draw it black. There is one more change, the empty-hint case below.
+
+**`show_frame`.** The colormap is now `hot(max(numel(unique(frame(~interior))), 1))`, sized from the distinct escape depths only. The old `numel(unique(frame(:)))` would have counted each NaN as a distinct value, so an interior-heavy frame would have got a colormap thousands of rows long. The `max(..., 1)` keeps an all-NaN frame from asking for `hot(0)`. `imagesc` is unchanged, and its automatic `CLim` ignores NaN, so the escapes map exactly as before into the new colormap.
+
+**How `show_frame` draws the interior.** The interior is painted by a second image laid over the first, with the low-level call `image('CData', <black truecolor>, 'AlphaData', double(interior))`, which is opaque only on the NaN pixels. Whatever `imagesc` draws for NaN underneath is covered. Two other ways were weighed. `AlphaData` on the frame itself would show whatever is behind it, but `axis off` hides the axes background, so the figure's own colour would show through. That is black in `mandelbrot_gui`, but grey in `mandelbrot.m`'s default figure. Reserving a colormap row for NaN by shifting `CLim` depends on floating-point bin edges. The overlay is explicit, does not depend on the figure, and sets no axes property, because the low-level form of `image` does not call `newplot`. `XData`, `YData`, `XLim`, `YLim` and `YDir` were checked to be as before, so the pixel convention B1.3 relies on is untouched. The next `imagesc` reset deletes the overlay together with the rectangle. The global `cmap` that `show_frame` writes, which the GUI's movie loop reads, is now `hot(n)`.
+
+**`depth_to_rgb`.** It gains an optional third argument, `interior_colour`, default `[0 0 0]`. NaN pixels are given an extra row appended after the colormap, cast to the colormap's class. The escapes' range is taken with `min` and `max`, which ignore NaN, so the escapes are stretched over the whole colormap as if the interior were not there. A frame of escapes with no range still takes the first row, while an all-NaN frame is now all interior colour; before, it took the first row, which happened to be the same black. On NaN-free input nothing changed, so the header's statement of exact agreement with `mat2im` stands. Before the fix, a NaN in a frame that had a range was an error. That case could not arise while `generate_frame` filled the interior, but it would arise now.
+
+**`explore_click` and the empty hint.** Both `min_depth` expressions now pass `'omitnan'`. This changes no value, because `min` omits NaN by default, but the intent is now explicit. When the zoom window holds no escape, the hint is NaN, which `generate_frame` already handled (B1.2). An empty hint, which HEAD would not take, is now treated as omitted, via `nargin < 7 || isempty(min_depth)`. HEAD failed with `Arrays have incompatible sizes of 0 and 6 in dimension 1`. With an empty or NaN hint, the GPU map is now `isequaln` to the CPU map. An empty window cannot be reached today, but B2.10's clamping fix could produce one, so this was cheap insurance.
+
+**`mandelbrot_gui`.** Its startup `cmap = colormap([0, 0, 0; colormap(hot(depth_levels - 1))])` becomes `cmap = colormap(hot(depth_levels))`, so that no escape colormap in the repo starts with black. Nothing reads that value before the first `show_frame` replaces it, so this changes nothing on screen. It still opens B2.12's stray figure, as before. The `Globals` entry for `cmap` was updated to match. `mandelbrot.m` sets no `cmap` (B2.8) and needed no change. Its movie loop calls `depth_to_rgb` with two arguments, so its interior is black.
+
+**Call sites, and why the list is exhaustive.** No signature lost an argument: `depth_to_rgb` gained an optional one, and `generate_frame` and `show_frame` are unchanged. I ran `git grep -n -I` over every tracked file except this plan, for `generate_frame`, `depth_to_rgb`, `show_frame`, `depth_map` and `cmap`. Every consumer of a depth map is in this list:
+
+- `explore_click.m`: the hint and the redraw.
+- `mandelbrot.m`: one `show_frame` call and one movie `depth_to_rgb` call. Both still fail first on B2.1.
+- `mandelbrot_gui.m`: three `show_frame` calls and the movie `depth_to_rgb` call.
+- `tools/golden_harness.m`: its `summarize` already counts NaN and sums with `'omitnan'`.
+- `tests/test_generate_frame.m` and `tests/test_depth_to_rgb.m`.
+
+`explore_mouse_move` never reads `depth_map`. The README is one line, and no non-`.m` file names any of these identifiers. No ancestral or excluded directory remains (O1.1).
+
+**Evidence, the maps.** I saved the HEAD copies of `generate_frame`, `depth_to_rgb` and `show_frame` as `old_*` in a scratch directory outside the repo. A scratch script compared old and new over 11 frames: the harness's three, the test frames `[7 5]`, `[12 8]`, `[10 10]`, `[8 6]` and the all-escaping `[7 5]`, the `mandelbrot_gui` start frame at 1100 by 600, a `-0.1` frame at width 2.5, and B1.1's `0.3 + 0.5i` frame. Each ran at `depth_levels` 50 and 20, log colour off and on, on the CPU and the GPU. For each map it required three things: the old map has no NaN, the pixels that the new map does not set to NaN are identical, and every NaN pixel in the new map held the frame minimum, the old fill. The script also re-ran `depth_to_rgb` old against new on NaN-free input. The arrays were the 31 from O1.3's kind of test, including `single`, `uint8` and real old frames. The colormaps were 8, among them `[0 0 0; hot(49)]`, `hot(1)` and `single(hot(16))`. Output, MATLAB R2024a, verbatim:
+
+```
+new vs HEAD generate_frame (11 frames x depth_levels 50/20 x log 0/1 x cpu/gpu): 88 of 88 maps: HEAD has no NaN, escaped pixels identical, every new NaN pixel held the HEAD fill (the frame minimum)
+  80 of these maps have interior pixels, 672928 interior pixels in all
+depth_to_rgb vs HEAD depth_to_rgb, NaN-free inputs (31 arrays x 8 colormaps): 248 of 248 isequal, class too
+HEAD depth_to_rgb on the new frame with NaN: error: Index in position 1 is invalid. Array indices must be positive integers or logical values.
+new depth_to_rgb, same frame, hot(n): interior pixels all black 1; escaped pixels drawn black: 0 of 1786
+```
+
+**Evidence, on screen.** The same script ran both versions of `show_frame` headlessly, in `'movie'` mode, so that no GUI globals are needed. Each ran on the harness's 60-by-40 frame at width 3, in an invisible figure whose colour was set to white, so that a transparent pixel would show white, not black. The figure came out docked (B2.12's warning), and `getframe` of the axes gave 420 by 560. The script sampled `getframe` at the centre of every data pixel. Verbatim, warnings cut:
+
+```
+log0 HEAD show_frame on HEAD frame: images 1, colormap rows 38, row 1 [0 0 0], XLim [0.5         60.5], YLim [0.5         40.5], YDir reverse, getframe 420x560
+    interior pixel (20,14) renders [0  0  0]; shallowest escape (1,1) renders [0  0  0]
+    sampled at all 2400 pixel centres: black 918 = interior 614 + pixels at the shallowest escape 96
+log0 new show_frame on new frame: images 2, colormap rows 38, row 1 [0.07143       0       0], XLim [0.5         60.5], YLim [0.5         40.5], YDir reverse, getframe 420x560
+    interior pixel (20,14) renders [0  0  0]; shallowest escape (1,1) renders [18   0   0]
+    base image: CData NaN count 614 (interior 614), CDataMapping scaled, CLim [0  48] (escape range [0  48])
+    overlay: CData [40 60 3] all 0 1, AlphaData == interior 1; colormap == hot(distinct escapes) 1
+    sampled at all 2400 pixel centres: black 614, interior 614, black == interior 1
+log1 HEAD show_frame on HEAD frame: images 1, colormap rows 38, row 1 [0 0 0], XLim [0.5         60.5], YLim [0.5         40.5], YDir reverse, getframe 420x560
+    interior pixel (20,14) renders [0  0  0]; shallowest escape (1,1) renders [0  0  0]
+    sampled at all 2400 pixel centres: black 710 = interior 614 + pixels at the shallowest escape 96
+log1 new show_frame on new frame: images 2, colormap rows 38, row 1 [0.07143       0       0], XLim [0.5         60.5], YLim [0.5         40.5], YDir reverse, getframe 420x560
+    interior pixel (20,14) renders [0  0  0]; shallowest escape (1,1) renders [18   0   0]
+    base image: CData NaN count 614 (interior 614), CDataMapping scaled, CLim [0      3.8918] (escape range [0      3.8918])
+    overlay: CData [40 60 3] all 0 1, AlphaData == interior 1; colormap == hot(distinct escapes) 1
+    sampled at all 2400 pixel centres: black 614, interior 614, black == interior 1
+all-NaN 8x8 frame: colormap rows 1, every rendered pixel black 1
+24.1.0.2537033 (R2024a)
+```
+
+The script's label on the HEAD log-0 line is wrong: 918 is not 614 + 96. The other 208 black pixels are depth 1. With 38 colormap rows across a range of 49 integer depths, `imagesc` bins depths 0 and 1 into the same row. That is a separate display quirk of the colormap sizing, unchanged by this fix (filed as B2.25 below). In the new rendering, depths 0 and 1 still share a row, but that row is dark red, not the interior's black. After the fix, exactly the interior pixels render black, in both colour modes, on a white figure. The axes limits and direction are as before.
+
+**Tests.** `test_generate_frame/interior_pixels_stay_nan` is turned on: its `pending_bug(test_case, 'B1.4', ...)` line is deleted. I added a GPU twin, `interior_pixels_stay_nan_on_gpu`, on the same frame, and the class header now describes both instead of avoiding the interior. In `test_depth_to_rgb`, one existing test pinned the old behaviour. `constant_frame_takes_first_row` expected an all-NaN frame to take the first colormap row. It now covers only the all-`42` frame. The all-NaN case moved to a new test, `all_nan_frame_takes_interior_colour`, which checks black by default and a given blue. Three more tests are new:
+
+- `nan_takes_interior_colour`: on `[3 NaN 11; 15 19 NaN]`, the NaNs take black, or blue when it is passed. The escapes 3, 11 and 19 take rows 1, 3 and 5, as if the NaNs were absent. The escaped pixels do not depend on the interior colour.
+- `constant_escapes_take_first_row_beside_interior`.
+- `interior_differs_from_shallowest_escape`: on the real `[7 5]` frame from `generate_frame`, coloured with `hot(n)` as the app colours it, `c = -1` and `c = 0` render black. The shallowest escape does not, and no escaped pixel is black.
+
+I ran the new test files in a scratch copy of the HEAD tree. All six new or enabled tests failed, or were cut short by an error ("Failed by verification" or by an exception, for the three-argument call). The other fourteen methods passed or stayed pending, as before.
+
+`buildtool` from the repo root, R2024a, exit status 0, with the "was filtered" blocks cut as in O2.6. `check` reported 18 files, 0 errors (threshold 0) and 50 warnings (threshold Inf), the same as before. `test` then printed:
+
+```
+Failure Summary:
+
+     Name                                            Failed  Incomplete  Reason(s)
+    =============================================================================================
+     test_generate_frame/frame_inside_set_returns                X       Filtered by assumption.
+    ---------------------------------------------------------------------------------------------
+     test_generate_frame/deep_zoom_without_advanpix              X       Filtered by assumption.
+
+
+Test Summary:
+    Total Tests: 67
+         Passed: 65
+         Failed: 0
+     Incomplete: 2
+       Duration: 2.644 seconds testing time.
+```
+
+Before the fix it was 62 tests: 59 passed and 3 incomplete. The difference is the enabled test plus the five new ones. `cpu_and_gpu_agree` and `gpu_map_does_not_depend_on_min_depth` now compare maps that contain NaN, and pass, because `verifyEqual` treats NaNs as equal. `checkcode`, before → after, gave the same messages throughout:
+
+| file | before | after |
+|---|---|---|
+| `generate_frame.m` | 0 | 0 |
+| `depth_to_rgb.m` | 0 | 0 |
+| `show_frame.m` | 1 | 1 (the `global`) |
+| `explore_click.m` | 1 | 1 (the `global`) |
+| `mandelbrot_gui.m` | 35 | 35 |
+| both test files | 0 | 0 |
+
+Every line of the touched files is 100 characters or fewer, with LF line endings.
+
+**Golden reference.** This fix was expected to change the frame entries with interior pixels, and no others. The replay before the edit passed, all 12 entries identical. The first replay after it, verbatim:
+
+```
+golden output changed in: cpu_frame1_log0, cpu_frame1_log1, cpu_frame2_log0, cpu_frame2_log1, cpu_frame3_log0, cpu_frame3_log1, gpu_frame1, gpu_frame2, gpu_frame3
+```
+
+`kernel_log0`, `kernel_log1` and `pixel_to_complex` were unchanged. Entries are `[size, NaN count, sum, sum of squares]`, the sums with `'omitnan'`. Old → new, from the reference and a scratch capture, verbatim apart from spacing:
+
+```
+cpu_frame1_log0  old [40 60    0 7764 92328]                         new [40 60  614 7764 92328]
+cpu_frame1_log1  old [40 60    0 2481.54831672 4293.76120203]        new [40 60  614 2481.54831672 4293.76120203]
+cpu_frame2_log0  old [48 48    0 62074 1833666]                      new [48 48 1431 29161 1076667]
+cpu_frame2_log1  old [48 48    0 7602.08067812 25201.0052897]        new [48 48 1431 3054.28564689 10747.867871]
+cpu_frame3_log0  old [30 40    0 133395 15059195]                    new [30 40  116 122259 13990139]
+cpu_frame3_log1  old [30 40    0 5655.17024376 26667.9562159]        new [30 40  116 5124.50377026 24240.3104736]
+gpu_frame1..3    each equal to its cpu_frameN_log1, old and new
+```
+
+The script checked that the drop is exactly the fill, the NaN count times the old fill value, and times its square for the sum of squares. Verbatim:
+
+```
+cpu_frame1_log0: NaN 614, fill 0, sum drop 0 (NaN x fill 0), sumsq drop 0 (NaN x fill^2 0)
+cpu_frame1_log1: NaN 614, fill 0, sum drop 0 (NaN x fill 0), sumsq drop 0 (NaN x fill^2 0)
+cpu_frame2_log0: NaN 1431, fill 23, sum drop 32913 (NaN x fill 32913), sumsq drop 756999 (NaN x fill^2 756999)
+cpu_frame2_log1: NaN 1431, fill 3.17805383035, sum drop 4547.79503123 (NaN x fill 4547.79503123), sumsq drop 14453.1374186 (NaN x fill^2 14453.1374186)
+cpu_frame3_log0: NaN 116, fill 96, sum drop 11136 (NaN x fill 11136), sumsq drop 1069056 (NaN x fill^2 1069056)
+cpu_frame3_log1: NaN 116, fill 4.5747109785, sum drop 530.666473506 (NaN x fill 530.666473506), sumsq drop 2427.64574227 (NaN x fill^2 2427.64574227)
+```
+
+Frame 1's shallowest escape is 0, so its fill added nothing to the sums, and only its NaN count moved. The old reference was copied to the scratch directory. The reference was then recaptured on purpose with `golden_harness('capture','tools/golden_ref.mat')`, and the capture is bit-equal to the scratch capture. A replay then passed:
+
+```
+golden_harness replay: all 12 entries identical
+24.1.0.2537033 (R2024a)
+```
+
+**What else this closes.** This was the last open 🔴 item in 0.4, so the 0.4 heading is now ☑️. The 🟠 and 🟡 bugs remain open.
+
+**New findings.** 🟠 B2.25, filed in 0.4: on screen, `show_frame` sizes its colormap by the number of distinct escape depths, while `imagesc` bins their range linearly. So unless the distinct depths are evenly spaced, some adjacent depths share a row while other rows go unused: on the harness frame, 7 of 38 rows hold two depths and 7 hold none. `depth_to_rgb` behaves the same way. No organizational or speed item was found.
 
 </div>
 

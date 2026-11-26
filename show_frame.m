@@ -2,34 +2,48 @@ function show_frame(frame)
 % SHOW_FRAME  Draw a depth map in the current axes and set the mouse callbacks for the mode.
 %   show_frame(frame)
 %
-%   Draws frame with imagesc and installs a colormap of one row per distinct value in it:
-%   black first, then hot(n - 1), n being the number of distinct values. In 'explore'
-%   mode it also creates a zero-size zoom rectangle, places it with explore_mouse_move,
-%   and sets explore_mouse_move and explore_click as the figure's mouse-move and
-%   mouse-button-down callbacks. In 'movie' mode it only clears the mouse-move callback,
-%   leaving any button-down callback in place.
+%   Draws frame with imagesc and installs hot(n) as the colormap, n being the number of
+%   distinct escape depths in frame (its non-NaN values), so the escapes are stretched
+%   over the whole colormap. The NaN pixels, the interior of the set, are then painted
+%   black by a second, truecolor image laid over the first and opaque only on them
+%   (AlphaData); a frame with no escape is drawn all black. hot(n) has no black row, so
+%   the interior never shares its colour with an escape (B1.4). The overlay covers the
+%   same pixel positions as the frame and sets no axes property, so the axes' data
+%   units, which PIXEL_TO_COMPLEX relies on, stay as imagesc sets them.
+%
+%   In 'explore' mode it also creates a zero-size zoom rectangle, places it with
+%   explore_mouse_move, and sets explore_mouse_move and explore_click as the figure's
+%   mouse-move and mouse-button-down callbacks. In 'movie' mode it only clears the
+%   mouse-move callback, leaving any button-down callback in place.
 %
 %   The zoom rectangle is a plain rectangle object (base MATLAB), drawn in the colour of
 %   the imrect it replaces, which needed the Image Processing Toolbox. It is only an
 %   outline: unlike imrect it has no resize handles and cannot be dragged. Each call
-%   creates a new one; imagesc's reset of the axes deletes the previous one.
+%   creates a new one; imagesc's reset of the axes deletes the previous one, and the
+%   previous overlay with it.
 %
 % Inputs
-%   frame  escape depths, iterations (or log(depth + 1) if log_colour); the 2-D array
-%          generate_frame returns
+%   frame  escape depths, iterations (or log(depth + 1) if log_colour), NaN for the
+%          interior; the 2-D array generate_frame returns
 % Output
 %   none
 % Globals
 %   app_mode   read: 'explore' or 'movie'
 %   zoom_rect  written: handle of the zoom rectangle, a rectangle object, explore mode only
-%   cmap       written: the colormap installed, n-by-3 RGB
+%   cmap       written: the colormap installed for the escapes, hot(n), n-by-3 RGB
 %
 % See also EXPLORE_CLICK, EXPLORE_MOUSE_MOVE, GENERATE_FRAME
 
     global app_mode zoom_rect cmap
 
+    interior = isnan(frame);
+    interior_colour = [0, 0, 0];  % black, as depth_to_rgb draws the interior
+
     imagesc(frame);
-    cmap = colormap([0, 0, 0; colormap(hot(numel(unique(frame(:))) - 1))]);
+    % one row per distinct escape depth; unique would count every NaN as distinct
+    cmap = colormap(hot(max(numel(unique(frame(~interior))), 1)));
+    image('CData', repmat(reshape(interior_colour, 1, 1, 3), size(frame)), ...
+        'AlphaData', double(interior));
     axis off;
 
     if strcmp(app_mode, 'explore')

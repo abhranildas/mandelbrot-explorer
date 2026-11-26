@@ -3,8 +3,10 @@ classdef test_depth_to_rgb < mandelbrot_test_case
 %   results = runtests('tests/test_depth_to_rgb.m')
 %
 %   The smallest depth takes the first colormap row and the largest the last, linearly
-%   in between; a frame with no range takes the first row throughout; the image is
-%   rows-by-columns-by-3 in the colormap's class.
+%   in between; escapes with no range take the first row; NaN (interior) pixels take the
+%   interior colour, black by default, and do not count towards the range; on a real
+%   frame coloured with hot(n), as the app colours it, the interior and the shallowest
+%   escapes differ; the image is rows-by-columns-by-3 in the colormap's class.
 %
 % See also DEPTH_TO_RGB, TEST_GENERATE_FRAME, MANDELBROT_TEST_CASE
 
@@ -29,11 +31,56 @@ classdef test_depth_to_rgb < mandelbrot_test_case
         end
 
         function constant_frame_takes_first_row(test_case)
-            for depth_map = {repmat(42, 3, 4), nan(3, 4)}
-                rgb = depth_to_rgb(depth_map{1}, test_case.cmap);
-                expected = repmat(reshape(test_case.cmap(1, :), 1, 1, 3), 3, 4);
-                test_case.verifyEqual(rgb, expected);
-            end
+            rgb = depth_to_rgb(repmat(42, 3, 4), test_case.cmap);
+            expected = repmat(reshape(test_case.cmap(1, :), 1, 1, 3), 3, 4);
+            test_case.verifyEqual(rgb, expected);
+        end
+
+        function nan_takes_interior_colour(test_case)
+            % the escapes 3 to 19 span the colormap as if the NaNs were not there
+            depth_map = [3, NaN, 11; 15, 19, NaN];
+            rgb = depth_to_rgb(depth_map, test_case.cmap);
+            test_case.verifyEqual(squeeze(rgb(1, 2, :))', [0, 0, 0]);
+            test_case.verifyEqual(squeeze(rgb(2, 3, :))', [0, 0, 0]);
+            test_case.verifyEqual(squeeze(rgb(1, 1, :))', test_case.cmap(1, :));
+            test_case.verifyEqual(squeeze(rgb(1, 3, :))', test_case.cmap(3, :));
+            test_case.verifyEqual(squeeze(rgb(2, 2, :))', test_case.cmap(end, :));
+            blue = [0, 0, 1];
+            rgb_blue = depth_to_rgb(depth_map, test_case.cmap, blue);
+            test_case.verifyEqual(squeeze(rgb_blue(1, 2, :))', blue);
+            escaped = repmat(~isnan(depth_map), 1, 1, 3);
+            test_case.verifyEqual(rgb_blue(escaped), rgb(escaped));
+        end
+
+        function all_nan_frame_takes_interior_colour(test_case)
+            rgb = depth_to_rgb(nan(3, 4), test_case.cmap);
+            test_case.verifyEqual(rgb, zeros(3, 4, 3));
+            rgb = depth_to_rgb(nan(3, 4), test_case.cmap, [0, 0, 1]);
+            test_case.verifyEqual(rgb, repmat(reshape([0, 0, 1], 1, 1, 3), 3, 4));
+        end
+
+        function constant_escapes_take_first_row_beside_interior(test_case)
+            rgb = depth_to_rgb([42, NaN; 42, 42], test_case.cmap, [0, 0, 1]);
+            test_case.verifyEqual(squeeze(rgb(1, 1, :))', test_case.cmap(1, :));
+            test_case.verifyEqual(squeeze(rgb(1, 2, :))', [0, 0, 1]);
+        end
+
+        function interior_differs_from_shallowest_escape(test_case)
+            % A real frame with interior pixels (c = -1 and c = 0, row 3, columns 3 and
+            % 5), coloured as the app colours it: hot(n), one row per distinct escape.
+            depth_map = generate_frame(3, -0.5, [7, 5], 50, false, 'cpu');
+            interior = isnan(depth_map);
+            test_case.assertTrue(any(interior(:)) && ~all(interior(:)));
+            escapes = depth_map(~interior);
+            rgb = depth_to_rgb(depth_map, hot(numel(unique(escapes))));
+            [row, col] = find(depth_map == min(escapes), 1);
+            shallowest = squeeze(rgb(row, col, :))';
+            test_case.verifyEqual(squeeze(rgb(3, 3, :))', [0, 0, 0]);
+            test_case.verifyEqual(squeeze(rgb(3, 5, :))', [0, 0, 0]);
+            test_case.verifyNotEqual(shallowest, [0, 0, 0]);
+            % no escape anywhere in the frame is drawn in the interior colour
+            colours = reshape(rgb, [], 3);
+            test_case.verifyFalse(any(all(colours(~interior(:), :) == 0, 2)));
         end
 
         function size_and_class(test_case)
