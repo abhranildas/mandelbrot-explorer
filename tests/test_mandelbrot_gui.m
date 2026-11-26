@@ -3,15 +3,14 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   results = runtests('tests/test_mandelbrot_gui.m')
 %
 %   Each test launches mandelbrot_gui itself, since its callbacks are nested functions
-%   that only the GUI can reach, and hides its figure straight away. The root default
-%   WindowStyle is set to 'normal' for the launch, so that a 'docked' default does not
-%   dock the GUI (B2.12). A control is driven by calling its callback the way MATLAB
+%   that only the GUI can reach, and hides its figure straight away. The launch must open
+%   exactly one figure, undocked and resolution pixels in size whatever the root default
+%   WindowStyle (B2.12). A control is driven by calling its callback the way MATLAB
 %   would, with a synthetic event, rather than by clicking it. Every global the GUI
-%   writes, and the root default, are restored, and every figure the launch opened
-%   (the GUI's and the stray one, B2.12) is closed, when each test ends. GO! is never
-%   pressed: it would render 50 full-size frames (B2.16), open a parallel pool for its
-%   parfor loop, and write movie.mp4 to the current folder, so the movie centre is
-%   tested up to what GO! reads.
+%   writes is restored, and every figure the launch opened is closed, when each test
+%   ends. GO! is never pressed: it would render 50 full-size frames (B2.16), open a
+%   parallel pool for its parfor loop, and write movie.mp4 to the current folder, so the
+%   movie centre is tested up to what GO! reads.
 %
 % See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, MANDELBROT_TEST_CASE
 
@@ -69,7 +68,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 end
 
 function fig = start_gui(test_case)
-% START_GUI  Launch mandelbrot_gui with a normal window style, and hide its figure.
+% START_GUI  Launch mandelbrot_gui, check it opened one undocked figure, and hide it.
     global center location width resolution depth_levels cmap log_colour computation_mode ...
         zoom_rect_frac zoom_rect_size app_mode show_x_center show_y_center x_center y_center ...
         depth_map zoom_rect
@@ -81,18 +80,18 @@ function fig = start_gui(test_case)
         show_y_center, x_center, y_center, depth_map, zoom_rect};
     test_case.addTeardown(@restore_globals, cell2struct(old_values, names, 2));
 
-    old_style = get(groot, 'DefaultFigureWindowStyle');
-    test_case.addTeardown(@set, groot, 'DefaultFigureWindowStyle', old_style);
-    set(groot, 'DefaultFigureWindowStyle', 'normal');
-
     old_figures = findall(groot, 'Type', 'figure');
     test_case.addTeardown(@close_new_figures, old_figures);
     mandelbrot_gui;
     new_figures = findall(groot, 'Type', 'figure');
     new_figures = new_figures(~ismember(new_figures, old_figures));
+    test_case.assertSize(new_figures, [1, 1], 'the launch opened one figure (B2.12)');
     fig = new_figures(arrayfun(@(f) ~isempty(f.WindowButtonDownFcn), new_figures));
     test_case.assertSize(fig, [1, 1], 'no figure with a button-down callback');
     fig.Visible = 'off';
+    test_case.verifyEqual(fig.WindowStyle, 'normal', 'the GUI figure is undocked (B2.12)');
+    position = getpixelposition(fig);
+    test_case.verifyEqual(position(3:4), resolution, 'the GUI figure size, pixels (B2.12)');
 end
 
 function select_button(fig, group, label)

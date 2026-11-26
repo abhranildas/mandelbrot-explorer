@@ -122,7 +122,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [x] 🟠 **B2.9.** `mat2im` divides by zero on a constant image (verified), `max - min = 0` at `mat2im.m:84`. Dissolved by O1.3. **Closed by O1.3:** `mat2im.m` is deleted, and its replacement `depth_to_rgb` colours a frame with no range (every value equal, or every value NaN) with the first colormap row instead of erroring.
 - [x] 🟠 **B2.10.** The GPU zoom logic indexes a stale or empty `D`. `explore_click.m:2` reads `global D`, but nothing stores the first frame there, so the first GPU click indexes an empty array; since B2.6, a colour-mode switch also redraws without storing the frame, so afterwards the stored map is in the other colour mode and the GPU hint undoes or skips the log wrongly, which costs only speed (B1.2), and the fix should store the frame at every draw, this one included; and the sub-window `top_left` / `bottom_right` (`explore_click.m:6-8`) isn't clamped, so clicking near an edge goes out of bounds. Verified in B2.2, by running `mandelbrot_gui` headlessly with `computation_mode` set to `'gpu'` in a fresh session: the first click fails at the `depth_sub` statement with `Index in position 1 exceeds array bounds`. Also, the global survives a relaunch, so a later session's first click indexes the previous session's last frame. `test_explore_click/gpu_click_zooms_and_recentres` stored the first frame itself until this was fixed. **Fixed** (work log 3.4): `show_frame` now stores every frame it draws in `depth_map`, so the map is always the frame on screen, in the colour mode it was drawn in, from the first draw of every launch on; and `explore_click` reads the hint only from a map `resolution` in size, over a window clamped to the frame, and otherwise leaves `min_depth` empty, which `generate_frame` takes as omitted. The CPU path is unchanged. Through the real GUI in GPU mode, clicks at the centre, all four corners and all four edges, after both colour switches and after a relaunch each zoom correctly and draw exactly the frame a direct `generate_frame` call gives, and on HEAD every one of those clicks failed; GPU clicks in `mandelbrot.m`, centre and corners, work too. `test_explore_click` has lost its workaround, its fresh-session GPU test now checks that the first frame is stored, and it has 11 new GPU tests (an earlier session, a map of another size or empty, the eight edge points, a colour switch); all 12 GPU tests fail on HEAD and pass now.
 - [x] 🟠 **B2.11.** The coordinate readout shows only about 6 significant digits (verified: `"-3.34004"`), useless at deep zoom. `show_magrect_and_location.m:13-14` and `preliminaryApp.m:248` assign a number to `String`, which formats it with `num2str` defaults. Use `sprintf('%.17g', ...)` or a digit count derived from `width`. **Fixed** (work log 3.4): a new `format_coordinate(value, spacing)` writes every coordinate the GUI shows. Given the pixel spacing, it uses fixed point with the fewest decimals whose last digit steps by less than one pixel, `floor(-log10(spacing)) + 1`, never finer than `eps(value)`. Without a spacing it gives `'%.17g'`. `explore_mouse_move` passes the spacing across and down, from `width` and `resolution`. The Explore case of `set_app_mode`, the movie-centre boxes and `read_center_part` call it too. At width 5 the GUI now shows `"-1.989"`, and at 1e-9 `"-0.8400187519823"`, each within 0.09 of a pixel of `location`, where HEAD showed `"-0.840019"`, 2.7e5 pixels off. Such strings do not fit the 70-pixel boxes, which is filed as B2.26.
-- [ ] 🟠 **B2.12.** Startup side effects in `preliminaryApp`: `colormap(...)` at `preliminaryApp.m:21` runs before `figure` exists and opens a stray empty figure (verified: 2 figures open) — build the colormap with `hot(n)` instead; and the figure position is ignored when the user's default `WindowStyle` is `'docked'` (verified warning) — set `'WindowStyle','normal'` on the figure (`preliminaryApp.m:28`).
+- [x] 🟠 **B2.12.** Startup side effects in `preliminaryApp`: `colormap(...)` at `preliminaryApp.m:21` runs before `figure` exists and opens a stray empty figure (verified: 2 figures open) — build the colormap with `hot(n)` instead; and the figure position is ignored when the user's default `WindowStyle` is `'docked'` (verified warning) — set `'WindowStyle','normal'` on the figure (`preliminaryApp.m:28`). **Fixed** (work log 3.4): `cmap = hot(depth_levels)`, so the launch opens one figure, and the app's figure is created with `'WindowStyle', 'normal'` ahead of its `Position`, so under this user's `'docked'` root default it is undocked and 1100 by 600 pixels; the root defaults are not touched. `tests/test_mandelbrot_gui.m` no longer sets the root default, and checks all three. T7 is left for O2.8.
 - [ ] 🟠 **B2.13.** Dead controls in `preliminaryApp` (verified for the colormap menu): the bright/smooth radio buttons both sit at `[480 10 70 15]` inside a button group only ~164 px wide, so they're invisible (`preliminaryApp.m:56-64`, verified); five callbacks point to functions that don't exist — `set_zoom_level` (L113), `set_movie_time` (L118), `set_color_map` (L138), `enter_color_levels` (L149), `enter_max_depth` (L160), their stubs commented out at L309-343; the GPU checkbox has no callback (L168-172), so `computation_mode` can never change (also check `canUseGPU()` before enabling it). Since B2.3 the only iteration cap is `max_search_depth`, a constant inside `generate_frame`; wiring the max-depth box means making it an optional argument of `generate_frame`, after `min_depth`, so that existing calls keep working.
 - [ ] 🟠 **B2.14.** Resolution menu (`preliminaryApp.m:120-124`, L317-331): entries are `[height width]` (e.g. `[1080 1920]`) but the code treats `resolution` as `[width height]`; the menu shows `1080x1920` while the real resolution is `[1100 600]`; changing it doesn't resize the axes, recompute `magrect_size`, or redraw.
 - [ ] 🟠 **B2.15.** Mode switching: switching back to Explore resets the zoom to `initial_width` (`preliminaryApp.m:251`); clicking in Movie mode still zooms, because `show_frame.m:14-16` clears `WindowButtonMotionFcn` but leaves `WindowButtonDownFcn` set.
@@ -273,7 +273,7 @@ Every number in this section was measured on the repo as it stands, with MATLAB 
 | File | Status |
 |---|---|
 | `mandelbrot.m` | Original script with globals. **Explore mode works** on the CPU, its default, and since B2.10 on the GPU: since B2.5 it launches, draws the first frame, follows the pointer with the zoom rectangle and zooms on click, with no coordinate readout, since it has no boxes. **Movie mode works** since B2.8: it writes `movie.mp4` to the current folder, each frame coloured as explore mode would draw it; every frame after the first is narrower than 1e-11, so without Advanpix it is computed in `double` and pixelates (B2.4). |
-| `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**. Since B2.2 and B2.10, click-to-zoom works in CPU mode, its default, and in GPU mode, which only setting `computation_mode` by hand can reach (B2.13). Since B2.6, the colour buttons set the colour mode and redraw, though both are invisible (B2.13). Since B2.7, GO! renders the movie towards the view's centre, or towards a typed one, and refuses a typed centre that is not a finite real number. Since B2.11, the coordinate readout resolves the pixel under the pointer at any zoom, though at deep zoom it no longer fits its boxes (B2.26). The colormap menu and several other controls error or do nothing (B2.13). |
+| `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**, since B2.12 in one undocked figure of its own size, whatever the root default `WindowStyle`, with no stray empty figure. Since B2.2 and B2.10, click-to-zoom works in CPU mode, its default, and in GPU mode, which only setting `computation_mode` by hand can reach (B2.13). Since B2.6, the colour buttons set the colour mode and redraw, though both are invisible (B2.13). Since B2.7, GO! renders the movie towards the view's centre, or towards a typed one, and refuses a typed centre that is not a finite real number. Since B2.11, the coordinate readout resolves the pixel under the pointer at any zoom, though at deep zoom it no longer fits its boxes (B2.26). The colormap menu and several other controls error or do nothing (B2.13). |
 | `mandelApp.m` / `mandelbrotApp.m` (+ `.fig`) | GUIDE prototypes. **Both error on launch** (B2.17, B2.18). |
 
 **Scope, precisely** — proposed, needs sign-off before tranche 0. The repo has 15 `.m` files, 1368 lines. **Excluded** (7 files, 823 lines), each slated for deletion or replacement in O1.1 / O1.3, so polishing them first would be wasted work: `simple_gui/` (2 files, 248 lines — an unrelated MathWorks tutorial); `mandelApp.m` (204) and `mandelbrotApp.m` (143) — broken GUIDE prototypes, and their `.fig` files store callback names as strings inside a binary MAT file, so a Stage 1 rename would break them invisibly to `check_stage1`; `createColormapDropdown.m` (58) and `mandelbrot_parallel_test.m` (76) — standalone snippets; `mat2im.m` (94) — vendored File Exchange code. That leaves **8 files, 545 lines** in scope, all at the repo root: `preliminaryApp.m` 347, `generate_frame.m` 58, `mandelbrot.m` 53, `pctdemo_processMandelbrotElement.m` 28, `explore_click.m` 23, `show_frame.m` 15, `show_magrect_and_location.m` 14, `convert_pixel_to_complex_coords.m` 7. `preliminaryApp.m` alone is 64% of the scope. The six excluded files other than `mat2im.m` (nine with the `.fig` files) were deleted in O1.1. `mat2im.m` was deleted in O1.3 and replaced by the project's own `depth_to_rgb.m` (30 lines, root), so no vendored code remains. O2.6 added `buildfile.m` (35 lines, root) and `tests/` (6 files, 452 lines: five test classes and their base class).
@@ -2667,6 +2667,92 @@ That is B2.10's 89 tests plus eight: five in `test_format_coordinate` and three 
 **What else this closes.** Nothing else. B2.22 stays open: the imaginary readout is now written precisely, but it is still the wrong number. Section 2's entry-point table now says that the readout resolves the pixel at any zoom but overflows its boxes at deep zoom. The 0.4 heading stays ☑️, since no 🔴 item is open.
 
 **New findings.** 🟠 B2.26: at deep zoom the readout strings no longer fit the 70-pixel boxes, as measured above. 🟡 B3.9, found by reading: `generate_frame` sets `mp.Digits(34)` above a width of 1e-33 and `ceil(abs(log10(width))) + 3` below it. Telling neighbouring pixels apart at 1100 columns needs about `-log10(width) + 3` digits, and more again for the iteration's own rounding. So from about 1e-31 down, the frame is computed one or two digits short of its pixels. No organizational item or optimization was found.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">B2.12 — GUI startup side effects</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What was wrong.** I re-located both parts by name, not by line. In `mandelbrot_gui`, the parameter block set `cmap = colormap(hot(depth_levels))` before the app's `figure` call. `colormap` with an argument sets the colormap of the current figure, and with no figure open it creates one, so every launch left a second, empty figure. The `figure` call that follows sets `'Position', [0, 0, resolution(1), resolution(2)]` but not `WindowStyle`. So under a root default of `'docked'`, this user's own setting, MATLAB refused the position (`Cannot set Position while WindowStyle is 'docked'`), the figure docked at its default size, and `movegui` then warned that it could not set `OuterPosition` either. The header described the stray figure as current behaviour. `tests/test_mandelbrot_gui.m` and every GUI runner since B2.6 worked around the second part by setting the root default `WindowStyle` to `'normal'` for the launch.
+
+**The fix.** `cmap = hot(depth_levels)`, the same n-by-3 matrix that `colormap` returned, now built without touching any figure. The app's `figure` call now passes `'WindowStyle', 'normal'` before `'Position'`, under a one-line comment saying why the order matters. The setting is on the app's own figure. The root defaults are left alone, so other figures in the session keep this user's `'docked'` style. The order does matter: in a scratch session with the root default `'docked'`, `figure('Visible', 'off', 'Position', [0 0 1100 600], 'WindowStyle', 'normal')` still warned and came out at `[680 458 560 420]`, while the same call with `WindowStyle` first came out at `[0 0 1100 600]` with no warning. In the header, the sentence about the stray figure is replaced by one saying that the window style is set on the figure itself, so that it keeps its size under a docked default, and that the root defaults are left alone.
+
+**Did anything rely on the stray figure?** No. The value of `cmap` is unchanged, and `show_frame` replaces it on the first draw anyway (B2.8's log). The first statement after the `figure` call is `set(gca, 'position', [0, 0, 1, 1])`. `figure` makes the new figure current, so that `gca` was already the app's axes, and still is: the run below shows the app's figure holding both images, and no other figure. Nothing between the `colormap` call and the `figure` call uses a figure or axes. `git grep -n -I` over the tracked files for `colormap(`, `gcf` and `gca` finds no other code that runs before the app's figure exists: `colormap(` is now called only in `show_frame.m`, which draws into its caller's figure; the other `gca` and `gcf` calls are in the explore callbacks, in `show_frame`, after `mandelbrot.m`'s own `figure` call, or after a test's own figure. No ancestral or excluded directory remains (O1.1), and the README names none of this.
+
+**T7.** The commented-out `% set(0,'DefaultFigureWindowStyle','normal');` line and its two prose headings stay exactly as they are. Its Stage 1 verdict is *alternative*, and O2.8 converts it into a prose note beside this fix, for which the new comment above the `figure` call is the natural place. That is a conversion, not a trivial delete, so I left it to O2.8.
+
+**Evidence.** A scratch runner outside the repo clears the globals, `cd`s to a code directory, and reports the root default `WindowStyle`. It launches `mandelbrot_gui` and lists every new figure, with its name, window style, pixel position, whether it has a `WindowButtonDownFcn`, and its image count. For the figure with images it checks the 2-D `CData` against a direct `generate_frame` call on the GUI's globals and against `depth_map`. Then it deletes the new figures and reports the root default again. The position is read after `movegui(fig, 'center')`, so its first two numbers are the centred origin and its last two the size. I ran it once on a scratch copy of HEAD's root `.m` files and once on the repo, with this user's root default left at `'docked'`. MATLAB R2024a, verbatim apart from the stack lines under each warning:
+
+```
+HEAD: root DefaultFigureWindowStyle before: docked
+HEAD: figures before launch: 0
+[Warning: Cannot set Position while WindowStyle is 'docked']
+[Warning: Cannot set OuterPosition while WindowStyle is 'docked']
+HEAD: last warning: [MATLAB:Figure:SetOuterPosition] Cannot set OuterPosition while WindowStyle is 'docked'
+HEAD: new figures: 2
+HEAD:   figure 1: Name "Preliminary Mandelbrot App", WindowStyle docked, Position (pixels) [680  458  560  420], has WindowButtonDownFcn 1, images 2
+HEAD:   first frame: size [600  1100], equals generate_frame 1, equals depth_map 1
+HEAD:   figure 2: Name "", WindowStyle docked, Position (pixels) [1     1  1184   548], has WindowButtonDownFcn 0, images 0
+HEAD: root DefaultFigureWindowStyle after: docked
+fix: root DefaultFigureWindowStyle before: docked
+fix: figures before launch: 0
+fix: new figures: 1
+fix:   figure 1: Name "Preliminary Mandelbrot App", WindowStyle normal, Position (pixels) [411   228  1100   600], has WindowButtonDownFcn 1, images 2
+fix:   first frame: size [600  1100], equals generate_frame 1, equals depth_map 1
+fix: root DefaultFigureWindowStyle after: docked
+```
+
+On HEAD the launch opened two figures, both docked, and the app's came out at the default 560 by 420. With the fix it opens one figure, undocked and 1100 by 600 pixels as `resolution` asks, centred by `movegui` with no warning, and the first frame is drawn and equals `generate_frame`. The two images are the frame and the zoom rectangle's, as before. The root default is `'docked'` before and after.
+
+**The test.** In `tests/test_mandelbrot_gui.m`, `start_gui` no longer saves, sets and restores the root default `WindowStyle`. The GUI does not change it, so there is nothing to restore. The globals are still saved and restored, and every new figure is still closed at teardown. `start_gui` now asserts that the launch opened exactly one figure, and verifies that the app's figure has `WindowStyle` `'normal'` and a pixel size, from `getpixelposition`, equal to `resolution`. Its header no longer mentions the root default or the stray figure, and says what the launch must do instead. With this user's root default left at `'docked'`, R2024a, verbatim:
+
+```
+root DefaultFigureWindowStyle: docked
+Running test_mandelbrot_gui
+..
+Done test_mandelbrot_gui
+__________
+
+                                       Name                                        Passed    Failed    Incomplete    Duration      Details   
+    ___________________________________________________________________________    ______    ______    __________    ________    ____________
+
+    {'test_mandelbrot_gui/colour_buttons_set_log_colour_and_redraw'           }    true      false       false         5.361     {1x1 struct}
+    {'test_mandelbrot_gui/movie_centre_defaults_to_view_and_refuses_bad_input'}    true      false       false        2.2065     {1x1 struct}
+
+root DefaultFigureWindowStyle after: docked
+```
+
+I also ran it with HEAD's `mandelbrot_gui.m` swapped in, from a scratch copy, and copied the fixed file back afterwards. Both tests failed at the new assertion, `the launch opened one figure (B2.12)`, with `Actual Size: 2 1`: the GUI's figure and `Figure (1)`, the stray one. Both docking warnings were printed.
+
+**Golden reference and tests.** The harness calls neither the GUI nor anything it changed, so replay was expected to pass unchanged, and it did, verbatim: `golden_harness replay: all 12 entries identical`, R2024a (24.1.0.2537033). `checkcode` on `mandelbrot_gui.m` gives 35 messages before and after, and the `check` task's total is unchanged at 62. Every line of both touched files is 100 characters or fewer, with LF line endings. `buildtool` from the repo root, R2024a, exit status 0, verbatim:
+
+```
+** Starting check
+Analysis Summary:
+    Total Files: 24
+         Errors: 0 (Threshold: 0)
+       Warnings: 62 (Threshold: Inf)
+** Finished check
+
+** Starting test
+.......... .......... .......... .......... ..........
+.......... .......... .......... .......... .......
+
+Test Summary:
+    Total Tests: 97
+         Passed: 97
+         Failed: 0
+     Incomplete: 0
+       Duration: 13.7862 seconds testing time.
+                 
+** Finished test
+```
+
+**What else this closes.** Nothing else. B2.21 stays open: `mandelbrot.m` still sets the root defaults `DefaultFigureWindowStyle` and `DefaultFigureMenu`, and its runners still restore them. Section 2's entry-point table now says the GUI launches in one undocked figure of its own size. The 0.4 heading stays ☑️, since no 🔴 item is open. No new bug, organizational item or optimization was found.
 
 </div>
 

@@ -7,8 +7,9 @@ function mandelbrot_gui
 %   bottom edge, shows it centred on the screen and, in 'explore' mode, draws the first
 %   frame at initial_width with show_frame, which makes left and right clicks zoom in and
 %   out (explore_click) and keeps the centre readout current (explore_mouse_move). The
-%   colormap is built with colormap() before the app's figure exists, so that call also
-%   opens a separate, empty figure.
+%   figure's WindowStyle is set to 'normal' on the figure itself, so that it keeps its
+%   size even when the root default WindowStyle is 'docked'; the root defaults are left
+%   alone.
 %
 %   The controls, and what their nested callbacks below do as written:
 %     Explore / Movie    set_app_mode switches app_mode. Explore turns the two centre
@@ -84,13 +85,14 @@ function mandelbrot_gui
     location = center;
     depth_levels = 50;  % adaptive number of depth levels
     log_colour = 1;  % logarithmic colour map
-    cmap = colormap(hot(depth_levels));  % colour map for the escapes; interior is black
+    cmap = hot(depth_levels);  % colour map for the escapes; interior is black
     initial_width = 5;  % initial frame width on complex plane
     app_mode = 'explore';  % 'explore' or 'movie'
     computation_mode = 'cpu';  % 'cpu' or 'gpu'
     zoom_rect_frac = .1;  % frame fraction occupied by magnifying rectangle
 
-    fig = figure('Visible', 'off', 'Color', 'k', ...
+    % WindowStyle must come before Position, which cannot be set on a docked figure
+    fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Color', 'k', ...
         'Position', [0, 0, resolution(1), resolution(2)], 'Color', 'k', ...
         'MenuBar', 'none', 'NumberTitle', 'off');
     set(gca, 'position', [0, 0, 1, 1]);
