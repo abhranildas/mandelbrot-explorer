@@ -10,10 +10,12 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   pixels, which depend on the font MATLAB draws with here. A control is driven by
 %   calling its callback the way MATLAB would, with a synthetic event, rather than by
 %   clicking it. Every global the GUI writes is restored, and every figure the launch
-%   opened is closed, when each test ends. GO! is never pressed: it would render
-%   full-size frames, open a parallel pool for its parfor loop, and write movie.mp4 to
-%   the current folder, so the movie centre, zoom level and movie time are tested up to
-%   what GO! reads, and the frame widths GO! takes from them by TEST_MOVIE_WIDTHS. The
+%   opened is closed, when each test ends. GO! is pressed by one test only, for the
+%   shortest movie, 2 frames, with a temporary folder as the current folder, since it
+%   writes movie.mp4 there; its parfor loop opens a parallel pool if there is none, and
+%   the test closes that pool again. That test checks that GO! leaves the view alone
+%   and that the movie is centred on the typed centre; the frame widths GO! takes from
+%   the zoom level and movie time are tested by TEST_MOVIE_WIDTHS. The
 %   GPU checkbox's tick is tested only where canUseGPU() is true; its disabled state is
 %   tested everywhere, by putting a temporary canUseGPU that returns false first on the
 %   path. Whether the screen can hold a resolution menu entry's frame one pixel per pixel
@@ -309,6 +311,59 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 [pixel - zoom_rect_size / 2, zoom_rect_size], 'AbsTol', 1e-9, ...
                 'Explore: the rectangle follows the pointer');
             check_click_zooms(test_case, fig, 'Explore again');
+        end
+
+        function go_leaves_the_view_alone(test_case)
+            % GO! renders a 2-frame movie towards a typed centre and leaves the view's
+            % centre, width and frame as they were, in Movie and back in Explore (B2.28)
+            global center width cmap resolution depth_levels log_colour computation_mode ...
+                show_x_center show_y_center
+            test_case.assumeTrue(any(strcmp({VideoWriter.getProfiles().Name}, 'MPEG-4')), ...
+                'no MPEG-4 profile for VideoWriter here (B3.2)');
+            % GO! writes movie.mp4 to the current folder: make that a temporary one
+            test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            opens_pool = ~isempty(ver('parallel')) && isempty(gcp('nocreate'));
+            fig = start_gui(test_case);
+            if opens_pool  % GO!'s parfor opens a pool: close it again
+                test_case.addTeardown(@() delete(gcp('nocreate')));
+            end
+            group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
+            select_button(fig, group, 'Movie');
+            enter_text(test_case, find_control(fig, 'set_zoom_level'), '1', '');
+            enter_text(test_case, find_control(fig, 'set_movie_time'), '0.05', '');
+            enter_text(test_case, show_x_center, '-0.75', '');
+            enter_text(test_case, show_y_center, '0.1', '');
+            view_center = center;
+            view_width = width;
+            view_frame = drawn_frame(test_case, fig);
+            view_cmap = cmap;
+
+            fire(test_case, fig, find_control(fig, 'go_button_callback'), '');
+            test_case.verifyEqual(center, view_center, 'GO!: centre kept');
+            test_case.verifyEqual(width, view_width, 'GO!: width kept');
+            test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
+                'GO!: the same frame on screen');
+
+            select_button(fig, group, 'Explore');
+            drawnow  % as in the mode-switch test, before the figure can be closed
+            test_case.verifyEqual(center, view_center, 'Explore after GO!: centre kept');
+            test_case.verifyEqual(width, view_width, 'Explore after GO!: width kept');
+            test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
+                'Explore after GO!: the same frame');
+
+            % the movie's first frame is centred on the typed centre, not the view's;
+            % MPEG-4 is lossy, so it is compared by mean difference with each
+            movie = read(VideoReader('movie.mp4'));
+            test_case.verifySize(movie, [resolution(2), resolution(1), 3, 2], ...
+                'movie.mp4: two frames of the view''s size');
+            search_cap = getappdata(fig, 'max_search_depth');
+            first = double(movie(:, :, :, 1)) / 255;
+            difference = @(centre) mean(abs(first - depth_to_rgb(generate_frame( ...
+                view_width, centre, resolution, depth_levels, log_colour, ...
+                computation_mode, [], search_cap), view_cmap)), 'all');
+            test_case.verifyLessThan(difference(complex(-0.75, 0.1)), ...
+                difference(view_center), ...
+                'movie frame 1 is nearer the typed centre''s frame than the view''s');
         end
 
         function explore_after_movie_restores_the_launch_controls(test_case)

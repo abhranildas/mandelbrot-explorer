@@ -17,11 +17,11 @@ function mandelbrot_gui
 %                        the controls are as they were at launch (B2.23), and redraws
 %                        the current view, at the width and centre it had, so the zoom
 %                        rectangle follows the pointer and clicks zoom again from where
-%                        they left off (B2.15); if GO! was pressed, that centre is the
-%                        movie's. Movie turns them into edit boxes, sets x_center and
-%                        y_center to the current centre and shows them in full in the
-%                        boxes, swaps the 'Position:' label for 'Set Center:', shows GO!,
-%                        the '10^' label and the zoom-level and movie-time boxes, all
+%                        they left off (B2.15); GO! does not change the view (B2.28).
+%                        Movie turns them into edit boxes, sets x_center and y_center
+%                        to the current centre and shows them in full in the boxes,
+%                        swaps the 'Position:' label for 'Set Center:', shows GO!, the
+%                        '10^' label and the zoom-level and movie-time boxes, all
 %                        hidden in explore mode (set_movie_controls), and redraws the
 %                        current frame, which leaves no zoom rectangle and no mouse
 %                        callback, so a click does not zoom (SHOW_FRAME). A number typed
@@ -33,7 +33,9 @@ function mandelbrot_gui
 %     GO!                go_button_callback renders a movie zooming in on
 %                        complex(x_center, y_center) (a part that is empty or not a
 %                        finite real number is taken from center), from the view's width
-%                        down by the zoom-level and over the movie-time settings below:
+%                        down by the zoom-level and over the movie-time settings below.
+%                        The movie centre is GO!'s own: it leaves center, width and the
+%                        frame on screen as they were, so the view is unchanged (B2.28):
 %                        round(movie_seconds * 30) frames, the first width wide, each one
 %                        after it the same fraction of the one before, the last
 %                        10^zoom_exponent times narrower than the first (MOVIE_WIDTHS).
@@ -132,7 +134,8 @@ function mandelbrot_gui
 % Globals
 %   resolution        written: frame size [width height], pixels, [1100 600] at start; the
 %                     resolution menu writes it
-%   center            written: frame centre, complex-plane units; GO! sets the movie centre
+%   center            written: frame centre, complex-plane units; read by GO!, as the
+%                     default for a movie centre part not typed, and never written by it
 %   location          written: equal to center at start; read on switching to explore mode,
 %                     for the real-part readout
 %   width             written: frame width, complex-plane units, initial_width at start;
@@ -477,7 +480,8 @@ function mandelbrot_gui
         if ~is_center_part(y_center)
             y_center = imag(center);
         end
-        center = complex(x_center, y_center);
+        % the movie's own centre: the view's center is left alone (B2.28)
+        movie_center = complex(x_center, y_center);
         % from the view's width, by the zoom-level and movie-time settings
         widths = movie_widths(width, getappdata(fig, 'zoom_exponent'), ...
             getappdata(fig, 'movie_seconds'), movie_frame_rate);
@@ -490,7 +494,7 @@ function mandelbrot_gui
         tic
         parfor zoom_iter = 1:numel(widths)
             frames(zoom_iter) = im2frame(depth_to_rgb(generate_frame( ...
-                widths(zoom_iter), center, resolution, depth_levels, ...
+                widths(zoom_iter), movie_center, resolution, depth_levels, ...
                 log_colour, computation_mode, [], search_cap), cmap));
         end
         toc;
