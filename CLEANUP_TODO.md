@@ -103,7 +103,7 @@ Work continues around each of these; the item each one blocks stays open until i
 
 **Description.** Bugs found anywhere during Stage 1/2/3, fixed here after Organize so a later organizational change can't clobber or duplicate a fix. **Rating:** 🔴 severity 1, silently wrong results on a path that has actually been run · 🟠 severity 2, reachable but not silent — errors out, hangs, or touches only display · 🟡 severity 3, latent, not reachable with the current config but a hazard for plausible future use. Id `B<severity>.<n>`, a flat sequence sorted by severity then discovery order, never renumbered. For this repo the rendered image *is* the result, so a silently wrong image counts as 🔴 while a readout-only error is 🟠. **(verified)** = reproduced in R2024a by running the code headlessly; the rest come from reading it. File:line references are as found, under the original file names. Step 0.1.1 renamed four of those files without moving any line, so each reference still points at the right line of the renamed file: `preliminaryApp.m` (now `mandelbrot_gui.m`), `pctdemo_processMandelbrotElement.m` (now `escape_depth.m`), `show_magrect_and_location.m` (now `explore_mouse_move.m`), `convert_pixel_to_complex_coords.m` (now `pixel_to_complex.m`). Later Stage 1 tranches do move lines, so re-locate by description from then on.
 
-**Status.** Explore mode now works on the CPU from both entry points, but movie mode in `mandelbrot.m` still fails (B2.8) and several GUI controls error or do nothing (B2.13), so the golden harness in section 1 deliberately avoids depending on the app.
+**Status.** Explore mode works on the CPU from both entry points and both movies render, but several GUI controls error or do nothing (B2.13), so the golden harness in section 1 deliberately avoids depending on the app.
 
 **To-do.**
 
@@ -118,7 +118,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [x] 🟠 **B2.5.** The mouse-move readout errors in `mandelbrot.m` (verified for `uicontrol([])`). `show_magrect_and_location.m:13-14` uses the globals `show_x_center` / `show_y_center`, which only `preliminaryApp` creates; in `mandelbrot.m` they're empty, so it errors on every mouse move. Since B2.1 was fixed, this is also where `mandelbrot.m` stops on launch (verified): `show_frame` calls `explore_mouse_move` once itself, right after drawing the first frame, and `uicontrol([])` fails with `First argument must be a valid parent`, so the mouse callbacks are never installed. **Fixed** (work log 3.4): `explore_mouse_move` now writes each box through a local helper, `show_readout`, which skips a box whose global is empty or whose handle is no longer valid, and writes a live one with `set(box, 'String', value)` in place of `set(uicontrol(box), ...)`, which also gave the box the keyboard focus on every move. The zoom rectangle and `location` are updated as before, with or without boxes. `mandelbrot.m` in explore mode now launches fully, follows the pointer and zooms on click; it also runs after a `mandelbrot_gui` closed earlier in the session, whose deleted box handles failed the same way. The GUI's readout strings are unchanged. New test class `test_explore_mouse_move`: its `none` and `deleted` cases fail on HEAD and all three pass now.
 - [x] 🟠 **B2.6.** The colour-mode toggle crashes (verified). `preliminaryApp.m:300` calls `get(hObject,'String')` on the *button group*, which has no `String` property — use `eventdata.NewValue.String`. The comparisons are also wrong: `'Bright'`/`'Smooth'` vs the labels `'bright'`/`'smooth'`. **Fixed** (work log 3.4): `set_color_mode` in `mandelbrot_gui.m` now reads the label from `event.NewValue` and compares it with `'bright'` and `'smooth'`, so bright sets `log_colour` to 1 and smooth to 0. It then redraws the current frame at the current width and centre, as `set_app_mode` does on a switch to Movie, so the change shows at once rather than on the next click. Driven headlessly through the group's `SelectionChangedFcn`, each choice sets `log_colour` and draws a frame `isequaln` to a direct `generate_frame` call in that mode. The buttons are still invisible, stacked outside their group (B2.13). New test class `test_mandelbrot_gui`: it errors on HEAD, fails without the redraw, and passes now.
 - [x] 🟠 **B2.7.** GO! (movie) crashes if no centre was typed (verified: `linspace: Inputs must be scalars`). `x_center`/`y_center` start empty (`preliminaryApp.m:271`). Default them to the current centre and validate with `isfinite`. **Fixed** (work log 3.4): switching to Movie now sets `x_center` and `y_center` to the view's centre and shows both in full (`'%.17g'`) in the centre boxes. A value typed and entered is stored only if it is a finite real number. Anything else (text, an empty box, `Inf`, `NaN`, `1+2i`) is refused: the box goes back to the stored value and a warning `mandelbrot_gui:invalid_center` says what was ignored. GO! also takes any part that is still empty or invalid from `center`. Driven headlessly on a 3-frame scratch copy: GO! with nothing typed now writes the movie at the view's centre, and a typed `-0.75` + `0.1` i is used. New test `movie_centre_defaults_to_view_and_refuses_bad_input` in `test_mandelbrot_gui`: 22 of its verifications fail on HEAD, and all pass now.
-- [ ] 🟠 **B2.8.** The movie in `mandelbrot.m` would also fail on `cmap`, which is only set in `show_frame` — never called in movie mode (`mandelbrot.m:45`) — so `mat2im` receives an empty colormap. Verified once B2.1 was fixed, on a scratch copy with `n_zooms = 1`: `depth_to_rgb` (which replaced `mat2im`) fails with `Index in position 1 is invalid`, since an empty colormap gives indices of 0 and below. With the script's own settings the movie also hits B2.4, first or alongside: `initial_width` is `1e-11` and each frame is narrower, so every frame after the first is below the `mp` threshold, and a 3-frame run failed on `mp.Digits`. Since B2.4 was fixed, the same 3-frame run warns that it is computing in `double` and then fails here, on `depth_to_rgb`, alone (verified).
+- [x] 🟠 **B2.8.** The movie in `mandelbrot.m` would also fail on `cmap`, which is only set in `show_frame` — never called in movie mode (`mandelbrot.m:45`) — so `mat2im` receives an empty colormap. Verified once B2.1 was fixed, on a scratch copy with `n_zooms = 1`: `depth_to_rgb` (which replaced `mat2im`) fails with `Index in position 1 is invalid`, since an empty colormap gives indices of 0 and below. With the script's own settings the movie also hits B2.4, first or alongside: `initial_width` is `1e-11` and each frame is narrower, so every frame after the first is below the `mp` threshold, and a 3-frame run failed on `mp.Digits`. Since B2.4 was fixed, the same 3-frame run warns that it is computing in `double` and then fails here, on `depth_to_rgb`, alone (verified). **Fixed** (work log 3.4): the movie loop now colours each frame on its own, as `show_frame` would draw it in explore mode: `depth_to_rgb(frame, hot(n))`, `n` being that frame's number of distinct escape depths, with the interior black. The script no longer declares `cmap` global, since nothing in it reads it. On 3-frame scratch copies, at the script's own centre and at a centre with a large interior, every frame written is `isequal` to `im2frame(depth_to_rgb(frame, hot(n)))` of the frame recomputed directly, with every interior pixel `[0 0 0]` and no escape pixel black; `movie.mp4` holds 3 frames of 500 by 500. Choosing one map per frame rather than one for the movie is explained in the log; the GUI's movie still uses one map, filed as 🟡 B3.8.
 - [x] 🟠 **B2.9.** `mat2im` divides by zero on a constant image (verified), `max - min = 0` at `mat2im.m:84`. Dissolved by O1.3. **Closed by O1.3:** `mat2im.m` is deleted, and its replacement `depth_to_rgb` colours a frame with no range (every value equal, or every value NaN) with the first colormap row instead of erroring.
 - [ ] 🟠 **B2.10.** The GPU zoom logic indexes a stale or empty `D`. `explore_click.m:2` reads `global D`, but nothing stores the first frame there, so the first GPU click indexes an empty array; since B2.6, a colour-mode switch also redraws without storing the frame, so afterwards the stored map is in the other colour mode and the GPU hint undoes or skips the log wrongly, which costs only speed (B1.2), and the fix should store the frame at every draw, this one included; and the sub-window `top_left` / `bottom_right` (`explore_click.m:6-8`) isn't clamped, so clicking near an edge goes out of bounds. Verified in B2.2, by running `mandelbrot_gui` headlessly with `computation_mode` set to `'gpu'` in a fresh session: the first click fails at the `depth_sub` statement with `Index in position 1 exceeds array bounds`. Also, the global survives a relaunch, so a later session's first click indexes the previous session's last frame. `test_explore_click/gpu_click_zooms_and_recentres` stores the first frame itself until this is fixed.
 - [ ] 🟠 **B2.11.** The coordinate readout shows only about 6 significant digits (verified: `"-3.34004"`), useless at deep zoom. `show_magrect_and_location.m:13-14` and `preliminaryApp.m:248` assign a number to `String`, which formats it with `num2str` defaults. Use `sprintf('%.17g', ...)` or a digit count derived from `width`.
@@ -143,6 +143,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [x] 🟡 **B3.5.** The movie loop in `mandelbrot_gui`'s `go_button_callback` calls `generate_frame` with six arguments, leaving out `min_depth`, so on the GPU path every frame would fail with an undefined `min_depth`. Even with it passed as 0, the deeper frames come back all NaN (B1.2), which `depth_to_rgb` now draws as solid black. Latent: `computation_mode` is hard-coded to `'cpu'` and the GPU checkbox has no callback (B2.13). Pass a `min_depth`, or let the GPU path take the CPU path's adaptive cap. Found in O1.3, from reading. **Closed by B1.2:** the GPU path now takes the CPU path's adaptive cap, and `min_depth` is optional (default 0), so the six-argument GPU calls in `mandelbrot_gui` (the movie loop and the three explore-mode draws) run and give the CPU path's frame; a six-argument GPU call was checked to return a full map with no NaN.
 - [x] 🟡 **B3.6.** `test_generate_frame/cpu_and_gpu_agree` compares log-colour maps with exact equality, but `log` on a `gpuArray` differs from the CPU's `log` by up to 1 ulp on the same integers (verified: with identical depths, 582 of 2400 pixels differed by 4.4e-16 on the full-set frame, 1–2 pixels on others). So the test will fail its log-colour cases even after B1.2 is fixed, though the depth maps agree exactly. Latent: the test is pending. Compare the log-colour maps with a tolerance of a few `eps`, or compare `round(exp(map) - 1)`. Found in B1.1, by running it. **Closed by B1.2, no test change:** the GPU path now runs the kernel without log colour, since it needs the raw depths to cap the frame, and takes `log(depth_map + 1)` on the CPU after `gather`, the same statement on the same integers as the CPU path. No GPU `log` is involved any more, so the exact comparison is right, and `cpu_and_gpu_agree` passes with it.
 - [ ] 🟡 **B3.7.** A frame one pixel wide or tall is drawn off centre. `frame_grid` builds its columns with `linspace(left, right, resolution(1))` and its rows with `linspace(top, bottom, resolution(2))`, and `linspace` returns its end point when asked for one point, so a single column sits on the frame's right edge, `real(center) + width / 2`, and a single row on its bottom edge, not at the centre. Since B1.3, `complex_at_pixel` follows the grid exactly here, mapping every position in that direction to that edge point (pinned by `test_pixel_coordinates/thin_frame_maps_to_its_grid`), so the fix must change both files and that test together. Latent: no configured or menu resolution has a 1 in it. Found in B1.3, from reading `linspace`.
+- [ ] 🟡 **B3.8.** `mandelbrot_gui`'s movie colours every frame with the global `cmap`, the map `show_frame` installed for the frame that was on screen when Movie was chosen (the Movie case of `set_app_mode` redraws it), not with a map sized from each movie frame, as explore mode and, since B2.8, `mandelbrot.m`'s movie do. `depth_to_rgb` still stretches each frame over its own range, so the only difference is the number of rows, and the two agree whenever the view frame and the movie frame have the same number of distinct escape depths. Latent: at the app's 1100 by 600, the view frame had all 50 (`depth_levels`) at every width tried from 5 down to 5e-4, and so did every frame of B2.8's runs at 500 by 500; a smaller frame can have fewer (the 60-by-40 harness frame at width 3 has 38), and would then be coloured with the view's row count. Fix: colour each movie frame as `mandelbrot.m` now does. That would put the expression `hot(max(numel(unique(frame(~isnan(frame)))), 1))` in three places (`show_frame` and both movie loops), which argues for one small helper. Found in B2.8, by reading and running it.
 
 </div>
 
@@ -269,7 +270,7 @@ Every number in this section was measured on the repo as it stands, with MATLAB 
 
 | File | Status |
 |---|---|
-| `mandelbrot.m` | Original script with globals. **Explore mode works** on the CPU, its default: since B2.5 it launches, draws the first frame, follows the pointer with the zoom rectangle and zooms on click, with no coordinate readout, since it has no boxes. **Movie mode fails** on the empty colormap (B2.8). |
+| `mandelbrot.m` | Original script with globals. **Explore mode works** on the CPU, its default: since B2.5 it launches, draws the first frame, follows the pointer with the zoom rectangle and zooms on click, with no coordinate readout, since it has no boxes. **Movie mode works** since B2.8: it writes `movie.mp4` to the current folder, each frame coloured as explore mode would draw it; every frame after the first is narrower than 1e-11, so without Advanpix it is computed in `double` and pixelates (B2.4). |
 | `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**. Since B2.2, click-to-zoom works in CPU mode, its default; in GPU mode the first click fails (B2.10). Since B2.6, the colour buttons set the colour mode and redraw, though both are invisible (B2.13). Since B2.7, GO! renders the movie towards the view's centre, or towards a typed one, and refuses a typed centre that is not a finite real number. The colormap menu and several other controls error or do nothing (B2.13). |
 | `mandelApp.m` / `mandelbrotApp.m` (+ `.fig`) | GUIDE prototypes. **Both error on launch** (B2.17, B2.18). |
 
@@ -2301,6 +2302,135 @@ That is B2.6's 77 tests plus the new one, all passing, and one more `check` warn
 **What else this closes.** Nothing else. B2.16 (the movie's hard-coded settings) and B2.15 (mode switching) are untouched. A click in Movie mode still zooms (B2.15), and it changes `center` but not the movie centre already in the boxes. That is the expected effect of B2.15, since clicks are not meant to zoom there, so I did not file it again. The 0.4 Status line no longer lists B2.7 among the GUI controls that fail. Section 2's entry-point table now says that GO! renders the movie at the view's centre or a typed one. The 0.4 heading stays ☑️, since no 🔴 item is open.
 
 **New findings.** None filed. On a switch back to Explore, the Explore case resets only the real-part box, to `real(location)`, so the imaginary-part box shows the movie centre's imaginary part until the pointer next moves. That was already true of typed text before this fix, it lasts until the first mouse move, and the mode-switch tidy-up belongs with B2.15 and B2.23, so I did not file it. No new bug, organizational item or optimization was found.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">B2.8 — movie colormap</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What was wrong.** I re-located this by name. The `parfor` loop in `mandelbrot.m`'s movie branch coloured each frame with `depth_to_rgb(..., cmap)`, reading the global `cmap`. The only writer of that global is `show_frame`, and movie mode never calls it, so `cmap` was always empty there. With zero colormap rows, `depth_to_rgb`'s index formula gives indices of 0 and below, and the first frame failed. The item was still accurate, apart from its reference to `mat2im`, which O1.3 replaced with `depth_to_rgb`.
+
+**The choice: one map per frame.** Explore mode colours a frame in `show_frame`, with `hot(n)`, `n` being the frame's number of distinct escape depths, and the interior painted black (B1.4). The GUI's movie uses one map for every frame: the global `cmap`, which is whatever `show_frame` last installed. Since the Movie case of `set_app_mode` redraws the view, that is the map of the frame on screen when Movie was chosen, which is not a frame of the movie. I chose to colour each movie frame on its own, exactly as `show_frame` would colour it in explore mode, for three reasons. First, the movie is a sequence of explore-mode frames at shrinking widths, so a frame should look the same in the movie as it would on screen. Second, a single map does not give the movie one colour scale anyway: `depth_to_rgb` stretches every frame over its own escape range, so a fixed map only fixes the number of rows, sized for some frame other than the one being coloured. A true shared scale across frames would need a change to `depth_to_rgb`, which is not this bug. Third, the script has no view frame to borrow a map from, so copying the GUI would mean either computing a frame only to size the map, or picking an arbitrary size. The cost is that the GUI's movie still uses one map, so the two entry points agree only when the view frame and each movie frame have the same number of distinct escape depths. In practice that is nearly always: at the app's 1100 by 600 the view frame had all 50 at every width tried from 5 down to 5e-4, and every frame of the runs below had 50 too, so here the per-frame map is `hot(50)`, the same as one fixed map would be. A smaller frame can have fewer (the 60-by-40 harness frame at width 3 has 38). I filed the GUI side as 🟡 B3.8 rather than change `mandelbrot_gui.m` here, to keep this fix to the file the item names.
+
+**The fix.** Inside the `parfor` loop, the frame is now computed into a loop temporary, `frame`, and coloured with `depth_to_rgb(frame, hot(n_escape_depths))`, where `n_escape_depths = max(numel(unique(frame(~isnan(frame)))), 1)`. That is the same expression `show_frame` uses, including the floor of one row for a frame with no escape. The interior takes `depth_to_rgb`'s default interior colour, black, which is what `show_frame`'s overlay paints. Nothing in the script reads `cmap` any more, so I took it out of the script's `global` statement; otherwise Code Analyzer flags it as unused. `show_frame` declares it itself, so explore mode is unaffected (checked below). Both temporaries are new to the script and computed fresh on each iteration, so they are ordinary `parfor` temporaries, and `frames` stays the only sliced output.
+
+**Header.** The movie sentence of `mandelbrot.m`'s help no longer says the frames use the global `cmap`. It says each frame is coloured on its own, as `show_frame` would draw it in explore mode, through `hot(n)` with the interior black. The paragraph saying the movie fails (B2.8) is gone, apart from its last sentence about the root graphics defaults and `clear variables`, which still hold (B2.21). Under Globals, the `cmap` entry is replaced by a note that `show_frame` also writes it in explore mode and the script does not use it. Every line is 100 characters or fewer, with LF line endings.
+
+**How it was driven.** I copied the root `.m` files from HEAD, without `buildfile.m`, into a scratch folder outside the repo. In the copy only, I set `app_mode = 'movie'` and `n_zooms = 3`. A second copy also set `initial_width = 3` and `center = -0.5`, so that the frames have a large interior to check. A runner function put the copy first on the path, made an empty scratch folder the current folder, so `movie.mp4` landed there, and ran the script through a one-line local function, since the script's `clear variables` would otherwise clear the runner's workspace. That local function returned the script's `frames` array, so the frames handed to `writeVideo` could be checked exactly. The runner then opened the movie with `VideoReader`, recomputed each frame with `generate_frame` at the same width, and deleted the movie. Afterwards it removed the root defaults `DefaultFigureWindowStyle`, `DefaultFigureMenu` and `DefaultFigureMenuBar`, which the script sets. It first recorded this user's own `WindowStyle` default, `'docked'`, set at the root, and put it back. The pool was shut down at the end with `delete(gcp('nocreate'))`. On HEAD's copies, R2024a, verbatim (the hyperlinked stack lines under each warning are left out):
+
+```
+HEAD: root WindowStyle default before: docked (set at root: 1)
+Starting parallel pool (parpool) using the 'Processes' profile ...
+Connected to parallel pool with 10 workers.
+Warning: Width 9.80995e-12 is below 1e-11, but the Advanpix Multiprecision Toolbox (mp) is not installed; computing in double precision, so the image will pixelate at this depth. Shown once per session.
+Warning: Width 9.62351e-12 is below 1e-11, but the Advanpix Multiprecision Toolbox (mp) is not installed; computing in double precision, so the image will pixelate at this depth. Shown once per session.
+[Warning: No video frames were written to this file. The file may be invalid.] 
+HEAD: ERROR MATLAB:badsubscript
+  Index in position 1 is invalid. Array indices must be positive integers or logical values.
+  at depth_to_rgb:46
+  at mandelbrot:86
+  at run_script:66
+  at run_b28:12
+HEAD: no movie.mp4
+HEAD: run folder now holds 0 entries
+HEAD: root WindowStyle default after: docked, MenuBar default after: figure
+HEAD interior: root WindowStyle default before: docked (set at root: 1)
+[Warning: No video frames were written to this file. The file may be invalid.] 
+HEAD interior: ERROR MATLAB:badsubscript
+  Index in position 1 is invalid. Array indices must be positive integers or logical values.
+  at depth_to_rgb:46
+  at mandelbrot:86
+  at run_script:66
+  at run_b28:12
+HEAD interior: no movie.mp4
+HEAD interior: run folder now holds 0 entries
+HEAD interior: root WindowStyle default after: docked, MenuBar default after: figure
+```
+
+Both copies stop on B2.8 alone, as B2.4's log recorded, and write no movie.
+
+**After the fix.** The same runner, extended with the exact check of the written frames (which HEAD never reached), on copies of the fixed file, R2024a, verbatim (stack lines left out as before):
+
+```
+new: root WindowStyle default before: docked (set at root: 1)
+Starting parallel pool (parpool) using the 'Processes' profile ...
+Connected to parallel pool with 10 workers.
+Warning: Width 9.80995e-12 is below 1e-11, but the Advanpix Multiprecision Toolbox (mp) is not installed; computing in double precision, so the image will pixelate at this depth. Shown once per session.
+Warning: Width 9.62351e-12 is below 1e-11, but the Advanpix Multiprecision Toolbox (mp) is not installed; computing in double precision, so the image will pixelate at this depth. Shown once per session.
+Elapsed time is 20.702672 seconds.
+new: mandelbrot ran without error
+new: movie.mp4 60876 bytes, 3 frames of 500x500 at 30 fps
+new: frame 1 written: 6572 interior px, 243428 escape px, 50 distinct escape depths; class uint8, isequal to im2frame(depth_to_rgb(frame, hot(n))) 1; interior px all [0 0 0] 1; escape px that are [0 0 0]: 0; isequal to the hot(50) colouring 1
+new: frame 1 read back: mean |decoded - written| 1.94 over escapes, 2.10 overall; brightest channel on interior px: mean 19.78, max 167; on the 40 interior px 4 or more px from an escape: max 8; on escape px: mean 77.8
+new: frame 2 written: 6562 interior px, 243438 escape px, 50 distinct escape depths; class uint8, isequal to im2frame(depth_to_rgb(frame, hot(n))) 1; interior px all [0 0 0] 1; escape px that are [0 0 0]: 0; isequal to the hot(50) colouring 1
+new: frame 2 read back: mean |decoded - written| 2.09 over escapes, 2.29 overall; brightest channel on interior px: mean 22.74, max 197; on the 46 interior px 4 or more px from an escape: max 4; on escape px: mean 78.0
+new: frame 3 written: 6595 interior px, 243405 escape px, 50 distinct escape depths; class uint8, isequal to im2frame(depth_to_rgb(frame, hot(n))) 1; interior px all [0 0 0] 1; escape px that are [0 0 0]: 0; isequal to the hot(50) colouring 1
+new: frame 3 read back: mean |decoded - written| 2.00 over escapes, 2.17 overall; brightest channel on interior px: mean 19.74, max 185; on the 62 interior px 4 or more px from an escape: max 8; on escape px: mean 78.1
+new: run folder now holds 0 entries
+new: root WindowStyle default after: docked, MenuBar default after: figure
+new interior: root WindowStyle default before: docked (set at root: 1)
+Elapsed time is 0.323321 seconds.
+new interior: mandelbrot ran without error
+new interior: movie.mp4 42108 bytes, 3 frames of 500x500 at 30 fps
+new interior: frame 1 written: 43988 interior px, 206012 escape px, 50 distinct escape depths; class uint8, isequal to im2frame(depth_to_rgb(frame, hot(n))) 1; interior px all [0 0 0] 1; escape px that are [0 0 0]: 0; isequal to the hot(50) colouring 1
+new interior: frame 1 read back: mean |decoded - written| 2.02 over escapes, 1.78 overall; brightest channel on interior px: mean 1.39, max 80; on the 35654 interior px 4 or more px from an escape: max 17; on escape px: mean 188.4
+new interior: frame 2 written: 45646 interior px, 204354 escape px, 50 distinct escape depths; class uint8, isequal to im2frame(depth_to_rgb(frame, hot(n))) 1; interior px all [0 0 0] 1; escape px that are [0 0 0]: 0; isequal to the hot(50) colouring 1
+new interior: frame 2 read back: mean |decoded - written| 2.28 over escapes, 2.01 overall; brightest channel on interior px: mean 1.65, max 129; on the 37096 interior px 4 or more px from an escape: max 18; on escape px: mean 192.6
+new interior: frame 3 written: 47456 interior px, 202544 escape px, 50 distinct escape depths; class uint8, isequal to im2frame(depth_to_rgb(frame, hot(n))) 1; interior px all [0 0 0] 1; escape px that are [0 0 0]: 0; isequal to the hot(50) colouring 1
+new interior: frame 3 read back: mean |decoded - written| 2.19 over escapes, 1.91 overall; brightest channel on interior px: mean 1.43, max 79; on the 38794 interior px 4 or more px from an escape: max 17; on escape px: mean 196.2
+new interior: run folder now holds 0 entries
+new interior: root WindowStyle default after: docked, MenuBar default after: figure
+Parallel pool using the 'Processes' profile is shutting down.
+  0x0 Pool array with no properties.
+```
+
+Both copies now write a 3-frame, 500-by-500 movie at 30 frames per second, the script's own resolution and frame rate. Every frame the script wrote is exactly the frame recomputed directly and coloured with `hot(n)`, every interior pixel is `[0 0 0]`, and no escape pixel is black. The "read back" lines are the movie file decoded again. MPEG-4 is lossy, so they differ from what was written by about 2 levels in 255 on average. Near the set's edge the black interior picks up colour from its neighbours, which is why an interior pixel can decode as bright as 197; at least 4 pixels from any escape, the interior decodes at 18 or below. The escapes decode with a mean brightest channel of 78 and 188 to 196, so they are coloured. The pool was gone at the end, the run folder was empty after each run, and the root `WindowStyle` default was `'docked'` again, as before the runs.
+
+**Explore mode.** Since the `global` statement changed, the same session then launched the repo's own `mandelbrot.m`, in its default explore mode, from the empty scratch folder, and restored the root defaults afterwards. Verbatim:
+
+```
+explore: app_mode explore; 2 images; frame 500x500; global cmap isequal to hot(distinct escape depths = 50): 1; WindowButtonDownFcn set: 1
+explore: run folder now holds 0 entries
+explore: root WindowStyle default after: docked, MenuBar default after: figure
+```
+
+The first frame is drawn, with `show_frame`'s interior overlay as the second image, `show_frame` still sets the global `cmap` to `hot(n)` for that frame, and the click callback is installed.
+
+**Call sites, and why the list is exhaustive.** No signature changed: `depth_to_rgb`, `generate_frame` and `show_frame` are called as before, and the script has no callers, only a launch by name. I ran `git grep -n -I -w cmap` and `git grep -n -I "hot("` over every tracked file. After the fix, `cmap` appears in `mandelbrot.m` only in the new header note. Elsewhere it appears in `show_frame` (its writer), `mandelbrot_gui.m` (its startup value and its movie loop, B3.8), `depth_to_rgb` (the argument's own name) and the three test classes that save and restore the globals (`test_explore_click`, `test_explore_mouse_move`, `test_mandelbrot_gui`). No test or harness runs `mandelbrot.m`: `git grep -w mandelbrot` finds it, outside the script itself, only in comments of `explore_mouse_move.m`, `mandelbrot_gui.m`, `test_explore_mouse_move` and `tools/golden_harness.m`, which says it does not call the script. No ancestral or excluded directory remains (O1.1).
+
+**Golden reference and tests.** The harness does not run the script, so replay was expected to pass unchanged, and it did, verbatim: `golden_harness replay: all 12 entries identical`, R2024a (24.1.0.2537033). `checkcode` gives `mandelbrot.m` 6 messages, against 7 on HEAD: the warning about the global `cmap` in a `parfor` loop is gone, and the remaining six are the same `global` and globals-in-`parfor` warnings as before. `buildtool` from the repo root, R2024a, exit status 0, verbatim:
+
+```
+** Starting check
+Analysis Summary:
+    Total Files: 22
+         Errors: 0 (Threshold: 0)
+       Warnings: 60 (Threshold: Inf)
+** Finished check
+
+** Starting test
+.......... .......... .......... .......... ..........
+.......... .......... ........
+
+Test Summary:
+    Total Tests: 78
+         Passed: 78
+         Failed: 0
+     Incomplete: 0
+       Duration: 12.5213 seconds testing time.
+                 
+** Finished test
+```
+
+That is the same 78 tests as after B2.7, all passing, and one `check` warning fewer, the `cmap` one. No test was added: the script has no callable entry point, and a movie test would open a parallel pool and write `movie.mp4` to the current folder, the same reason `test_mandelbrot_gui` does not press GO!.
+
+**What else this closes.** Nothing else. The movie's other problems are untouched: the waitbar that is never advanced and the unprompted `movie.mp4` (O2.7), the root graphics defaults (B2.21), the binning mismatch between `depth_to_rgb` and `imagesc` (B2.25), and the pixelation without Advanpix (B2.4's fallback). The 0.4 Status line no longer says movie mode in `mandelbrot.m` fails. Section 2's entry-point table now says its movie mode works. The 0.4 heading stays ☑️, since no 🔴 item is open. In the repo, `git status --short --ignored` shows only the edited files and the ignored, 0-byte `movie.mp4` at the root, dated 25 November 22:01, which B2.7's log already noted; I left it alone.
+
+**New findings.** 🟡 B3.8: `mandelbrot_gui`'s movie colours every frame with the map of the view frame on screen when Movie was chosen, not per frame as explore mode and now `mandelbrot.m` do. No organizational item or optimization was found.
 
 </div>
 

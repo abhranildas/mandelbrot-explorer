@@ -8,16 +8,16 @@
 %   by zoom_rect_frac, right click zooms out) and explore_mouse_move as the figure's mouse
 %   callbacks. In 'movie' mode it hides the figure, renders n_zooms frames in a parfor
 %   loop, each zoom_frac times the width of the one before, starting from initial_width,
-%   colours them with depth_to_rgb using the global cmap, and writes them to movie.mp4
-%   in the current folder at 30 frames per second. It prints the elapsed time at the
-%   end, and opens a waitbar that is never advanced. Without the Parallel Computing
-%   Toolbox the parfor loop still runs, one frame after another in the client. Every
-%   frame after the first is narrower than 1e-11, so without the Advanpix toolbox it is
-%   computed in double and pixelates, with one warning per parfor worker
-%   (USE_MULTIPRECISION).
+%   and writes them to movie.mp4 in the current folder at 30 frames per second. Each
+%   frame is coloured on its own, as show_frame would draw it in explore mode: with
+%   depth_to_rgb through hot(n), n being that frame's number of distinct escape depths,
+%   and the interior black. It prints the elapsed time at the end, and opens a waitbar
+%   that is never advanced. Without the Parallel Computing Toolbox the parfor loop still
+%   runs, one frame after another in the client. Every frame after the first is
+%   narrower than 1e-11, so without the Advanpix toolbox it is computed in double and
+%   pixelates, with one warning per parfor worker (USE_MULTIPRECISION).
 %
-%   In 'movie' mode cmap is never set, since only show_frame sets it, so the movie
-%   fails (B2.8). The script changes two root graphics defaults (DefaultFigureWindowStyle,
+%   The script changes two root graphics defaults (DefaultFigureWindowStyle,
 %   DefaultFigureMenu) for the rest of the MATLAB session, and its clear variables does
 %   not clear globals.
 %
@@ -41,7 +41,7 @@
 %   location         written: equal to center
 %   width            written, explore mode: initial_width
 %   zoom_rect_size   written, explore mode: zoom rectangle size [width height], pixels
-%   cmap             read, movie mode: colormap, n-by-3 RGB
+%   (show_frame also writes the global cmap in explore mode; the script does not use it)
 %
 % See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE
 
@@ -49,7 +49,7 @@ set(0, 'DefaultFigureWindowStyle', 'normal');
 set(0, 'DefaultFigureMenu', 'none');
 clear variables
 
-global center location width resolution depth_levels cmap log_colour app_mode ...
+global center location width resolution depth_levels log_colour app_mode ...
     computation_mode zoom_rect_frac zoom_rect_size
 
 % overall parameters:
@@ -84,9 +84,12 @@ elseif strcmp(app_mode, 'movie')
     progress_bar = waitbar(0, 'Creating movie...');
     tic
     parfor zoom_iter = 1:n_zooms
-        frames(zoom_iter) = im2frame(depth_to_rgb(generate_frame( ...
-            zoom_frac^(zoom_iter - 1) * initial_width, center, resolution, depth_levels, ...
-            log_colour, computation_mode), cmap));
+        frame = generate_frame(zoom_frac^(zoom_iter - 1) * initial_width, center, ...
+            resolution, depth_levels, log_colour, computation_mode);
+        % coloured as show_frame colours it in explore mode: hot(n), one row per distinct
+        % escape depth, and the interior black (depth_to_rgb's default)
+        n_escape_depths = max(numel(unique(frame(~isnan(frame)))), 1);
+        frames(zoom_iter) = im2frame(depth_to_rgb(frame, hot(n_escape_depths)));
         %disp(frames_written)
         %waitbar(frames_written/n_zooms)
     end
