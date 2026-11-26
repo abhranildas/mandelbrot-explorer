@@ -12,13 +12,17 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   Advanpix multiprecision (mp), with more digits the deeper the zoom. The point each
 %   pixel stands for is defined by FRAME_GRID.
 %
+%   The GPU path needs the Parallel Computing Toolbox and a supported GPU. If
+%   computation_mode is 'gpu' but canUseGPU() is false, it warns (identifier
+%   generate_frame:no_gpu) and takes the CPU path instead, which ignores min_depth.
+%
 % Inputs
 %   width             frame width, complex-plane units
 %   center            frame centre, complex scalar, complex-plane units
 %   resolution        frame size [width height], pixels
 %   depth_levels      how far past the shallowest escape to keep iterating, iterations
 %   log_colour        logical; if true, depths are returned as log(depth + 1)
-%   computation_mode  'cpu' or 'gpu'
+%   computation_mode  'cpu' or 'gpu'; 'gpu' falls back to 'cpu' when canUseGPU() is false
 %   min_depth         shallowest escape depth expected in the frame, iterations;
 %                     used by the GPU path only, and may be omitted on the CPU path
 % Output
@@ -39,6 +43,13 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         width = mp(width);
     end
 
+    % without the Parallel Computing Toolbox or a supported GPU, use the CPU path
+    if strcmp(computation_mode, 'gpu') && ~canUseGPU()
+        warning('generate_frame:no_gpu', ...
+            'No usable GPU (canUseGPU() is false); computing the frame on the CPU.');
+        computation_mode = 'cpu';
+    end
+
     if strcmp(computation_mode, 'cpu')
         % generate complex grid within frame:
         [x, y] = frame_grid(center, width, resolution);
@@ -53,7 +64,8 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 
         % evolve values:
         depth = 0;
-        while (isnan(nanmin(depth_map(:))) || (depth < nanmin(depth_map(:)) + depth_levels))
+        while (isnan(min(depth_map(:), [], 'omitnan')) || ...
+            (depth < min(depth_map(:), [], 'omitnan') + depth_levels))
             z = z.^2 + c;  % iterate function
             escaped = abs(z) > 2;  % logically index escaped values
             depth_map(pixel_idx(escaped)) = depth;  % set depth of escaped values
@@ -77,5 +89,6 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         depth_map = arrayfun(@escape_depth, x_grid, y_grid, min_depth + depth_levels, log_colour);
         depth_map = gather(depth_map);  % Fetch the data back from the GPU
     end
-    depth_map(isnan(depth_map)) = nanmin(depth_map(:));  % to make adaptive colour levels work
+    % to make adaptive colour levels work:
+    depth_map(isnan(depth_map)) = min(depth_map(:), [], 'omitnan');
 end

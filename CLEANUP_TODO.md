@@ -81,7 +81,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [ ] 🟠 **O2.2.** [`stage3`] Remove the global state. The main files share 23 distinct `global` names (`center`, `width`, `resolution`, `cmap`, `D`, …; Code Analyzer flags GVMIS / PFGV / TLEV). Stale state leaks between runs — `clear variables` at `mandelbrot.m:49` does **not** clear globals — and two windows at once are impossible. Hold the state in one struct or `handle` class and pass it explicitly. Wide call-site surface; shaped by O2.1. Dissolves B3.1.
 - [x] 🟠 **O2.3.** [`stage3`] Separate computation from UI: `generate_frame` becomes a pure function (bounds, size, options) → depth array, and pixel↔complex conversion uses the same grid definition from one shared helper (the clean fix for B1.3). Makes the core unit-testable. **Done** (work log 3.3), output-preserving: the frame grid is now defined once, in `frame_grid.m`, which `generate_frame` builds both its CPU and GPU grids from; pixel → complex has a pure core, `complex_at_pixel.m`, and `pixel_to_complex` is a thin global-reading wrapper around it with its signature unchanged. The inverse still uses its own formula, not the grid, and both headers state exactly how the two differ, so B1.3 is a one-statement fix; B2.22 and B3.1 are untouched. Removing the wrapper waits on O2.2, an options struct for `generate_frame` on O2.4.
 - [ ] 🟠 **O2.4.** [`stage3`] Turn the configuration into inputs. Resolution, centre, initial width, depth levels and so on are hard-coded in two places with different values (`mandelbrot.m:54-64`, `mandelbrot_gui.m:76-86`). Use one defaults struct or name-value arguments with an `arguments` block (R2019b+).
-- [ ] 🟠 **O2.5.** [`stage3`] Make toolboxes optional and fail gracefully, so the core explorer runs on base MATLAB: Parallel Computing (`parfor`, `gpuArray`) — check `canUseGPU()` / `license('test','Distrib_Computing_Toolbox')` and fall back to `for` and CPU; Advanpix `mp` — optional, see B2.4; Image Processing (`imrect`, `show_frame.m:9`) — replace with a plain `rectangle` whose `'Position'` is updated on mouse move, or `drawrectangle`; Statistics (`nanmin`, "not recommended", `generate_frame.m:33`, `:58`) — `min(x, [], 'all', 'omitnan')`.
+- [x] 🟠 **O2.5.** [`stage3`] Make toolboxes optional and fail gracefully, so the core explorer runs on base MATLAB: Parallel Computing (`parfor`, `gpuArray`) — check `canUseGPU()` / `license('test','Distrib_Computing_Toolbox')` and fall back to `for` and CPU; Advanpix `mp` — optional, see B2.4; Image Processing (`imrect`, `show_frame.m:9`) — replace with a plain `rectangle` whose `'Position'` is updated on mouse move, or `drawrectangle`; Statistics (`nanmin`, "not recommended", `generate_frame.m:33`, `:58`) — `min(x, [], 'all', 'omitnan')`. **Done** (work log 3.3), for Statistics, Image Processing and Parallel Computing; `mp` stays with B2.4. `nanmin` is now `min(depth_map(:), [], 'omitnan')`, exactly equivalent, since in R2024a `nanmin` is only a wrapper around `min`, which omits NaN by default; the `'all'` form was not used because it returns a differently sized empty on an empty input. The zoom rectangle is a base-MATLAB `rectangle` in `imrect`'s colour, moved by setting `Position`; it loses `imrect`'s white underlay, resize handles and dragging, none of which the app used. `parfor` needs no fallback: without the toolbox it runs serially in the client, as documented, and both drivers' help now says so. `generate_frame` warns (`generate_frame:no_gpu`) and takes the CPU path when asked for `'gpu'` while `canUseGPU()` is false. The static product list for the entry points goes from MATLAB + Image Processing + Statistics + Parallel Computing to MATLAB + Parallel Computing, the latter only because `frame_grid` names `gpuArray.linspace`. Golden replay identical. The GUI's GPU checkbox is still B2.13.
 - [ ] 🟠 **O2.6.** [`stage3`] Add `matlab.unittest` tests for the compute core: known points (`c = 0` and `c = -1` never escape; `c = 1` escapes after a known count; `c = 0.25 + ε` escapes slowly); a frame entirely inside the set returns within the iteration cap (regression test for B2.3); CPU and GPU give identical depth arrays (skip when `~canUseGPU`); pixel → complex → pixel round-trips at the grid points; `generate_frame` works with `double` when `mp` is unavailable. Then a `buildfile.m` (R2022b+) with a `codeIssues` task and a test task, optionally GitHub Actions via `matlab-actions/run-build`. Best after O2.3.
 - [ ] 🟠 **O2.7.** [`stage3`] Movie-mode output handling: it writes `movie.mp4` to the current folder with no prompt, and has no progress indicator (the `waitbar` in `mandelbrot.m` is commented out) — report progress from `parfor` with a `parallel.pool.DataQueue`.
 - [ ] 🟠 **O2.8.** [`stage3`] Convert the commented-out blocks whose verdict is *alternative* or *unfinished* (section 3.1.4) rather than leave them as dead code: T5 (progress reporting in the movie loop — folds into O2.7); T7 (the root `DefaultFigureWindowStyle` setting — becomes a note beside B2.12's per-figure fix); T11 (the normalized-units layout block — a resizable-layout note or option); T13 and T14 (the missing callback stubs — dissolved once B2.13 implements those callbacks). Each one either becomes a documented option or a prose note in the header; none is simply deleted. Best done after B2.13 and O2.7, which absorb three of the five.
@@ -157,8 +157,8 @@ Work continues around each of these; the item each one blocks stays open until i
 
 - [ ] 🟠 **S2.1.** `generate_frame.m:35` — the escape test `abs(z) > 2` takes a square root on every pixel on every iteration, in what is certainly the hot loop; `real(z).^2 + imag(z).^2 > 4` avoids it. Perturbing: points whose modulus rounds to exactly 2 could flip, so it needs a tolerance decision (likely "identical depth arrays on the golden frames"). Unprofiled.
 - [ ] 🟡 **S3.1.** `generate_frame.m` — deleting escaped pixels with `I(I_esc)=[]` reallocates the working arrays on every iteration; compacting every k iterations instead should be output-identical. Unprofiled: profile the loop to see whether reallocation or arithmetic dominates.
-- [ ] 🟡 **S3.2.** `show_frame.m:9` creates a new `imrect` on every redraw; create the rectangle once and only move it. Affects UI responsiveness, not compute. Unprofiled, and may be dissolved by O2.5 replacing `imrect`.
-- [ ] 🟡 **S3.3.** `generate_frame.m`, CPU loop — the `while` condition calls `nanmin(depth_map(:))` twice per iteration over the *whole* frame, while the arithmetic only touches the shrinking set of unescaped pixels. Escapes are recorded at a strictly increasing `depth`, so the frame minimum is fixed at the first escape and can be held in a scalar instead. Proven in principle (no float or order change), Unprofiled: whether the full-frame scan matters next to the arithmetic is unmeasured. Found in step 0.1.2.
+- [ ] 🟡 **S3.2.** `show_frame.m:9` creates a new `imrect` on every redraw; create the rectangle once and only move it. Affects UI responsiveness, not compute. Unprofiled, and may be dissolved by O2.5 replacing `imrect`. **Since O2.5** the rectangle is a plain `rectangle`, still created on every `show_frame` call, with `imagesc`'s axes reset deleting the old one, so the item stands as recorded.
+- [ ] 🟡 **S3.3.** `generate_frame.m`, CPU loop — the `while` condition calls `nanmin(depth_map(:))` twice per iteration over the *whole* frame, while the arithmetic only touches the shrinking set of unescaped pixels. Escapes are recorded at a strictly increasing `depth`, so the frame minimum is fixed at the first escape and can be held in a scalar instead. (Since O2.5 the calls are `min(depth_map(:), [], 'omitnan')`, the same computation.) Proven in principle (no float or order change), Unprofiled: whether the full-frame scan matters next to the arithmetic is unmeasured. Found in step 0.1.2.
 
 </div>
 
@@ -257,7 +257,7 @@ Statement reordering is kept out of stage 1/2 even though it looks cosmetic, pur
 
 Every number in this section was measured on the repo as it stands, with MATLAB R2024a (24.1.0.2537033), on 2026-11-25. R2025a is also installed; stay on R2024a for every checker run so the `mtree` output stays comparable. Re-measure before trusting any of them after substantial changes. File names here are as measured; step 0.1.1 has since renamed `preliminaryApp.m` (now `mandelbrot_gui.m`), `pctdemo_processMandelbrotElement.m` (now `escape_depth.m`), `show_magrect_and_location.m` (now `explore_mouse_move.m`) and `convert_pixel_to_complex_coords.m` (now `pixel_to_complex.m`), with no line moved, so the file:line references below still hold under the new names.
 
-**What this project is.** A MATLAB Mandelbrot set viewer, written in 2017, with two modes. **Explore**: a full-window image with a "magnifying rectangle" that follows the cursor, plus a live readout of the complex coordinate under it; left-click zooms in to the rectangle (width × `magrect_frac`), right-click zooms out. **Movie**: renders a sequence of zoom frames toward a chosen centre, in parallel with `parfor`, and writes them to `movie.mp4`. Partly-done features: adaptive iteration depth (iterate until `depth_levels` levels past the shallowest escape, instead of a fixed max), log colour mapping, a GPU path (`gpuArray` + `arrayfun`), arbitrary precision for deep zooms below a width of 1e-11 via the Advanpix `mp` toolbox, and a control-panel GUI (resolution, colormap, colour levels, max depth, GPU toggle).
+**What this project is.** A MATLAB Mandelbrot set viewer, written in 2017, with two modes. **Explore**: a full-window image with a "magnifying rectangle" that follows the cursor, plus a live readout of the complex coordinate under it; left-click zooms in to the rectangle (width × `magrect_frac`), right-click zooms out. **Movie**: renders a sequence of zoom frames toward a chosen centre, in parallel with `parfor`, and writes them to `movie.mp4`. Partly-done features: adaptive iteration depth (iterate until `depth_levels` levels past the shallowest escape, instead of a fixed max), log colour mapping, a GPU path (`gpuArray` + `arrayfun`), arbitrary precision for deep zooms below a width of 1e-11 via the Advanpix `mp` toolbox, and a control-panel GUI (resolution, colormap, colour levels, max depth, GPU toggle). **Toolboxes, since O2.5:** the core explorer needs only base MATLAB. The Statistics (`nanmin`) and Image Processing (`imrect`) toolboxes are no longer used; the Parallel Computing Toolbox is optional, since `parfor` runs serially in the client without it and `generate_frame` falls back from `'gpu'` to the CPU with a warning when `canUseGPU()` is false; Advanpix `mp` is still required below a width of 1e-11 (B2.4).
 
 **Entry points.** Three compete, and none fully works (tested in R2024a: Code Analyzer on every file, and each entry point and callback executed headlessly):
 
@@ -949,6 +949,124 @@ golden_harness replay: all 12 entries identical
 **Also fixed in this plan:** the O1.3 entry in this log was missing its two closing tags (for its div and its details block), so the O1.5 entry rendered nested inside it. The two closing tags were moved to end O1.3 before O1.5 starts. The tag counts were balanced before and after.
 
 **What is left for later.** `generate_frame` still bundles the escape iteration with the adaptive cap, the `mp` precision switch and the NaN fill, but it is already a pure function of its arguments. Turning its seven positional arguments into an options struct is O2.4, and testing the pair is O2.6, which can now call `frame_grid` and `complex_at_pixel` directly, with no globals. **New findings:** none filed; the grid's unequal row and column spacing was folded into B1.3, as above.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">O2.5 — optional toolboxes</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Item O2.5, done for three of its four toolboxes: the Statistics and Image Processing toolboxes are no longer used anywhere, and the Parallel Computing Toolbox is optional at run time. Advanpix `mp` is B2.4, in Stage 4, and was not touched; nothing here runs before or changes the `mp` block. The compute changes were meant to be output-preserving, and the golden reference was not recaptured. The zoom rectangle changes slightly in appearance, as described below.
+
+**Products, before and after.** `matlab.codetools.requiredFilesAndProducts` on each driver and callback, and on all six together, MATLAB R2024a, verbatim. Before:
+
+```
+mandelbrot.m           products: MATLAB 24.1 | Image Processing Toolbox 24.1 | Statistics and Machine Learning Toolbox 24.1 | Parallel Computing Toolbox 24.1
+mandelbrot_gui.m       products: MATLAB 24.1 | Image Processing Toolbox 24.1 | Statistics and Machine Learning Toolbox 24.1 | Parallel Computing Toolbox 24.1
+generate_frame.m       products: MATLAB 24.1 | Statistics and Machine Learning Toolbox 24.1 | Parallel Computing Toolbox 24.1
+show_frame.m           products: MATLAB 24.1 | Image Processing Toolbox 24.1 | Statistics and Machine Learning Toolbox 24.1 | Parallel Computing Toolbox 24.1
+explore_mouse_move.m   products: MATLAB 24.1
+explore_click.m        products: MATLAB 24.1 | Image Processing Toolbox 24.1 | Statistics and Machine Learning Toolbox 24.1 | Parallel Computing Toolbox 24.1
+ALL entry points: MATLAB | Image Processing Toolbox | Statistics and Machine Learning Toolbox | Parallel Computing Toolbox
+```
+
+After:
+
+```
+mandelbrot.m           products: MATLAB 24.1 | Parallel Computing Toolbox 24.1
+mandelbrot_gui.m       products: MATLAB 24.1 | Parallel Computing Toolbox 24.1
+generate_frame.m       products: MATLAB 24.1 | Parallel Computing Toolbox 24.1
+show_frame.m           products: MATLAB 24.1 | Parallel Computing Toolbox 24.1
+explore_mouse_move.m   products: MATLAB 24.1
+explore_click.m        products: MATLAB 24.1 | Parallel Computing Toolbox 24.1
+ALL entry points: MATLAB | Parallel Computing Toolbox
+```
+
+The analysis is static: it lists what the code names, not what a run needs. The Parallel Computing Toolbox is still listed because `frame_grid.m` names `gpuArray.linspace`; run on single files, `frame_grid.m` lists MATLAB and Parallel Computing, while `escape_depth.m`, `depth_to_rgb.m`, `pixel_to_complex.m` and `complex_at_pixel.m` list MATLAB only. At run time that toolbox is now optional, as shown below. Before the change, `explore_mouse_move.m` alone listed only MATLAB although it called `setPosition`, because that is an `imrect` method and the static analysis cannot resolve it; its Image Processing dependency showed only through `show_frame.m`.
+
+**Statistics: `nanmin`.** The three calls, all in `generate_frame.m` (two in the CPU loop's `while` condition, one in the NaN fill at the end), are now `min(depth_map(:), [], 'omitnan')`. This is exact, not approximate: in R2024a the body of `nanmin.m` is the single statement `[varargout{1:nargout}] = min(varargin{:});`, because `min` already omits NaN by default. `'omitnan'` is written out only so the reader does not have to know that. The form the item suggested, `min(x, [], 'all', 'omitnan')`, was tested and not used. It gives the same value on every non-empty input, but on an empty array its size differs: 0-by-0 for `[]` and 1-by-0 for a 4-by-0 array, where `nanmin(x(:))` gives 0-by-1. Keeping the `(:)` costs nothing and matches on every input. For an all-NaN array all three forms return a 1-by-1 NaN. On an empty input `nanmin` and the `'all'` form raise the same `MATLAB:nonLogicalConditional` when the result reaches `||`, so even a zero-size frame fails in the `while` condition exactly as before. The `while` condition was broken with `...` to stay under 100 characters, and for the same reason the trailing comment on the fill line moved to its own line above it.
+
+Probe of the forms, verbatim (`case` gives the input's size; the columns compare `min(x, [], 'all', 'omitnan')` and then `min(x(:), [], 'omitnan')` against `nanmin(x(:))`):
+
+```
+case  1 [3 4]    nanmin=NaN size [1 1] | all,omitnan=NaN size [1 1] isequaln=1 class=1 | (:),omitnan isequaln=1 size [1 1]
+case  2 [0 0]    nanmin=zeros(0,1) size [0 1] | all,omitnan=[] size [0 0] isequaln=0 class=1 | (:),omitnan isequaln=1 size [0 1]
+        isnan(.)||true: nanmin MATLAB:nonLogicalConditional, all-form MATLAB:nonLogicalConditional
+case  3 [0 5]    nanmin=zeros(0,1) size [0 1] | all,omitnan=zeros(0,1) size [0 1] isequaln=1 class=1 | (:),omitnan isequaln=1 size [0 1]
+case  4 [4 0]    nanmin=zeros(0,1) size [0 1] | all,omitnan=zeros(1,0) size [1 0] isequaln=0 class=1 | (:),omitnan isequaln=1 size [0 1]
+case  5 [2 2]    nanmin=1 size [1 1] | all,omitnan=1 size [1 1] isequaln=1 class=1 | (:),omitnan isequaln=1 size [1 1]
+case  6 [2 1]    nanmin=NaN size [1 1] | all,omitnan=NaN size [1 1] isequaln=1 class=1 | (:),omitnan isequaln=1 size [1 1]
+case  8 [1 2]    nanmin=3 size [1 1] | all,omitnan=3 size [1 1] isequaln=1 class=1 | (:),omitnan isequaln=1 size [1 1]
+case  9 [1 3]    nanmin=-Inf size [1 1] | all,omitnan=-Inf size [1 1] isequaln=1 class=1 | (:),omitnan isequaln=1 size [1 1]
+case 10 [1 2]    nanmin=0 size [1 1] | all,omitnan=0 size [1 1] isequaln=1 class=1 | (:),omitnan isequaln=1 size [1 1]
+        signbit: nanmin 1/a=-Inf, all 1/b=-Inf
+```
+
+Cut from the block above, and saying the same thing: case 7 (a scalar NaN), case 11 (`[0 -0]`, where both keep the `+0`), and the `isnan(.)||true` line of every other case (`ok` on non-empty inputs, the same error on the two other empties). Case 8 is a `single` input.
+
+**Image Processing: `imrect`.** `show_frame` now creates the zoom rectangle as `rectangle(gca, 'Position', [0, 0, 0, 0], 'EdgeColor', [72, 72, 248] / 255, 'LineWidth', 0.75)`, and `explore_mouse_move` moves it with `set(zoom_rect, 'Position', ...)` where it called `setPosition`. Both objects take `[x y w h]` with `(x, y)` the corner at the smallest data coordinates, which on an image's reversed y axis is the top left, so `explore_mouse_move`'s arithmetic is unchanged. The colour and width are those of `imrect`'s own edge, read from a live one in R2024a: `getColor` returns `[0.2824 0.2824 0.9725]`, which is `[72 72 248] / 255`, and its four edge lines are 0.75 wide. A zero-size `rectangle` is accepted, as the zero-size `imrect` was. `drawrectangle`, the other option the item named, is also in the Image Processing Toolbox, so it was not an option. Both headers now describe the object.
+
+**What the rectangle loses.** `imrect` drew its blue edge over a white line 2.25 wide, which made it stand out on dark pixels. It also had eight square resize handles, could be dragged and resized, had a context menu, and installed the Image Processing pointer manager on the figure, which changes the pointer shape over the rectangle (the test below shows the `iptPointerManager` app data present before and absent after). The app used none of the interaction: the rectangle is moved on every mouse move, and a click anywhere in the figure reaches `explore_click` through the figure's `WindowButtonDownFcn` either way. The visible differences are that the white underlay and the handles are gone, so on the black interior the thin blue outline is less prominent, and the pointer keeps its normal arrow shape.
+
+**S3.2.** Like the `imrect` before it, the new rectangle is created on every `show_frame` call, and `imagesc`'s reset of the axes deletes the old one: after a second `show_frame` the old handle is invalid and the axes hold one rectangle, the same as with `imrect`. So the replacement neither creates the rectangle once nor changes how many exist, and S3.2 stands as recorded. A note saying so was added to it, and it is left for Stage 5 to re-triage.
+
+**Parallel Computing: `parfor`.** No fallback was added. `parfor` is part of base MATLAB (`toolbox/matlab/lang/parfor.m`), and its R2024a help says: "If there is no parallel pool and parfor is unable to start one, the loop runs in an iteration independent order, but not in parallel, in the client session." Without the toolbox no pool can start, so both movie loops run serially in the client. This machine has the toolbox, so its absence itself could not be tested. What was run is the same client-side path, through the documented `parfor (k = 1:n, 0)`, which per the same help text runs the body "in an iteration independent order but not in parallel": it ran in the client with no pool open, and a `generate_frame` call inside it returned the same frame as a direct call. Both drivers' help now says, in one sentence, that without the toolbox the `parfor` loop runs one frame after another in the client.
+
+**Parallel Computing: `gpuArray`.** The `'gpu'` mode is chosen only through `computation_mode`, hard-coded to `'cpu'` in both drivers, and it is acted on in one place, `generate_frame`'s GPU branch: `frame_grid` is called with `'gpu'` only from there, and `explore_click`'s `'gpu'` branch reads `depth_map` on the CPU and uses no GPU. So the fallback sits in `generate_frame`, just before the branch: if `computation_mode` is `'gpu'` and `canUseGPU()` is false, it warns with identifier `generate_frame:no_gpu` and switches its own copy of `computation_mode` to `'cpu'`. `canUseGPU` is base MATLAB (`toolbox/matlab/parallel/canUseGPU.m`) and returns false when the toolbox is not installed, not licensed, or has no supported device, so it covers the `license('test', ...)` check the item text mentioned. Because of `&&`, `canUseGPU` is never called on the CPU path. The global `computation_mode` is not changed, so `explore_click` still reads `'gpu'` and passes `min_depth`, which the CPU path ignores. The check sits after the `mp` block and does not change B2.4 or B3.4. The warning fires once per frame, so a movie asked for `'gpu'` on a machine with no GPU would print one per frame; the identifier lets a user turn it off. The GUI's GPU checkbox, which should check `canUseGPU()` before offering `'gpu'`, is B2.13 and was not wired.
+
+**Evidence, compute.** The HEAD copies of every root `.m` file were saved with `git show` into a scratch directory outside the repo, and the old `generate_frame` was renamed `old_generate_frame` there. A scratch test compared old and new on five frames (including the deep `1e-6` frame and the non-square `[33 57]` and `[121 80]`), CPU and GPU, log colour off and on, with `min_depth` 0 and 20 on the GPU, using full-array `isequaln`. It then put a scratch `canUseGPU.m` returning false first on the path and called `generate_frame` with `'gpu'` on the same frames, and last ran the `parfor` check above. Output, MATLAB R2024a, verbatim except that the scratch directory is shortened to `<scratch>` and nine of the ten identical warning blocks are cut:
+
+```
+generate_frame HEAD vs new (cpu; gpu with min_depth 0/20; log 0/1): 30 of 30 isequaln
+canUseGPU now resolves to: <scratch>\nogpu\canUseGPU.m -> 0
+[Warning: No usable GPU (canUseGPU() is false); computing the frame on the CPU.]
+[> In generate_frame (line 48)
+In verify_o25 (line 36)]
+fallback: 'gpu' with no GPU equals 'cpu' (and is not a gpuArray): 10 of 10; warned 10 of 10
+fallback warning text: No usable GPU (canUseGPU() is false); computing the frame on the CPU.
+canUseGPU restored: C:\Program Files\MATLAB\R2024a\toolbox\matlab\parallel\canUseGPU.m -> 1
+parfor (k = 1:4, 0) ran in the client: [1 4 9 16]; pool open: 0
+generate_frame inside parfor (k = 1:2, 0) equals a direct call: 1
+```
+
+**Evidence, the rectangle.** A scratch test opened a hidden figure (`'WindowStyle', 'normal'`) with axes filling it and two text `uicontrol`s as `show_x_center` and `show_y_center`, as `mandelbrot_gui` creates them. It set the globals `resolution = [60, 40]`, `center = -0.5`, `width = 3`, `zoom_rect_frac = 0.2`, `zoom_rect_size = zoom_rect_frac * resolution` and `app_mode = 'explore'`, and called `show_frame` on a real frame, `generate_frame(3, -0.5, [60, 40], 50, 0, 'cpu')`. The axes' `CurrentPoint` is read-only in R2024a ("Unable to set the 'CurrentPoint' property of class ''Axes'' because it is read-only"), so the test sets the figure's `CurrentPoint` instead, which updates the axes' `CurrentPoint` as a real pointer move would. At each of four points it called `explore_mouse_move` and asserted that the rectangle's position equals `[CurrentPoint(1, 1:2) - zoom_rect_size / 2, zoom_rect_size]`, then did the same once more through the installed `WindowButtonMotionFcn`, and redrew. The figure is held to a minimum width wider than 60 pixels, hence the fractional x coordinates. Output for the new code, verbatim:
+
+```
+show_frame from: G:\My Drive\coding projects\mandelbrot-explorer\show_frame.m
+zoom_rect class: matlab.graphics.primitive.Rectangle
+pointer manager installed on figure: 0
+position after show_frame (CurrentPoint at its default): [-6 37 12 8]
+CurrentPoint [14.328125 21] -> Position [8.32812 17 12 8]            expected [8.32812 17 12 8]            isequal 1 | readout -1.28359, 0.283594
+CurrentPoint [0.734375 40]  -> Position [-5.26562 36 12 8]           expected [-5.26562 36 12 8]           isequal 1 | readout -1.96328, 0.963281
+CurrentPoint [28.390625 1]  -> Position [22.3906 -3 12 8]            expected [22.3906 -3 12 8]            isequal 1 | readout -0.580469, -0.419531
+CurrentPoint [6.359375 34]  -> Position [0.359375 30 12 8]           expected [0.359375 30 12 8]           isequal 1 | readout -1.68203, 0.682031
+via WindowButtonMotionFcn, CurrentPoint [21.359375 31]: [15.3594 27 12 8]
+after second show_frame: old handle valid 0, new handle valid 1, rectangle-like objects in axes 1
+explore_test: all assertions passed
+```
+
+The same test run on the HEAD copies, reading the position with `getPosition`, printed the same positions, readouts and redraw line; only the file path and these two lines differed:
+
+```
+zoom_rect class: imrect
+pointer manager installed on figure: 1
+```
+
+**Call sites, and why the list is exhaustive.** `git grep -n -I` over every tracked file, this plan excluded, for `nanmin`, `imrect`, `setPosition`, `gpuArray`, `parfor`, `canUseGPU`, `'gpu'` and the bare global `zoom_rect` found: the three `nanmin` calls in `generate_frame.m`; `imrect` only in `show_frame.m`; `setPosition` only in `explore_mouse_move.m`; `zoom_rect` read or written only in those two files (`zoom_rect_frac` and `zoom_rect_size` are different names); `gpuArray.linspace` only in `frame_grid.m`; the two `parfor` loops in the drivers; `canUseGPU` only in the golden harness; and `'gpu'` as code only in `generate_frame.m`, `frame_grid.m`, `explore_click.m` and the harness, and otherwise only in comments, such as the drivers' `% 'cpu' or 'gpu'`. No string reference to any of them (`feval`, `str2func`, `exist`) exists, and no ancestral or excluded directory remains (O1.1). Afterwards the same grep finds `nanmin` and `setPosition` nowhere, and `imrect` only in the two lines of `show_frame.m`'s help that say what the rectangle replaced. No signature changed, so no caller needed editing.
+
+**`checkcode`, before → after:** `generate_frame.m` 3 → 0 (the three `nanmin` messages); `show_frame.m` 2 → 1 (the `imrect` message goes, the `global` stays); `explore_mouse_move.m` 1 → 1 (the `global`); `mandelbrot.m` 8 → 8; `mandelbrot_gui.m` 35 → 35. The two drivers changed only in their help text, so `check_stage1` with an empty rename map against their HEAD copies returned `1` for both. Every line of the five touched files is 100 characters or fewer.
+
+**Golden output.** The harness covers `generate_frame` on the CPU and GPU paths; a GPU was available, so all 12 entries ran, and the fallback was never taken. Verbatim:
+
+```
+golden_harness replay: all 12 entries identical
+24.1.0.2537033 (R2024a)
+```
+
+**New findings:** none. The per-frame warning and the lost white underlay are consequences of this item, recorded above, not bugs.
 
 </div>
 

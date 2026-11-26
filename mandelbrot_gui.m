@@ -20,7 +20,8 @@ function mandelbrot_gui
 %                        complex(x_center, y_center) from initial_width, each
 %                        10^(-15/1800) times the width of the one before, in a parfor
 %                        loop, and writes them to movie.mp4 in the current folder at 30
-%                        frames per second.
+%                        frames per second. Without the Parallel Computing Toolbox the
+%                        parfor loop still runs, one frame after another in the client.
 %     Colours            set_color_mode is meant to set log_colour from the bright/smooth
 %                        buttons, but reads a String property the button group does not
 %                        have; both buttons sit at one position outside the group.

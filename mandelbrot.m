@@ -10,7 +10,8 @@
 %   loop, each zoom_frac times the width of the one before, starting from initial_width,
 %   colours them with depth_to_rgb using the global cmap, and writes them to movie.mp4
 %   in the current folder at 30 frames per second. It prints the elapsed time at the
-%   end, and opens a waitbar that is never advanced.
+%   end, and opens a waitbar that is never advanced. Without the Parallel Computing
+%   Toolbox the parfor loop still runs, one frame after another in the client.
 %
 %   As written, both modes pass max_depth to generate_frame where it expects log_colour,
 %   so every later argument lands one slot late (computation_mode receives log_colour)

@@ -13,7 +13,7 @@ function explore_mouse_move()
 % Output
 %   none
 % Globals
-%   zoom_rect       read: handle of the imrect zoom rectangle
+%   zoom_rect       read: handle of the zoom rectangle, a rectangle object
 %   zoom_rect_size  read: zoom rectangle size [width height], pixels
 %   location        written: complex-plane coordinate under the pointer, complex scalar
 %   show_x_center   read: handle of the box showing real(location)
@@ -30,7 +30,7 @@ function explore_mouse_move()
     left = coords(1, 1) - zoom_rect_width / 2;
     top = coords(1, 2) - zoom_rect_height / 2;
 
-    setPosition(zoom_rect, [left, top, zoom_rect_width, zoom_rect_height]);
+    set(zoom_rect, 'Position', [left, top, zoom_rect_width, zoom_rect_height]);
     location = pixel_to_complex(coords);
     set(uicontrol(show_x_center), 'String', real(location));
     set(uicontrol(show_y_center), 'String', imag(location));
