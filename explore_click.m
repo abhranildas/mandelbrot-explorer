@@ -10,8 +10,8 @@ function explore_click()
 %   shallowest escape depth inside the current depth_map, over a window the size of the
 %   zoom rectangle around the click (undoing log_colour first if set), ignoring the
 %   interior's NaN pixels; it is NaN if the window holds no escape, which generate_frame
-%   accepts, since min_depth only sets its GPU path's first guess. In cpu mode
-%   min_depth is never assigned, so the call to generate_frame fails.
+%   accepts, since min_depth only sets its GPU path's first guess. In cpu mode min_depth
+%   stays empty, which generate_frame takes as omitted; its CPU path does not use it.
 %
 % Inputs
 %   none
@@ -35,6 +35,7 @@ function explore_click()
         computation_mode
     pixel_coords = get(gca, 'CurrentPoint');
     pixel_coords = pixel_coords(1, [1, 2]);
+    min_depth = [];  % no guess; generate_frame takes empty as omitted
     if strcmp(computation_mode, 'gpu')
         top_left = round(pixel_coords - zoom_rect_frac * resolution / 2);
         bottom_right = round(pixel_coords + zoom_rect_frac * resolution / 2);

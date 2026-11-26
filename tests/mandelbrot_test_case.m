@@ -7,7 +7,7 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
 %   the path). Also provides PENDING_BUG, which marks a test as waiting on an open bug.
 %
 % See also TEST_ESCAPE_DEPTH, TEST_GENERATE_FRAME, TEST_FRAME_GRID,
-%          TEST_PIXEL_COORDINATES, TEST_DEPTH_TO_RGB
+%          TEST_PIXEL_COORDINATES, TEST_DEPTH_TO_RGB, TEST_EXPLORE_CLICK
 
     methods (TestClassSetup)
         function add_repo_root_to_path(test_case)
