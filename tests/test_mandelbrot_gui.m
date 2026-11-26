@@ -13,7 +13,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   movie centre, zoom level and movie time are tested up to what GO! reads. The GPU
 %   checkbox's tick is tested only where canUseGPU() is true; its disabled state is
 %   tested everywhere, by putting a temporary canUseGPU that returns false first on the
-%   path.
+%   path. Whether the screen can hold a resolution menu entry's frame one pixel per
+%   pixel depends on the screen, so for each entry the test accepts either a 1:1 frame
+%   with no warning or a scaled-down one with mandelbrot_gui:frame_exceeds_screen, and
+%   checks the layout either way.
 %
 % See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, MANDELBROT_TEST_CASE
 
@@ -199,6 +202,48 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             end
         end
 
+        function resolution_menu_resizes_and_redraws(test_case)
+            % Each entry WxH sets resolution to [W H], zoom_rect_size to match, fits the
+            % figure to the frame one pixel per pixel (or scaled down, with a warning, if
+            % the screen cannot hold it) with every control on it, and redraws the same
+            % view; a click then zooms in the new frame (B2.14).
+            global resolution zoom_rect_size zoom_rect_frac center width
+            fig = start_gui(test_case);
+            menu = find_control(fig, 'set_resolution');
+            labels = menu.String;
+            test_case.verifyEqual(labels{menu.Value}, sprintf('%dx%d', resolution), ...
+                'the launch resolution is selected at launch');
+            view_center = center;
+            view_width = width;
+            launch_entry = menu.Value;
+            for k = [1:numel(labels), launch_entry]
+                label = labels{k};
+                menu.Value = k;
+                warning_id = fire_capturing_warning(fig, menu);
+                expected = sscanf(label, '%dx%d')';
+                test_case.verifyEqual(resolution, expected, [label, ': resolution']);
+                test_case.verifyGreaterThan(expected(1), expected(2), ...
+                    [label, ': width first, as WxH']);
+                test_case.verifyEqual(zoom_rect_size, zoom_rect_frac * resolution, ...
+                    [label, ': zoom_rect_size']);
+                test_case.verifyEqual(center, view_center, [label, ': centre kept']);
+                test_case.verifyEqual(width, view_width, [label, ': width kept']);
+                test_case.verifySize(drawn_frame(test_case, fig), flip(resolution), ...
+                    [label, ': frame size']);
+                verify_drawn_frame(test_case, fig, label);
+                verify_frame_fits_figure(test_case, fig, label, warning_id);
+
+                check_click_zooms(test_case, fig, label);
+                center = view_center;  % back to the launch view for the next entry
+                width = view_width;
+            end
+            menu.Value = 99;
+            fire(test_case, fig, menu, 'mandelbrot_gui:invalid_resolution');
+            test_case.verifyEqual(menu.Value, launch_entry, 'the menu reverted');
+            test_case.verifyEqual(resolution, sscanf(labels{launch_entry}, '%dx%d')', ...
+                'resolution kept');
+        end
+
         function gpu_checkbox_switches_computation_mode(test_case)
             % ticked: 'gpu', the same frame as on the CPU; cleared: 'cpu' (B2.13)
             global computation_mode
@@ -304,6 +349,84 @@ function fire(test_case, fig, control, warning_id)
         test_case.verifyWarning(@() callback(control, []), warning_id, ...
             sprintf('warning from the %s', control.Style));
     end
+end
+
+function warning_id = fire_capturing_warning(fig, control)
+% FIRE_CAPTURING_WARNING  Fire a control's Callback with the GUI's figure current, and
+%   return the identifier of the warning it gave, or '' if none. Its output is captured,
+%   not printed.
+    set(groot, 'CurrentFigure', fig);
+    callback = control.Callback;  %#ok<NASGU> called inside evalc
+    lastwarn('', '');
+    evalc('callback(control, [])');
+    [~, warning_id] = lastwarn;
+end
+
+function verify_frame_fits_figure(test_case, fig, label, warning_id)
+% VERIFY_FRAME_FITS_FIGURE  The axes must show the frame one pixel per pixel, centred in
+%   the figure, or, if the callback warned that the screen cannot hold it, scaled down
+%   with its aspect ratio kept; every control must lie on the figure, and every radio
+%   button inside its group.
+    global resolution
+    window = getpixelposition(fig);
+    shown = getpixelposition(fig.CurrentAxes);
+    if isempty(warning_id)
+        test_case.verifyEqual(shown(3:4), resolution, 'AbsTol', 1e-6, ...
+            [label, ': axes size, pixels']);
+    else
+        test_case.verifyEqual(warning_id, 'mandelbrot_gui:frame_exceeds_screen', label);
+        test_case.verifyLessThan(shown(3:4), resolution, [label, ': scaled down']);
+        test_case.verifyEqual(shown(3) / shown(4), resolution(1) / resolution(2), ...
+            'RelTol', 2 / min(shown(3:4)), [label, ': aspect ratio kept']);
+    end
+    margins = [shown(1:2) - 1; window(3:4) - shown(1:2) - shown(3:4) + 1];
+    test_case.verifyGreaterThanOrEqual(margins, -1e-6, [label, ': axes inside the figure']);
+    test_case.verifyLessThanOrEqual(abs(diff(margins)), 1 + 1e-6, [label, ': axes centred']);
+    children = allchild(fig);
+    controls = children(ismember(get(children, 'Type'), {'uicontrol', 'uibuttongroup'}));
+    for control = controls'
+        box = getpixelposition(control);
+        if isprop(control, 'String')
+            name = strjoin(cellstr(control.String), '|');
+        else
+            name = control.Title;  % a button group
+        end
+        test_case.verifyLessThanOrEqual(box(1:2) + box(3:4) - 1, window(3:4) + 1e-6, ...
+            sprintf('%s: the %s "%s" lies off the figure', label, control.Type, name));
+    end
+    for group = findall(fig, 'Type', 'uibuttongroup')'
+        test_case.verifyEqual(char(group.Units), 'pixels', ...
+            [label, ': the button groups keep their pixel size']);
+        inner = group.InnerPosition;  % figure pixels
+        for button = findall(group, 'Style', 'radiobutton')'
+            box = getpixelposition(button, true);
+            test_case.verifyGreaterThanOrEqual(box(1:2), inner(1:2), ...
+                sprintf('%s: %s inside its group', label, button.String));
+            test_case.verifyLessThanOrEqual(box(1:2) + box(3:4), inner(1:2) + inner(3:4), ...
+                sprintf('%s: %s inside its group', label, button.String));
+        end
+    end
+end
+
+function check_click_zooms(test_case, fig, label)
+% CHECK_CLICK_ZOOMS  A normal click 30% across and 40% down the frame must recentre on
+%   the complex point under it at the current resolution, divide the width by
+%   1 / zoom_rect_frac and draw the frame there.
+    global center width resolution zoom_rect_frac
+    window = getpixelposition(fig);
+    shown = getpixelposition(fig.CurrentAxes);
+    fig.CurrentPoint = (shown(1:2) - 1 + [0.3, 0.6] .* shown(3:4)) ./ window(3:4);
+    fig.SelectionType = 'normal';
+    pixel = fig.CurrentAxes.CurrentPoint(1, 1:2);
+    test_case.verifyEqual(pixel ./ resolution, [0.3, 0.4], 'AbsTol', 0.01, ...
+        [label, ': the click lands 30% across, 40% down the frame']);
+    expected_center = complex_at_pixel(pixel, center, width, resolution);
+    expected_width = zoom_rect_frac * width;
+    callback = fig.WindowButtonDownFcn;
+    callback(fig, []);
+    test_case.verifyEqual(center, expected_center, [label, ': click centre']);
+    test_case.verifyEqual(width, expected_width, 'RelTol', 4 * eps, [label, ': click width']);
+    verify_drawn_frame(test_case, fig, [label, ', after a click']);
 end
 
 function control = find_control(fig, callback_name)

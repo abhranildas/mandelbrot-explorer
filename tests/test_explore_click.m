@@ -66,7 +66,7 @@ classdef test_explore_click < mandelbrot_test_case
         end
 
         function gpu_click_with_a_map_of_another_size(test_case)
-            % e.g. resolution changed without a redraw (B2.14): no hint, same frame
+            % as the resolution menu left it before B2.14 redrew: no hint, same frame
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
             global depth_map
             fig = start_explorer(test_case, 'gpu');

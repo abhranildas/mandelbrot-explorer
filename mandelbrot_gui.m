@@ -33,8 +33,25 @@ function mandelbrot_gui
 %                        scale) for bright and 0 for smooth, and redraws the current
 %                        frame. The two buttons sit side by side in the top half of the
 %                        group, clear of the controls drawn over its bottom half.
-%     resolution menu    set_resolution sets resolution, in [height width] order;
-%                        nothing is resized or redrawn.
+%     resolution menu    set_resolution sets resolution, [width height] in pixels, to the
+%                        chosen entry, shown as WxH: 1920x1080, 1280x720, 1100x600 (the
+%                        launch resolution, selected at launch), 858x480, 480x360 or
+%                        352x240. It sets zoom_rect_size to match, resizes the figure so
+%                        that the frame is shown one screen pixel per frame pixel, and
+%                        redraws the view at the same centre and width, the frame's extent
+%                        across; its extent down follows the new aspect ratio. The window
+%                        keeps its top-left corner, and is moved only as far as it takes to
+%                        lie on the screen clear of the taskbar.
+%                        The two button groups keep their pixel size from then on, as the
+%                        other controls do. A frame narrower than the control row (1029
+%                        pixels as laid out) is centred in a figure that wide, on black,
+%                        so every control stays on the figure. A frame the screen cannot
+%                        hold, such as 1920x1080 on a 1920x1080 screen, is still computed
+%                        at full size, which GO! renders the movie at, but is shown scaled
+%                        down to fit, its aspect ratio kept, with the warning
+%                        mandelbrot_gui:frame_exceeds_screen. An entry outside the list,
+%                        which only code can make, is refused with the warning
+%                        mandelbrot_gui:invalid_resolution.
 %     colormap menu      set_color_map sets the escapes' colormap, the figure's 'cmap_name'
 %                        (below), to the chosen entry, lower-cased, and redraws the frame on
 %                        screen from depth_map without recomputing it. Every draw then
@@ -78,8 +95,8 @@ function mandelbrot_gui
 % Output
 %   none; the explorer runs in a new figure, and GO! writes movie.mp4
 % Globals
-%   resolution        written: frame size, pixels, [1100 600] at start; the menu writes
-%                     [height width] pairs
+%   resolution        written: frame size [width height], pixels, [1100 600] at start; the
+%                     resolution menu writes it
 %   center            written: frame centre, complex-plane units; GO! sets the movie centre
 %   location          written: equal to center at start; read on switching to explore mode,
 %                     for the real-part readout
@@ -95,7 +112,8 @@ function mandelbrot_gui
 %   computation_mode  written: 'cpu' or 'gpu', 'cpu' at start; the GPU checkbox writes it
 %   zoom_rect_frac    written: zoom rectangle as a fraction of the frame, also the zoom
 %                     factor
-%   zoom_rect_size    written: zoom rectangle size [width height], pixels
+%   zoom_rect_size    written: zoom rectangle size [width height], pixels, zoom_rect_frac *
+%                     resolution; the resolution menu updates it
 %   app_mode          written: 'explore' or 'movie'
 %   show_x_center     written: handle of the box showing the real part of location
 %   show_y_center     written: handle of the box showing the imaginary part of location
@@ -224,10 +242,14 @@ function mandelbrot_gui
         'String', setting_string(getappdata(fig, 'movie_seconds')), ...
         'Visible', 'off', 'Callback', @set_movie_time);
 
+    % the resolution menu's entries, [width height] pixels, one per row, shown as WxH;
+    % the launch resolution is one of them, and is selected at launch
+    resolution_list = [1920, 1080; 1280, 720; 1100, 600; 858, 480; 480, 360; 352, 240];
     resolution_input = uicontrol(fig, ...
         'Style', 'popupmenu', ...
         'Position', [560, 10, 70, 15], ...
-        'String', {'1080x1920', '720x1280', '480x858', '360x480', '240x352'}, ...
+        'String', compose('%dx%d', resolution_list), ...
+        'Value', find(ismember(resolution_list, resolution, 'rows')), ...
         'Callback', @set_resolution);
 
     resolution_text = uicontrol(fig, ...
@@ -521,20 +543,70 @@ function mandelbrot_gui
             computation_mode, [], getappdata(fig, 'max_search_depth')))
     end
 
-    % Resolution menu: set resolution from the chosen item; nothing is redrawn.
-    function set_resolution(src, event, handles)  % TODO: fix default case for resolution
-        menu_item = get(src, 'Value');
-        switch (menu_item)
-            case 1
-                resolution = [1080, 1920];
-            case 2
-                resolution = [720, 1280];
-            case 3
-                resolution = [480, 858];
-            case 4
-                resolution = [360, 480];
-            case 5
-                resolution = [240, 352];
+    % Resolution menu: set resolution from the chosen entry, refit the figure, and redraw.
+    function set_resolution(src, event, handles)
+        choice = get(src, 'Value');
+        if ~(is_positive_integer(choice) && choice <= size(resolution_list, 1))
+            previous = find(ismember(resolution_list, resolution, 'rows'));
+            if ~isempty(previous)
+                set(src, 'Value', previous);
+            end
+            warning('mandelbrot_gui:invalid_resolution', ...
+                'Ignored menu entry %s: there are %d resolutions; kept %dx%d.', ...
+                mat2str(choice), size(resolution_list, 1), resolution(1), resolution(2));
+            return
+        end
+        resolution = resolution_list(choice, :);
+        zoom_rect_size = zoom_rect_frac * resolution;
+        fit_figure_to_frame()
+        draw_current_frame()  % the same centre and width, at the new resolution
+    end
+
+    % Resize the figure, and place the axes in it, so that the frame is shown one screen
+    % pixel per frame pixel, centred, in a figure at least as wide and tall as the controls.
+    % The window keeps its top-left corner where the screen allows, and is moved only as
+    % far as it takes to lie wholly on the screen's work area (SCREEN_WORK_AREA), so the
+    % control row along its bottom stays in view. If the work area cannot hold the frame,
+    % the frame is shown scaled down to fit, its aspect ratio kept, and a warning says so.
+    function fit_figure_to_frame()
+        % the two button groups keep their pixel size, as the other controls do
+        set([mode_group, color_mode], 'Units', 'pixels');
+        children = allchild(fig);
+        controls = children(ismember(get(children, 'Type'), {'uicontrol', 'uibuttongroup'}));
+        control_extent = [0, 0];  % right and top edges of the controls, figure pixels
+        for control = controls'
+            box = getpixelposition(control);
+            control_extent = max(control_extent, box(1:2) + box(3:4) - 1);
+        end
+
+        fig.Units = 'pixels';
+        window = fig.Position;  % inside the window's borders and title bar
+        outer = fig.OuterPosition;
+        border_low = window(1:2) - outer(1:2);  % left border, bottom border
+        border_high = outer(1:2) + outer(3:4) - window(1:2) - window(3:4);  % right, top
+        screen = screen_work_area();
+        room = screen(3:4) - border_low - border_high;  % the largest inside that fits
+        scale = min([1, room ./ resolution]);
+        figure_size = max(round(scale * resolution), control_extent);
+        corner = [window(1), window(2) + window(4) - figure_size(2)];  % same top-left
+        lowest = screen(1:2) + border_low;
+        highest = screen(1:2) + screen(3:4) - border_high - figure_size;
+        fig.Position = [max(min(corner, highest), lowest), figure_size];
+        drawnow
+        window = fig.Position;  % what the window system allowed
+        scale = min([scale, window(3:4) ./ resolution]);
+        shown = min(round(scale * resolution), window(3:4));
+
+        frame_axes = fig.CurrentAxes;
+        frame_axes.Units = 'pixels';
+        frame_axes.Position = [floor((window(3:4) - shown) / 2) + 1, shown];
+        frame_axes.Units = 'normalized';
+        fig.Units = 'normalized';
+        if any(shown < resolution)
+            warning('mandelbrot_gui:frame_exceeds_screen', ...
+                ['The %dx%d frame does not fit on the screen: it is computed at %dx%d ', ...
+                'and shown scaled down to %dx%d.'], resolution(1), resolution(2), ...
+                resolution(1), resolution(2), shown(1), shown(2));
         end
     end
 end
@@ -660,4 +732,34 @@ function valid = is_positive_number(value)
 
     valid = isnumeric(value) && isscalar(value) && isreal(value) && isfinite(value) ...
         && value > 0;
+end
+
+function area = screen_work_area()
+% SCREEN_WORK_AREA  The part of the primary screen a window may cover, in figure pixels.
+%   area = screen_work_area()
+%
+%   Java's maximum window bounds, which leave out the taskbar, converted to MATLAB's
+%   screen coordinates and cut to groot's ScreenSize. Where Java cannot be asked, it is
+%   the whole of ScreenSize, taskbar included. Only the primary screen is considered.
+%
+% Inputs
+%   none
+% Output
+%   area  [left bottom width height], pixels, from the screen's bottom-left corner, 1-based
+
+    area = get(groot, 'ScreenSize');
+    try
+        bounds = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment() ...
+            .getMaximumWindowBounds();
+        % Java measures from the top-left corner, y down; MATLAB from the bottom-left, y up
+        work = [bounds.x + 1, area(4) - bounds.y - bounds.height + 1, bounds.width, ...
+            bounds.height];
+        low = max(work(1:2), area(1:2));
+        high = min(work(1:2) + work(3:4), area(1:2) + area(3:4));
+        if all(high > low)
+            area = [low, high - low];
+        end
+    catch
+        % no Java: keep ScreenSize
+    end
 end
