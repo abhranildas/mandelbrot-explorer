@@ -3,7 +3,7 @@ set(0,'DefaultFigureWindowStyle','normal');
 set(0,'DefaultFigureMenu','none');
 clear variables
 
-global center location width resolution depth_levels max_depth cmap log_colour mode computation_mode magrect_frac magrect_size
+global center location width resolution depth_levels max_depth cmap log_colour app_mode computation_mode zoom_rect_frac zoom_rect_size
 
 % overall parameters:
 resolution=[500 500]; % in pixels
@@ -13,9 +13,9 @@ depth_levels=50; % adaptive number of depth levels
 max_depth=1000; % max # of iterations
 log_colour=1; % logarithmic colour map
 initial_width=1e-11;                % initial frame width on complex plane
-mode='explore'; % 'explore' or 'movie'
+app_mode='explore'; % 'explore' or 'movie'
 computation_mode='cpu'; % 'cpu' or 'gpu'
-magrect_frac=.2;   % frame fraction occupied by magnifying rectangle
+zoom_rect_frac=.2;   % frame fraction occupied by magnifying rectangle
 
 figure('Position',[100 100 resolution(1) resolution(2)],'Pointer','crosshair')
 set(gca,'position',[0 0 1 1]);
@@ -23,12 +23,12 @@ set(gca,'position',[0 0 1 1]);
 
 
 
-if strcmp(mode,'explore')
-    magrect_size=magrect_frac*resolution;
+if strcmp(app_mode,'explore')
+    zoom_rect_size=zoom_rect_frac*resolution;
     width=initial_width;
     show_frame(generate_frame(width,center,resolution,depth_levels,max_depth,log_colour,computation_mode))  
     
-elseif strcmp(mode,'movie')
+elseif strcmp(app_mode,'movie')
     set(gcf, 'visible', 'off');
     % zoom parameters:
     zoom_frac=10^(-15/1800); 

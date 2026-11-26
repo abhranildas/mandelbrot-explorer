@@ -10,7 +10,7 @@
 
 
 function mandelbrot_gui
-global center location width resolution depth_levels cmap log_colour computation_mode magrect_frac magrect_size mode show_x_center show_y_center x_center y_center
+global center location width resolution depth_levels cmap log_colour computation_mode zoom_rect_frac zoom_rect_size app_mode show_x_center show_y_center x_center y_center
 
 % overall parameters:
 resolution=[1100 600]; % in pixels
@@ -20,9 +20,9 @@ depth_levels=50; % adaptive number of depth levels
 log_colour=1; % logarithmic colour map
 cmap=colormap([0 0 0; colormap(hot(depth_levels-1))]); % colour map
 initial_width=5;                % initial frame width on complex plane
-mode='explore'; % 'explore' or 'movie'
+app_mode='explore'; % 'explore' or 'movie'
 computation_mode='cpu'; % 'cpu' or 'gpu'
-magrect_frac=.1;   % frame fraction occupied by magnifying rectangle
+zoom_rect_frac=.1;   % frame fraction occupied by magnifying rectangle
 
 
 fig = figure('Visible','off','Color','k',...
@@ -227,8 +227,8 @@ fig.Visible = 'on';
 %	NewValue: handle of the currently selected object
 % handles    structure with handles and user data (see GUIDATA)
 
-    if strcmp(mode,'explore')
-         magrect_size=magrect_frac*resolution;
+    if strcmp(app_mode,'explore')
+         zoom_rect_size=zoom_rect_frac*resolution;
          width=initial_width;
          show_frame(generate_frame(width,center,resolution,depth_levels,log_colour,computation_mode))
     end
@@ -239,7 +239,7 @@ fig.Visible = 'on';
       % Set current data to the selected data set.
       switch get(eventdata.NewValue,'String')
           case 'Explore' 
-             mode='explore'; 
+             app_mode='explore'; 
              current_center_text.Visible='on'; 
              set(uicontrol(show_x_center),'Style','text'); 
              set(uicontrol(show_y_center),'Style','text');
@@ -247,11 +247,11 @@ fig.Visible = 'on';
              go_button.Visible='off'; 
              show_x_center.String = real(location);
              %%%%%% mandelbrot.m code %%%%%%%
-             magrect_size=magrect_frac*resolution;
+             zoom_rect_size=zoom_rect_frac*resolution;
              width=initial_width;
              show_frame(generate_frame(width,center,resolution,depth_levels,log_colour,computation_mode))
           case 'Movie'
-             mode='movie'; 
+             app_mode='movie'; 
              set_center_text.Visible='on';
              set(uicontrol(show_x_center),'Style','edit'); 
              set(uicontrol(show_y_center),'Style','edit');

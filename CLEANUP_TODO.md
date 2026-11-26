@@ -12,7 +12,7 @@
 Work continues around each of these; the item each one blocks stays open until it's answered. Where a reasonable default existed, it was taken and is listed here so you can overrule it.
 
 - **Q1 — move the clone off Google Drive?** Drive sync can corrupt `.git`. Work is proceeding in place on branch `cleanup`; nothing is pushed.
-- **Q2 — defaults taken without sign-off** (overrule any): the scope exclusions in section 2; the file-rename map in section 3.1.1; the global renames `mode` → `app_mode`, `D` → `depth_map`, `magrect*` → `zoom_rect*`.
+- **Q2 — defaults taken without sign-off** (overrule any): the scope exclusions in section 2; the file-rename map in section 3.1.1; the global renames, applied repo-wide in step 0.1.2: `mode` → `app_mode`, `D` → `depth_map`, `magrect` → `zoom_rect`, `magrect_frac` → `zoom_rect_frac`, `magrect_size` → `zoom_rect_size` (and the locals `magrect_width` / `magrect_height` → `zoom_rect_width` / `zoom_rect_height`); the other 18 globals keep their names, `cmap` included.
 
 ---
 
@@ -30,7 +30,7 @@ Work continues around each of these; the item each one blocks stays open until i
 
 - [x] **0.1.0.** Tooling: `canon`/`check_stage1`/`assert_rename_bijection`, golden-output harness (entry points in section 1), and the scope sign-off in section 2.
 - [x] **0.1.1.** Function and file renames, repo-wide — the map in section 3.1.1, verified over every file.
-- [ ] **0.1.2.** Compute core: `generate_frame.m`, `escape_depth.m`, `pixel_to_complex.m` (93 lines) — sets in-file naming conventions, including the global-variable vocabulary.
+- [x] **0.1.2.** Compute core: `generate_frame.m`, `escape_depth.m`, `pixel_to_complex.m` (93 lines) — sets in-file naming conventions, including the global-variable vocabulary.
 - [ ] **0.1.3.** Explore-mode callbacks: `explore_click.m`, `explore_mouse_move.m`, `show_frame.m` (52 lines).
 - [ ] **0.1.4.** User-facing drivers: `mandelbrot.m`, `mandelbrot_gui.m` (400 lines).
 
@@ -50,7 +50,7 @@ Work continues around each of these; the item each one blocks stays open until i
 **To-do.**
 
 - [ ] **0.2.0.** Extend the golden harness to cover every tranche that has a callable entry point.
-- [ ] **0.2.1.** Compute core (same files as 0.1.2).
+- [ ] **0.2.1.** Compute core (same files as 0.1.2). Known candidates: the two `mp.Digits(...)` calls in `generate_frame.m`'s variable-precision block carry no `;` (reachable only with Advanpix installed, B2.4).
 - [ ] **0.2.2.** Explore-mode callbacks (same files as 0.1.3). Known candidates: missing semicolons at `explore_click.m:10` and `:12`.
 - [ ] **0.2.3.** User-facing drivers (same files as 0.1.4). Known candidates: `frames_written=frames_written+1` inside both `parfor` loops prints to the console and is never read (`mandelbrot.m:46`, `mandelbrot_gui.m:284`) — an unused assignment, and also the only reduction variable in either loop.
 
@@ -128,6 +128,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [ ] 🟡 **B3.1.** `convert_pixel_to_complex_coords.m:5` overwrites the global `center` with an `mp` value as a hidden side effect, so `center` stays `mp` even after zooming back out past 1e-11. Latent: unreachable while `mp` isn't installed (B2.4). Dissolved by O2.2.
 - [ ] 🟡 **B3.2.** `VideoWriter('…','MPEG-4')` is not available on Linux. Fall back to `'Motion JPEG AVI'` when the profile isn't available.
 - [ ] 🟡 **B3.3.** HTML strings in `uicontrol` popups (`createColormapDropdown.m`) rely on Java rendering, which the web-based figures of R2025a+ don't support. Moot if O1.1 deletes the file.
+- [ ] 🟡 **B3.4.** The GPU path cannot take a multiprecision frame. Below a width of 1e-11, `generate_frame` converts `center` and `width` to `mp` before choosing a path, so with `computation_mode = 'gpu'` the frame bounds reach `gpuArray.linspace` (and the `escape_depth` kernel) as `mp` values, which `gpuArray` does not support. Latent: unreachable while `mp` isn't installed, since `mp.Digits` already fails first (B2.4). Fall back to the CPU path for `mp` frames, or refuse GPU below the threshold. Found in step 0.1.2, from reading.
 
 </div>
 
@@ -147,6 +148,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [ ] 🟠 **S2.1.** `generate_frame.m:35` — the escape test `abs(z) > 2` takes a square root on every pixel on every iteration, in what is certainly the hot loop; `real(z).^2 + imag(z).^2 > 4` avoids it. Perturbing: points whose modulus rounds to exactly 2 could flip, so it needs a tolerance decision (likely "identical depth arrays on the golden frames"). Unprofiled.
 - [ ] 🟡 **S3.1.** `generate_frame.m` — deleting escaped pixels with `I(I_esc)=[]` reallocates the working arrays on every iteration; compacting every k iterations instead should be output-identical. Unprofiled: profile the loop to see whether reallocation or arithmetic dominates.
 - [ ] 🟡 **S3.2.** `show_frame.m:9` creates a new `imrect` on every redraw; create the rectangle once and only move it. Affects UI responsiveness, not compute. Unprofiled, and may be dissolved by O2.5 replacing `imrect`.
+- [ ] 🟡 **S3.3.** `generate_frame.m`, CPU loop — the `while` condition calls `nanmin(depth_map(:))` twice per iteration over the *whole* frame, while the arithmetic only touches the shrinking set of unescaped pixels. Escapes are recorded at a strictly increasing `depth`, so the frame minimum is fixed at the first escape and can be held in a scalar instead. Proven in principle (no float or order change), Unprofiled: whether the full-frame scan matters next to the arithmetic is unmeasured. Found in step 0.1.2.
 
 </div>
 
@@ -273,7 +275,7 @@ Every number in this section was measured on the repo as it stands, with MATLAB 
 - **Performance shape.** The compute is one function: `generate_frame`'s per-iteration loop over the shrinking set of unescaped pixels (`generate_frame.m:33-48`). Within it: a square root per pixel per iteration in the escape test (S2.1), and array reallocation by deletion every iteration (S3.1). No file I/O in any loop; no `inv`/`pinv`/`det`; no growing arrays beyond `frames(zoom_iter)` inside `parfor`, which is sliced and preallocated by the loop. The movie is already parallel over frames, and the GPU path is already vectorized. UI side: a new `imrect` per redraw (S3.2).
 - **Is there any timing data at all?** Only a bare `tic`/`toc` around each movie `parfor` (`mandelbrot.m:42-50`, `preliminaryApp.m:280-286`), printed and never logged. Nobody has measured where the per-frame time goes.
 
-**The style target.** No in-repo file has the full shape (summary, signature, `Inputs`/`Output` with units, `See also`). The closest is `escape_depth.m`'s header (the former `pctdemo_processMandelbrotElement.m`), which tranche 0.1.2 extends to that shape and which then becomes the exemplar for later tranches. Units for this repo: widths and centres in complex-plane units, resolution in pixels `[width height]` (see B2.14 for where that is violated), depths in iteration counts, `log_colour` a logical.
+**The style target.** No in-repo file has the full shape (summary, signature, `Inputs`/`Output` with units, `See also`). The closest is `escape_depth.m`'s header (the former `pctdemo_processMandelbrotElement.m`), which tranche 0.1.2 extended to that shape; the exemplar that tranche set for every later one is `generate_frame.m` (findings log, step 2). Units for this repo: widths and centres in complex-plane units, resolution in pixels `[width height]` (see B2.14 for where that is violated), depths in iteration counts, `log_colour` a logical.
 
 </div>
 
@@ -298,10 +300,10 @@ The rename map is the pass's most valuable artifact and its main divergence risk
 
 **Casing: snake_case for everything this repo owns** — variables, arguments, functions, scripts, filenames. Not camelCase, not TitleCase. It is a casing rule only: a one-word name stays one word, and nothing is padded or qualified just to look like the convention. Not ours to rename: MATLAB/toolbox builtins and name-value strings (`'WindowButtonMotionFcn'`, `'SelectionChangedFcn'`), external API names (`gpuArray`, `writeVideo`, `setPosition`), and zone-3 frozen names.
 
-1. **File-local variables — free.** Proposed: `hObject, eventdata, handles` → `src, event` in the `mandelbrot_gui` callbacks (the unused `handles` dropped would be a signature change, so it stays and is renamed only); `cmapList` → `cmap_list`; loop counters named for what they index. Settled in tranche 0.1.2 and recorded in its findings-log entry.
+1. **File-local variables — free.** Settled in tranche 0.1.2; the conventions are in its findings-log entry (step 2) and bind every later tranche. For the GUI: `hObject` → `src`, `eventdata` → `event`, and `handles` keeps its name (dropping it would be a signature change); `cmapList` → `cmap_list`; loop counters named for what they index.
 2. **Cross-file vocabulary — repo-wide, or not at all.**
    - Function and file names: the map below. Checkable, so **Stage 1**, in its own repo-wide tranche run before every other tranche.
-   - The `global` names. They are bare identifiers, so `check_stage1` covers them exactly as it covers function names. Proposed, to be confirmed in tranche 0.1.2: `mode` → `app_mode` (builtin shadow), `D` → `depth_map` (not `depth`, which `generate_frame` already uses as its iteration counter, so the map would not be a bijection), `magrect` / `magrect_frac` / `magrect_size` → `zoom_rect` / `zoom_rect_frac` / `zoom_rect_size`. Each must be renamed in every file declaring it in the same tranche — a half-done rename of a global silently creates two variables.
+   - The `global` names. They are bare identifiers, so `check_stage1` covers them exactly as it covers function names. Applied repo-wide in tranche 0.1.2: `mode` → `app_mode` (builtin shadow), `D` → `depth_map` (not `depth`, which `generate_frame` already uses as its iteration counter, so the map would not be a bijection), `magrect` / `magrect_frac` / `magrect_size` → `zoom_rect` / `zoom_rect_frac` / `zoom_rect_size`, with the locals `magrect_width` / `magrect_height` → `zoom_rect_width` / `zoom_rect_height`. The other 18 globals keep their names, and the global vocabulary is now closed: no later Stage 1 tranche renames a global, because a half-done rename of a global silently creates two variables. Further changes to them belong to O2.2.
    - The config struct: none exists yet (configuration is loose globals); creating one is O2.4.
 3. **Serialised variable names — frozen.** None: no `save` or `load` anywhere in the repo. The only derived filename is the `VideoWriter` output `'movie'`, which `.gitignore` matches as `movie.avi` / `*.mp4`; leave the string as is.
 
@@ -435,6 +437,66 @@ No commented-out code was triaged here — this tranche's permitted edit exclude
 
 </details>
 
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">Step 2 — compute core</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Two parts in one commit. Part A gave `generate_frame.m`, `escape_depth.m` and `pixel_to_complex.m` the full Stage 1 treatment: headers, formatting per skill step 2b, file-local renames, and triage of their one commented-out block. Part B applied the global-variable vocabulary repo-wide, because a global renamed in some files and not others silently becomes two variables. In the five files outside Part A (`explore_click.m`, `explore_mouse_move.m`, `show_frame.m`, `mandelbrot.m`, `mandelbrot_gui.m`) the only edit is those identifier renames: no reflow, header or spacing change, which stay with tranches 0.1.3 and 0.1.4.
+
+**Decision, binding: the global vocabulary.** `mode` → `app_mode` (it shadowed the builtin), `D` → `depth_map`, `magrect` → `zoom_rect`, `magrect_frac` → `zoom_rect_frac`, `magrect_size` → `zoom_rect_size`, and the two locals derived from it in `explore_mouse_move.m`, `magrect_width` / `magrect_height` → `zoom_rect_width` / `zoom_rect_height`. The plan's proposed defaults were taken unchanged: each is snake_case, says what the thing is, and `which(name, '-all')` in R2024a returned nothing for any of them. The other 18 globals keep their names. `cmap` stays because it is MATLAB's own idiom for a colormap (the documentation uses it throughout), not a private abbreviation. `show_x_center` / `show_y_center` hold uicontrol handles rather than coordinates, which the name hides, but every global goes away in O2.2, so a second repo-wide rename now would be churn. Spelling is kept as found, `center` American and `log_colour` British, since harmonizing it would be a repo-wide rename for no gain in clarity. **The global vocabulary is now closed: no later Stage 1 tranche renames a global.** Only bare identifiers changed. Struct fields such as `handles.mode` (in excluded `mandelbrotApp.m`) and string literals were untouched, and `computation_mode` and `get_color_mode` were safe by the word boundary.
+
+**What Part B deliberately left alone.** `mandelbrotApp.m` uses `mode`, but it is excluded and slated for deletion (O1.1), and its `mode` is not this global anyway: `handles.mode` is a struct field, and its bare `mode==2` calls the builtin by mistake (B2.17). It was not edited. `tools/golden_harness.m` has a function argument named `mode`, a local that is not the global, and it was left as it is. The commented-out line `%D=D*depth_levels/max(D(:))+1;` at `explore_click.m:22` still says `D`: commented-out code is not edited before its own tranche triages it, so 0.1.3 judges that line with the old name in place. `D_sub` in `explore_click.m` is a file-local name, not the global, and is 0.1.3's to rename (see below). The renames were applied only to lines that are not wholly comments, and a follow-up grep over all eight in-scope files for a bare `mode`, `magrect*` or `D` finds only that commented line.
+
+**Decision, binding: local names.** snake_case, and the shortest name that is unambiguous in its scope. Standard mathematical names stay single letters: `z` the iterate, `c` the point being tested, `x`/`y` its real and imaginary parts or the 1-D axis vectors. A 2-D `meshgrid` array takes the `_grid` suffix (`x_grid`, `y_grid`, `c_grid`). An array of linear indices takes `_idx` (`pixel_idx`). A logical mask is named for its predicate (`escaped`). `depth` is a single iteration count and `depth_map` the 2-D array of them, everywhere, so `D_sub` in `explore_click.m` becomes `depth_sub` in 0.1.3. Applied here: in `generate_frame.m`, `D` → `depth_map`, `X`/`Y` → `x_grid`/`y_grid`, `C` → `c_grid`, `I` → `pixel_idx`, `I_esc` → `escaped`; in `escape_depth.m`, `x0`/`y0` → `x`/`y` and `z0` → `c`. The kernel's `z0` was never the initial `z`, it was the point `c`, and `z0`/`x0`/`y0` came from the MathWorks demo. With the rename, `z = c;` now reads as exactly what it is, which makes B1.1 visible in the code. `iter`, `width`, `height`, `left`, `right`, `top`, `bottom`, `pixel_coords` and `complex_coords` were already clear and kept. For GUI callbacks (tranche 0.1.4): `hObject` → `src`, `eventdata` → `event`, `handles` kept. The anonymous callbacks in `show_frame.m` (`@(obj,event) ...`) should match: `obj` → `src` in 0.1.3.
+
+**Decision, binding: the header shape, and the exemplar.** **`generate_frame.m` is the exemplar for every later tranche.** It has the fullest header, including a signature continued with `...`. The shape: the comment block starts on the line straight after the `function` line (and its continuation), at column 0. Its lines are, in order: `% NAME  One-line summary.` (upper-case name, two spaces); `%   signature`; `%`; an optional prose paragraph indented `%   `; `%`; `% Inputs`, with names aligned and every entry giving its units (complex-plane units, pixels, iterations) or saying it is a logical or a mode string; `% Output` (`% Outputs` if several); then, for any function that reads or writes a global, a `% Globals` block, one entry per global, marked read and/or written (`pixel_to_complex.m` shows it); `%`; and finally `% See also A, B` in upper case, no colon. A script, or a callback with no arguments, still carries `% Inputs` and `% Output`, saying `none` where that applies. Third-party copyright and modification lines go below the help block, each after a blank line, so that `help` does not print them (`escape_depth.m` shows it). Its MathWorks copyright line, its "Modified by" line and its `PARALLELDEMO_GPU_MANDELBROT` reference were kept; licensing is O1.3. Headers describe what the code does now, including quirks such as uncoloured interior pixels taking the frame minimum; they never describe what it should do. Bugs stay in section 0.4.
+
+**Decision, binding: formatting.** Function bodies are indented 4 spaces below the column-0 help block, and every function file now ends in `end`. `escape_depth.m`, `generate_frame.m` and `pixel_to_complex.m` had none, and a probe confirmed that adding one is canon-neutral. All binary operators are spaced, `*` and `/` included (`width / 2`, `width * resolution(2) / resolution(1)`); only `^`, `.^`, `:`, unary minus and transpose stay tight. Continuation lines take a 4-space hanging indent from the statement's own indent. In a help block, a continued signature takes `%       ` (four more spaces). Prose comments are `% text`. An inline comment sits two spaces after the code. The author's comment wording is kept, trailing colons included. Commented-out code keeps its original `%code` form with no space, so that it stays distinguishable from prose, and is not edited beyond its indentation and trailing whitespace until Stage 3 acts on its verdict. Two canon probes in R2024a settle points later tranches will hit. First, `[1 2 3]` → `[1, 2, 3]` and `x(1,[1 2])` → `x(1, [1, 2])` are canon-neutral, so use commas inside brackets, but watch `[a -b]`, which is two elements and must not become `[a - b]`. Second, **removing redundant parentheses is not canon-neutral** (`if (isnan(a))||(b<2)` → `if isnan(a) || b < 2` fails), so keep every parenthesis the author wrote. That is why `generate_frame.m`'s `while (... || (...))` keeps its outer parentheses.
+
+**Line-length exceptions.** One: `generate_frame.m:52`, 111 characters, the commented-out `%[X,Y]=meshgrid(...)` line (triage row T1). Reflowing it would mean editing the block itself, which waits for Stage 3 to act on its verdict. Every other line in the three files is 100 characters or fewer. The former long lines (the `function` line, the CPU `meshgrid` call, the pixel offset in `pixel_to_complex.m`) were broken with `...`.
+
+**Deliberately left alone in Part A.** `pixel_to_complex.m` reuses its argument `pixel_coords` for the offset from the centre in complex-plane units. Splitting that into a second name would be a real AST change: the reverse-rename check would map both names back to one and could pass an edit that reads a variable before it is assigned. So it stays as it is, with a comment saying so. The shared grid helper in O2.3 removes the line anyway. `min_depth` is unused on the CPU path, and `generate_frame` is called with six arguments from both drivers; the header says so, and nothing changed. The `nanmin` calls (3 `checkcode` messages) and the `global` (1) are O2.5 and O2.2. The missing `;` after both `mp.Digits(...)` calls is Stage 2 and is noted in 0.2.1.
+
+**Commented-out code.** One block in these three files, `generate_frame.m:52` (was L22), triaged as **superseded** in section 3.1.4, row T1. `escape_depth.m`'s `z=z^2+z0` sat in its prose header, not in code, and `pixel_to_complex.m` has none. Nothing was deleted.
+
+**New findings, recorded and not acted on.** 🟡 B3.4: the GPU path cannot take a multiprecision frame (latent behind B2.4). 🟡 S3.3: the CPU loop rescans the whole frame with `nanmin` twice per iteration, though the minimum is fixed from the first escape. Stage 2 candidate: the missing `;` on `mp.Digits`, noted in 0.2.1. No new organizational item.
+
+**Baseline.** HEAD (`d5625eb`), tree clean before the tranche. Every tracked `.m` file was copied out with `git show HEAD:<path>` into a scratch directory outside the repo. All 19 tracked `.m` files were checked, each against its own HEAD copy, with the rename map for that file. The edited files are LF in the working copy, as the index holds. `mandelbrot.m` was CRLF in the working copy before the tranche (`core.autocrlf=true`) and stays CRLF; the edit preserved its bytes apart from the renamed tokens. Each map passed `assert_rename_bijection` inside `check_stage1`. The maps: `generate_frame.m` `{'depth_map','D'; 'x_grid','X'; 'y_grid','Y'; 'c_grid','C'; 'pixel_idx','I'; 'escaped','I_esc'}`; `escape_depth.m` `{'x','x0'; 'y','y0'; 'c','z0'}`; `explore_click.m` `{'depth_map','D'; 'zoom_rect_frac','magrect_frac'}`; `explore_mouse_move.m` `{'zoom_rect','magrect'; 'zoom_rect_size','magrect_size'; 'zoom_rect_width','magrect_width'; 'zoom_rect_height','magrect_height'}`; `show_frame.m` `{'app_mode','mode'; 'zoom_rect','magrect'}`; `mandelbrot.m` and `mandelbrot_gui.m` `{'app_mode','mode'; 'zoom_rect_frac','magrect_frac'; 'zoom_rect_size','magrect_size'}`; every other file `{}`. In every map, no new name occurs anywhere in the old file.
+
+Verbatim checker output, MATLAB R2024a (24.1.0.2537033), `run_step2_check` (a scratch driver that calls `check_stage1(old, new, renames)` per tracked file; columns are the result, the file, the size of its rename map), followed by the golden replay:
+
+```
+1     createColormapDropdown.m              0 renames
+1     escape_depth.m                        3 renames
+1     explore_click.m                       2 renames
+1     explore_mouse_move.m                  4 renames
+1     generate_frame.m                      6 renames
+1     mandelApp.m                           0 renames
+1     mandelbrot.m                          3 renames
+1     mandelbrotApp.m                       0 renames
+1     mandelbrot_gui.m                      3 renames
+1     mandelbrot_parallel_test.m            0 renames
+1     mat2im.m                              0 renames
+1     pixel_to_complex.m                    0 renames
+1     show_frame.m                          2 renames
+1     simple_gui/simple_gui.m               0 renames
+1     simple_gui/simple_gui2.m              0 renames
+1     tools/assert_rename_bijection.m       0 renames
+1     tools/canon.m                         0 renames
+1     tools/check_stage1.m                  0 renames
+1     tools/golden_harness.m                0 renames
+check_stage1: 19 of 19 files pass
+golden_harness replay: all 12 entries identical
+24.1.0.2537033 (R2024a)
+```
+
+Negative controls, to show the check is live: `check_stage1` with an empty rename map returns `0` for both `generate_frame.m` and `mandelbrot_gui.m` against their HEAD copies. `checkcode` message counts, before → after: `generate_frame.m` 3 → 3 (the three `nanmin` messages), `escape_depth.m` 0 → 0, `pixel_to_complex.m` 1 → 1 (the `global`). Stage 1 changes no code, so no message could go away. `help escape_depth` and `help pixel_to_complex` print the new blocks and stop before the copyright lines.
+
+</div>
+
+</details>
+
 </div>
 
 </details>
@@ -448,7 +510,7 @@ One row per block, added as each stage 1 tranche reaches the file it's in. Fille
 
 | block | file:lines | tranche | what the surrounding code says it was for | verdict |
 |---|---|---|---|---|
-|  |  |  |  |  |
+| T1 | `generate_frame.m:52` (was L22), 1 line: `%[X,Y]=meshgrid(linspace(mp(left),mp(right),resolution(1)),linspace(mp(top),mp(bottom),resolution(2)));` | 0.1.2 | The same CPU grid as the live `meshgrid` line directly above it, with every bound wrapped in `mp(...)`. The variable-precision block at the top of the function now converts `center` and `width` to `mp` whenever the width is below 1e-11, so at deep zoom `left`/`right`/`top`/`bottom` are already `mp` and the live line makes exactly the call this one would; above the threshold this line would force multiprecision where `double` suffices. It is the earlier always-`mp` form of the grid, replaced by the conditional conversion. | **superseded** — by the variable-precision block (`if log10(width) < -11 ... end`) at the top of `generate_frame` together with the live `meshgrid` line above it |
 
 </div>
 
