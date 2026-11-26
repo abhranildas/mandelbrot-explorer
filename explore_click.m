@@ -12,7 +12,7 @@ function explore_click()
             min_depth=min(D_sub(:))
         end
     end
-    center=convert_pixel_to_complex_coords(pixel_coords);    
+    center=pixel_to_complex(pixel_coords);    
     if strcmp(get(gcf,'SelectionType'),'normal')
         width=magrect_frac*width;
     elseif strcmp(get(gcf,'SelectionType'),'alt')

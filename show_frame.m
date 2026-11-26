@@ -7,8 +7,8 @@ function show_frame(frame)
     
     if strcmp(mode,'explore')
         magrect=imrect(gca, [0,0,0,0]);        
-        show_magrect_and_location()
-        set(gcf,'WindowButtonMotionFcn',@(obj,event) show_magrect_and_location());
+        explore_mouse_move()
+        set(gcf,'WindowButtonMotionFcn',@(obj,event) explore_mouse_move());
         set(gcf,'WindowButtonDownFcn',@(obj,event) explore_click());        
  
     elseif strcmp(mode,'movie') 

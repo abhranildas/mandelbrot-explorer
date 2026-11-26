@@ -9,7 +9,7 @@
 
 
 
-function myfunc
+function mandelbrot_gui
 global center location width resolution depth_levels cmap log_colour computation_mode magrect_frac magrect_size mode show_x_center show_y_center x_center y_center
 
 % overall parameters:

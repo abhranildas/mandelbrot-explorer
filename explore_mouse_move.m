@@ -1,4 +1,4 @@
-function show_magrect_and_location()
+function explore_mouse_move()
     global magrect magrect_size location show_x_center show_y_center
     magrect_width=magrect_size(1);
     magrect_height=magrect_size(2); 
@@ -9,7 +9,7 @@ function show_magrect_and_location()
     top=coords(1,2)-magrect_height/2;
 
     setPosition(magrect,[left,top,magrect_width,magrect_height]);    
-    location=convert_pixel_to_complex_coords(coords);
+    location=pixel_to_complex(coords);
     set(uicontrol(show_x_center),'String',real(location));
     set(uicontrol(show_y_center),'String',imag(location));
 end

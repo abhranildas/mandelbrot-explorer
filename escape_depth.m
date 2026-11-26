@@ -1,6 +1,6 @@
-function depth = pctdemo_processMandelbrotElement(x0,y0,max_depth,log_colour)
-%PCTDEMO_PROCESSMANDELBROTELEMENT  Evaluate a Mandelbrot Set element
-%   m = pctdemo_processMandelbrotElement(x0,y0,maxIterations) evaluates the
+function depth = escape_depth(x0,y0,max_depth,log_colour)
+%ESCAPE_DEPTH  Evaluate a Mandelbrot Set element
+%   m = escape_depth(x0,y0,maxIterations) evaluates the
 %   number of steps before the complex value (x0,y0) jumps outside a circle
 %   of radius two on the complex plane. Each iteration involves mapping
 %   z=z^2+z0 where z0=x0+i*y0. The return value is the log of the

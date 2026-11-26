@@ -90,7 +90,7 @@ end
 
 function d = escape_kernel(a, b, max_depth, log_colour)
 % Indirection so the kernel's file name is stated in one place.
-d = pctdemo_processMandelbrotElement(a, b, max_depth, log_colour);
+d = escape_depth(a, b, max_depth, log_colour);
 end
 
 function s = pixel_checksum()
@@ -103,7 +103,7 @@ resolution = [60 40];
 pts = [1 1; 30 20; 60 40; 17 33];
 z = zeros(size(pts, 1), 1);
 for k = 1:size(pts, 1)
-    z(k) = convert_pixel_to_complex_coords(pts(k, :));
+    z(k) = pixel_to_complex(pts(k, :));
 end
 [center, width, resolution] = saved{:};
 s = [real(z); imag(z)].';

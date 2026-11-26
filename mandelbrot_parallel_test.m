@@ -64,7 +64,7 @@ y = gpuArray.linspace( ylim(1), ylim(2), gridSize );
 [xGrid,yGrid] = meshgrid( x, y );
 
 % Calculate
-count = arrayfun( @pctdemo_processMandelbrotElement, ...
+count = arrayfun( @escape_depth, ...
                   xGrid, yGrid, maxIterations );
 
 % Show

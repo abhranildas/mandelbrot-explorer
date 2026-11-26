@@ -1,4 +1,4 @@
-function complex_coords=convert_pixel_to_complex_coords(pixel_coords)
+function complex_coords=pixel_to_complex(pixel_coords)
     % convert pixel coords to complex plane coords:
     global center width resolution
     if log10(width)<-11

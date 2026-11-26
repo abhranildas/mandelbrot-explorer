@@ -52,7 +52,7 @@ function D=generate_frame(width,center,resolution,depth_levels,log_colour,comput
         y = gpuArray.linspace(top,bottom,resolution(2));
         [X,Y] = meshgrid(x,y);
         
-        D=arrayfun(@pctdemo_processMandelbrotElement,X,Y,min_depth+depth_levels,log_colour);
+        D=arrayfun(@escape_depth,X,Y,min_depth+depth_levels,log_colour);
         D=gather(D); % Fetch the data back from the GPU
     end
     D(isnan(D))=nanmin(D(:)); % to make adaptive colour levels work
