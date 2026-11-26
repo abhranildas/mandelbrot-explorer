@@ -31,14 +31,47 @@ function mandelbrot_gui
 %                        parfor loop still runs, one frame after another in the client.
 %     Colours            set_color_mode sets log_colour from the selected button, 1 (log
 %                        scale) for bright and 0 for smooth, and redraws the current
-%                        frame; both buttons sit at one position outside the group.
+%                        frame. The two buttons sit side by side in the top half of the
+%                        group, clear of the controls drawn over its bottom half.
 %     resolution menu    set_resolution sets resolution, in [height width] order;
 %                        nothing is resized or redrawn.
-%     GPU checkbox       no callback.
-%     zoom level, movie time, colormap, colour levels, max depth
-%                        name callbacks that do not exist in this file (set_zoom_level,
-%                        set_movie_time, set_color_map, enter_color_levels,
-%                        enter_max_depth).
+%     colormap menu      set_color_map sets the escapes' colormap, the figure's 'cmap_name'
+%                        (below), to the chosen entry, lower-cased, and redraws the frame on
+%                        screen from depth_map without recomputing it. Every draw then
+%                        colours the escapes with ESCAPE_COLORMAP(cmap_name, n), and the
+%                        movie with the cmap that draw installs. The interior stays black
+%                        whatever the map: gray and copper, which start at black, lose that
+%                        first row, and no offered map has a black row anywhere else. Hot,
+%                        the colouring before the menu worked, is selected at launch.
+%     colour levels      enter_color_levels sets depth_levels, how many steps past the
+%                        frame's shallowest escape to keep iterating, to the number typed,
+%                        a positive integer, and redraws the current view.
+%     max depth          enter_max_depth sets the figure's 'max_search_depth', the hard cap
+%                        on the search for the frame's shallowest escape (GENERATE_FRAME),
+%                        to the number typed, a positive integer, or to empty, which means
+%                        GENERATE_FRAME's default, and redraws the current view. Every
+%                        draw, click and movie frame passes it to GENERATE_FRAME. The box
+%                        starts empty, at the default.
+%     zoom level, movie time (movie mode)
+%                        set_zoom_level and set_movie_time store the number typed, a
+%                        positive number, in the figure's 'zoom_exponent' (the movie's
+%                        whole zoom, a power of ten: the box follows the label '10^') and
+%                        'movie_seconds' (its length, seconds). They start at 15 and 60,
+%                        the values behind GO!'s hard-coded step, 10^(-15/1800), at 30
+%                        frames per second. GO! does not read them yet (B2.16).
+%     GPU checkbox       set_gpu_mode sets computation_mode to 'gpu' when ticked and to
+%                        'cpu' when cleared, and redraws the current view if the mode
+%                        changed. Both modes draw the same frame. Ticked while canUseGPU()
+%                        is false, it clears itself, warns (mandelbrot_gui:no_gpu) and
+%                        stays on the CPU. When there is no usable GPU at launch the
+%                        checkbox is disabled, greyed out, with a tooltip saying why.
+%
+%   A number typed in the colour-levels, max-depth, zoom-level or movie-time box that
+%   breaks the box's rule is refused, as a bad movie centre is: the setting keeps its
+%   previous value, the box is reset to show it, and a warning says what was ignored,
+%   with the identifier mandelbrot_gui:invalid_color_levels, :invalid_max_depth,
+%   :invalid_zoom_level or :invalid_movie_time. The colormap menu likewise refuses an
+%   entry outside its list (mandelbrot_gui:invalid_colormap), which only code can make.
 %
 % Inputs
 %   none
@@ -53,11 +86,13 @@ function mandelbrot_gui
 %   width             written: frame width, complex-plane units, initial_width at start
 %                     and on every switch to explore mode
 %   depth_levels      written: how far past the shallowest escape to keep iterating,
-%                     iterations
+%                     iterations, 50 at start; the colour-levels box writes it
 %   cmap              written: hot(depth_levels), n-by-3 RGB, the escapes' colormap
 %                     (the interior is drawn black); show_frame replaces it on every draw
+%   depth_map         read by the colormap menu: the frame on screen, which show_frame
+%                     stores
 %   log_colour        written: logical; if true, depths are coloured on a log scale
-%   computation_mode  written: 'cpu' or 'gpu'
+%   computation_mode  written: 'cpu' or 'gpu', 'cpu' at start; the GPU checkbox writes it
 %   zoom_rect_frac    written: zoom rectangle as a fraction of the frame, also the zoom
 %                     factor
 %   zoom_rect_size    written: zoom rectangle size [width height], pixels
@@ -68,16 +103,29 @@ function mandelbrot_gui
 %                     read by GO!: real part of the movie centre, complex-plane units
 %   y_center          written on switching to movie mode, by enter_y_callback and by GO!;
 %                     read by GO!: imaginary part of the movie centre, complex-plane units
+% Figure application data (setappdata(fig, name, value) on the app's figure)
+%   The settings below live on the app's own figure, not in globals, so that they apply
+%   to this figure only: show_frame and explore_click read them from the figure they
+%   draw in, and a figure without them, such as MANDELBROT's, gets the defaults.
+%   cmap_name         name of the escapes' colormap function, char, 'hot' at start; read
+%                     by show_frame
+%   max_search_depth  hard cap on the search for a frame's shallowest escape, step index,
+%                     or empty for GENERATE_FRAME's default, empty at start; read by every
+%                     draw here, by GO! and by explore_click
+%   zoom_exponent     the movie's whole zoom, as a power of ten, 15 at start; for GO!
+%                     (B2.16)
+%   movie_seconds     the movie's length, seconds, 60 at start; for GO! (B2.16)
 %
 % See also MANDELBROT, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
-%          FORMAT_COORDINATE
+%          FORMAT_COORDINATE, ESCAPE_COLORMAP
 
     %%% Turn off default figure menu properties %%%
     % Mandelbrot set explorer
     % set(0,'DefaultFigureWindowStyle','normal');
 
     global center location width resolution depth_levels cmap log_colour computation_mode ...
-        zoom_rect_frac zoom_rect_size app_mode show_x_center show_y_center x_center y_center
+        zoom_rect_frac zoom_rect_size app_mode show_x_center show_y_center x_center y_center ...
+        depth_map
 
     % overall parameters:
     resolution = [1100, 600];  % in pixels
@@ -96,6 +144,12 @@ function mandelbrot_gui
         'Position', [0, 0, resolution(1), resolution(2)], 'Color', 'k', ...
         'MenuBar', 'none', 'NumberTitle', 'off');
     set(gca, 'position', [0, 0, 1, 1]);
+
+    % the settings that live on this figure (see the header)
+    setappdata(fig, 'cmap_name', 'hot');
+    setappdata(fig, 'max_search_depth', []);  % empty: generate_frame's default
+    setappdata(fig, 'zoom_exponent', 15);  % 10^15 in all
+    setappdata(fig, 'movie_seconds', 60);  % 1800 frames at 30 fps: GO!'s 10^(-15/1800) each
 
     % Create radio buttons in the button group.
     mode_group = uibuttongroup(fig, ...
@@ -118,15 +172,17 @@ function mandelbrot_gui
         'ForegroundColor', 'white', 'FontWeight', 'bold', ...
         'Position', [.15, 0, .15, .15], ...
         'SelectionChangedFcn', @set_color_mode);
+    % side by side in the group's top half, in pixels from the group's inner corner: the
+    % figure's '10^', 'Position:' and readout controls are drawn over its bottom half
     color_mode_bright = uicontrol(color_mode, ...
         'Style', 'radiobutton', 'BackgroundColor', 'black', ...
         'String', 'bright', 'ForegroundColor', 'white', ...
-        'Position', [480, 10, 70, 15]);
+        'Position', [5, 55, 70, 15], 'FontWeight', 'bold');
 
     color_mode_smooth = uicontrol(color_mode, ...
         'Style', 'radiobutton', 'BackgroundColor', 'black', ...
         'String', 'smooth', 'ForegroundColor', 'white', ...
-        'Position', [480, 10, 70, 15], 'FontWeight', 'bold');
+        'Position', [80, 55, 70, 15], 'FontWeight', 'bold');
 
     show_x_center = uicontrol(fig, ...
         'Visible', 'on', 'Style', 'text', ...
@@ -159,11 +215,13 @@ function mandelbrot_gui
     zoom_level = uicontrol(fig, ...
         'Style', 'edit', 'Position', [195, 10, 30, 15], ...
         'BackgroundColor', 'black', ...
+        'String', setting_string(getappdata(fig, 'zoom_exponent')), ...
         'Visible', 'off', 'Callback', @set_zoom_level);
 
     movie_time = uicontrol(fig, ...
         'Style', 'edit', 'Position', [235, 10, 30, 15], ...
         'BackgroundColor', 'black', ...
+        'String', setting_string(getappdata(fig, 'movie_seconds')), ...
         'Visible', 'off', 'Callback', @set_movie_time);
 
     resolution_input = uicontrol(fig, ...
@@ -183,6 +241,7 @@ function mandelbrot_gui
 
     color_map = uicontrol(fig, ...
         'Style', 'popup', 'String', cmap_list, ...
+        'Value', find(strcmpi(cmap_list, getappdata(fig, 'cmap_name'))), ...
         'Position', [640, 10, 120, 15], ...
         'Callback', @set_color_map);
 
@@ -195,6 +254,7 @@ function mandelbrot_gui
     color_levels = uicontrol(fig, ...
         'Style', 'edit', ...
         'Position', [770, 10, 70, 15], ...
+        'String', setting_string(depth_levels), ...
         'Callback', @enter_color_levels);
 
     color_levels_text = uicontrol(fig, ...
@@ -206,6 +266,8 @@ function mandelbrot_gui
     max_depth_input = uicontrol(fig, ...
         'Style', 'edit', ...
         'Position', [850, 10, 70, 15], ...
+        'String', setting_string(getappdata(fig, 'max_search_depth')), ...
+        'TooltipString', 'Hard cap on the search for the first escape; empty for the default', ...
         'Callback', @enter_max_depth);
 
     max_depth_text = uicontrol(fig, ...
@@ -218,7 +280,12 @@ function mandelbrot_gui
         'Style', 'checkbox', 'Position', [980, 10, 50, 15], ...
         'String', 'GPU', 'BackgroundColor', 'Black', ...
         'ForegroundColor', 'white', 'FontWeight', 'bold', ...
-        'Visible', 'on');
+        'Value', double(strcmp(computation_mode, 'gpu')), ...
+        'Visible', 'on', 'Callback', @set_gpu_mode);
+    if ~canUseGPU()
+        set(gpu_mode, 'Enable', 'off', ...
+            'TooltipString', 'No usable GPU (canUseGPU() is false)');
+    end
 
     go_button = uicontrol(fig, ...
         'Visible', 'off', 'Style', 'pushbutton', ...
@@ -266,8 +333,7 @@ function mandelbrot_gui
     if strcmp(app_mode, 'explore')
         zoom_rect_size = zoom_rect_frac * resolution;
         width = initial_width;
-        show_frame(generate_frame(width, center, resolution, depth_levels, log_colour, ...
-            computation_mode))
+        draw_current_frame()
     end
 
     %%%%%% Program the Functionality of Features %%%%%%
@@ -300,8 +366,7 @@ function mandelbrot_gui
                 %%%%%% mandelbrot.m code %%%%%%
                 zoom_rect_size = zoom_rect_frac * resolution;
                 width = initial_width;
-                show_frame(generate_frame(width, center, resolution, depth_levels, log_colour, ...
-                    computation_mode))
+                draw_current_frame()
             case 'Movie'
                 app_mode = 'movie';
                 set_center_text.Visible = 'on';
@@ -319,8 +384,7 @@ function mandelbrot_gui
                 movie_time.Visible = 'on';
                 current_center_text.Visible = 'off';
                 %%%%%% mandelbrot.m code %%%%%%
-                show_frame(generate_frame(width, center, resolution, depth_levels, log_colour, ...
-                    computation_mode))
+                draw_current_frame()
         end
     end
 
@@ -338,6 +402,8 @@ function mandelbrot_gui
         zoom_frac = 10^(-15 / 1800);
         n_zooms = 50;
 
+        search_cap = getappdata(fig, 'max_search_depth');  % read once, outside parfor
+
         video = VideoWriter('movie', 'MPEG-4');
         video.FrameRate = 30;
         open(video);
@@ -345,7 +411,7 @@ function mandelbrot_gui
         parfor zoom_iter = 1:n_zooms
             frames(zoom_iter) = im2frame(depth_to_rgb(generate_frame( ...
                 zoom_frac^(zoom_iter - 1) * initial_width, center, resolution, depth_levels, ...
-                log_colour, computation_mode), cmap));
+                log_colour, computation_mode, [], search_cap), cmap));
         end
         toc;
         writeVideo(video, frames)
@@ -370,18 +436,91 @@ function mandelbrot_gui
         elseif strcmp(get_color_mode, 'smooth')
             log_colour = 0;
         end
-        show_frame(generate_frame(width, center, resolution, depth_levels, log_colour, ...
-            computation_mode))
+        draw_current_frame()
     end
 
-%     function @set_zoom_level
-%
-%     end
+    % Zoom-level box, movie mode: store the movie's whole zoom, a power of ten, if valid.
+    function set_zoom_level(src, event, handles)
+        setappdata(fig, 'zoom_exponent', read_setting(src, ...
+            getappdata(fig, 'zoom_exponent'), @is_positive_number, false, ...
+            'mandelbrot_gui:invalid_zoom_level', ...
+            'the zoom level, a power of ten, must be a finite positive number'));
+    end
 
-%     function @set_movie_time
-%
-%     end
-%
+    % Movie-time box, movie mode: store the movie's length in seconds, if valid.
+    function set_movie_time(src, event, handles)
+        setappdata(fig, 'movie_seconds', read_setting(src, ...
+            getappdata(fig, 'movie_seconds'), @is_positive_number, false, ...
+            'mandelbrot_gui:invalid_movie_time', ...
+            'the movie time, in seconds, must be a finite positive number'));
+    end
+
+    % Colormap menu: set the escapes' colormap from the chosen entry, and recolour.
+    function set_color_map(src, event, handles)
+        choice = get(src, 'Value');
+        if ~(is_positive_integer(choice) && choice <= numel(cmap_list))
+            previous = find(strcmpi(cmap_list, getappdata(fig, 'cmap_name')));
+            set(src, 'Value', previous);
+            warning('mandelbrot_gui:invalid_colormap', ...
+                'Ignored menu entry %s: there are %d colormaps; kept %s.', ...
+                mat2str(choice), numel(cmap_list), cmap_list{previous});
+            return
+        end
+        setappdata(fig, 'cmap_name', lower(cmap_list{choice}));
+        if ~isempty(depth_map)
+            % the same frame, recoloured; show_frame reads cmap_name from the figure
+            set(groot, 'CurrentFigure', fig);
+            show_frame(depth_map)
+        end
+    end
+
+    % Colour-levels box: set depth_levels to the typed value, if valid, and redraw.
+    function enter_color_levels(src, event, handles)
+        [depth_levels, accepted] = read_setting(src, depth_levels, @is_positive_integer, ...
+            false, 'mandelbrot_gui:invalid_color_levels', ...
+            'the colour levels must be a positive integer, iterations');
+        if accepted
+            draw_current_frame()
+        end
+    end
+
+    % Max-depth box: set the hard search cap to the typed value, if valid, and redraw.
+    function enter_max_depth(src, event, handles)
+        [cap, accepted] = read_setting(src, getappdata(fig, 'max_search_depth'), ...
+            @is_positive_integer, true, 'mandelbrot_gui:invalid_max_depth', ...
+            'the max depth must be a positive integer, or empty for the default');
+        setappdata(fig, 'max_search_depth', cap);
+        if accepted
+            draw_current_frame()
+        end
+    end
+
+    % GPU checkbox: compute on the GPU when ticked and a GPU is usable, and redraw.
+    function set_gpu_mode(src, event, handles)
+        previous_mode = computation_mode;
+        if get(src, 'Value') && ~canUseGPU()
+            set(src, 'Value', 0);
+            warning('mandelbrot_gui:no_gpu', ...
+                'No usable GPU (canUseGPU() is false); staying on the CPU.');
+        end
+        if get(src, 'Value')
+            computation_mode = 'gpu';
+        else
+            computation_mode = 'cpu';
+        end
+        if ~strcmp(computation_mode, previous_mode)
+            draw_current_frame()
+        end
+    end
+
+    % Every redraw of the current view: generate the frame from the current settings,
+    % with this figure's search cap, and draw it in this figure.
+    function draw_current_frame()
+        set(groot, 'CurrentFigure', fig);
+        show_frame(generate_frame(width, center, resolution, depth_levels, log_colour, ...
+            computation_mode, [], getappdata(fig, 'max_search_depth')))
+    end
+
     % Resolution menu: set resolution from the chosen item; nothing is redrawn.
     function set_resolution(src, event, handles)  % TODO: fix default case for resolution
         menu_item = get(src, 'Value');
@@ -398,18 +537,6 @@ function mandelbrot_gui
                 resolution = [240, 352];
         end
     end
-%
-%     function set_color_map
-%
-%     end
-%
-%     function enter_color_levels
-%
-%     end
-%
-%     function enter_max_depth
-%
-%     end
 end
 
 function value = read_center_part(box, previous, part_name)
@@ -450,4 +577,87 @@ function valid = is_center_part(value)
 %   valid  true if value is a finite, real, numeric scalar
 
     valid = isnumeric(value) && isscalar(value) && isreal(value) && isfinite(value);
+end
+
+function [value, accepted] = read_setting(box, previous, is_valid, allow_empty, ...
+    warning_id, rule)
+% READ_SETTING  The number typed in a settings box, or the previous one if it is not valid.
+%   [value, accepted] = read_setting(box, previous, is_valid, allow_empty, warning_id, rule)
+%
+%   Reads the box's String with str2double, as READ_CENTER_PART reads a centre box. A
+%   number that is_valid accepts is returned as it is; so is an empty box, as [], if
+%   allow_empty. Anything else is refused: the box is reset to previous, written by
+%   SETTING_STRING, a warning with the identifier warning_id says what was ignored and
+%   why, and previous is returned.
+%
+% Inputs
+%   box          handle of the edit box that was typed in
+%   previous     the setting before this entry, a number, or [] for a default
+%   is_valid     function handle: true for a number the setting can take
+%   allow_empty  logical; if true, an empty or blank box is accepted, as []
+%   warning_id   identifier of the warning for a refused entry, char
+%   rule         what the setting must be, char, for the warning
+% Output
+%   value     the setting to store, a number, or [] for the default
+%   accepted  true if the typed entry was taken, false if it was refused
+
+    typed = strtrim(char(get(box, 'String')));
+    if allow_empty && isempty(typed)
+        value = [];
+        accepted = true;
+    else
+        value = str2double(typed);
+        accepted = is_valid(value);
+    end
+    if ~accepted
+        value = previous;
+        set(box, 'String', setting_string(value));
+        if isempty(value)
+            kept = 'the default';
+        else
+            kept = setting_string(value);
+        end
+        warning(warning_id, 'Ignored "%s": %s; kept %s.', typed, rule, kept);
+    end
+end
+
+function text = setting_string(value)
+% SETTING_STRING  How a settings box shows its value: up to 15 significant digits, '' if empty.
+%   text = setting_string(value)
+%
+% Inputs
+%   value  a real number, or [] for a default
+% Output
+%   text   char; '' for []
+
+    if isempty(value)
+        text = '';
+    else
+        text = num2str(value, 15);
+    end
+end
+
+function valid = is_positive_integer(value)
+% IS_POSITIVE_INTEGER  True if value is a finite, real, numeric scalar integer of at least 1.
+%   valid = is_positive_integer(value)
+%
+% Inputs
+%   value  anything
+% Output
+%   valid  logical scalar
+
+    valid = is_positive_number(value) && value == round(value);
+end
+
+function valid = is_positive_number(value)
+% IS_POSITIVE_NUMBER  True if value is a finite, real, numeric scalar greater than 0.
+%   valid = is_positive_number(value)
+%
+% Inputs
+%   value  anything
+% Output
+%   valid  logical scalar
+
+    valid = isnumeric(value) && isscalar(value) && isreal(value) && isfinite(value) ...
+        && value > 0;
 end

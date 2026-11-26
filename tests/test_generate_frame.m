@@ -6,7 +6,9 @@ classdef test_generate_frame < mandelbrot_test_case
 %   frames whose every pixel escapes. interior_pixels_stay_nan and its GPU twin check
 %   that pixels that never escape come back NaN, and frame_inside_set_returns and its
 %   GPU twin that a frame wholly inside the set comes back all NaN once the search for
-%   an escape reaches its hard cap. deep_zoom_without_advanpix checks that a frame
+%   an escape reaches its hard cap. max_search_depth_caps_the_search and its GPU twin
+%   check the optional cap argument: its default, and a cap just at and just below a
+%   frame's shallowest escape. deep_zoom_without_advanpix checks that a frame
 %   below a width of 1e-11 falls back to double, with one warning, when Advanpix mp is
 %   not installed, and is filtered when it is. GPU tests need canUseGPU() and are
 %   filtered without it. Frames are a few dozen pixels, so the class runs in seconds.
@@ -129,6 +131,46 @@ classdef test_generate_frame < mandelbrot_test_case
             depth_map = generate_frame(1e-3, -0.1, [8, 8], 20, false, 'cpu');
             test_case.verifyEqual(size(depth_map), [8, 8]);
             test_case.verifyTrue(all(isnan(depth_map(:))));
+        end
+
+        function max_search_depth_caps_the_search(test_case)
+            % The cusp frame's shallowest escape s is at step 310. Omitted, empty and
+            % 10000 are the default; a cap of s still finds it and runs on past the cap
+            % to s + depth_levels - 1, as the default does; a cap of s - 1 finds nothing.
+            frame = {2e-6, 0.25 + 1e-4, [5, 4], 20, false, 'cpu'};
+            default_map = generate_frame(frame{:});
+            test_case.verifyEqual(generate_frame(frame{:}, [], []), default_map, 'empty');
+            test_case.verifyEqual(generate_frame(frame{:}, 0, 1e4), default_map, '10000');
+            shallowest = min(default_map(:));
+            test_case.verifyEqual(generate_frame(frame{:}, [], shallowest), default_map, ...
+                'a cap at the shallowest escape');
+            test_case.verifyGreaterThan(max(default_map(:)), shallowest, ...
+                'the frame runs past the shallowest escape');
+            capped = generate_frame(frame{:}, [], shallowest - 1);
+            test_case.verifyEqual(size(capped), [4, 5]);
+            test_case.verifyTrue(all(isnan(capped(:))), 'a cap below the shallowest escape');
+        end
+
+        function max_search_depth_cpu_and_gpu_agree(test_case)
+            % caps around the cusp frame's shallowest escape s, and small and large ones
+            test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
+            frames = {0.25 + 1e-4, 2e-6, [5, 4]; -0.5, 3, [12, 8]; -0.1, 1e-3, [8, 8]};
+            cusp_map = generate_frame(2e-6, 0.25 + 1e-4, [5, 4], 20, false, 'cpu');
+            s = min(cusp_map(:));
+            caps = {[], 1, 50, s - 1, s, s + 1, 1e4};
+            for k = 1:size(frames, 1)
+                [center, width, resolution] = frames{k, :};
+                for log_colour = [false, true]
+                    for cap = caps
+                        cpu_map = generate_frame(width, center, resolution, 20, log_colour, ...
+                            'cpu', [], cap{1});
+                        gpu_map = generate_frame(width, center, resolution, 20, log_colour, ...
+                            'gpu', [], cap{1});
+                        test_case.verifyEqual(gpu_map, cpu_map, ...
+                            sprintf('frame %d, log %d, cap %s', k, log_colour, mat2str(cap{1})));
+                    end
+                end
+            end
         end
 
         function deep_zoom_without_advanpix(test_case)

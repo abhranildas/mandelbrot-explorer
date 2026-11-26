@@ -15,7 +15,11 @@ function explore_click()
 %   generate_frame accepts, since min_depth only sets its GPU path's first guess. If
 %   depth_map is not resolution in size (empty, or a frame of another size, B2.10),
 %   there is no guess: min_depth stays empty, which generate_frame takes as omitted. In
-%   cpu mode min_depth stays empty too; the CPU path does not use it (B2.2).
+%   cpu mode min_depth stays empty too; the CPU path does not use it (B2.2). The
+%   frame's hard search cap is the current figure's application data
+%   'max_search_depth', which MANDELBROT_GUI's max-depth box sets on its own figure;
+%   where it is not set or empty, as on MANDELBROT's figure, generate_frame's default
+%   applies.
 %
 % Inputs
 %   none
@@ -32,6 +36,9 @@ function explore_click()
 %   depth_levels      read: how far past the shallowest escape to keep iterating, iterations
 %   log_colour        read: logical; if true, depths are log(depth + 1)
 %   computation_mode  read: 'cpu' or 'gpu'
+% Figure application data (getappdata(gcf, name))
+%   max_search_depth  read: hard cap on the search for the frame's shallowest escape,
+%                     step index, or empty for generate_frame's default
 %
 % See also EXPLORE_MOUSE_MOVE, GENERATE_FRAME, PIXEL_TO_COMPLEX, SHOW_FRAME
 
@@ -59,5 +66,5 @@ function explore_click()
         width = width / zoom_rect_frac;
     end
     show_frame(generate_frame(width, center, resolution, depth_levels, log_colour, ...
-        computation_mode, min_depth));
+        computation_mode, min_depth, getappdata(gcf, 'max_search_depth')));
 end

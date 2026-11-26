@@ -1,8 +1,10 @@
 function depth_map = generate_frame(width, center, resolution, depth_levels, log_colour, ...
-    computation_mode, min_depth)
+    computation_mode, min_depth, max_search_depth)
 % GENERATE_FRAME  Escape-depth map of one rectangular frame of the complex plane.
 %   depth_map = generate_frame(width, center, resolution, depth_levels, log_colour, ...
-%       computation_mode, min_depth)
+%       computation_mode)
+%   depth_map = generate_frame(..., min_depth)
+%   depth_map = generate_frame(..., min_depth, max_search_depth)
 %
 %   Iterates z = z^2 + c for every pixel of the frame and records the iteration at
 %   which |z| first exceeds 2. The iteration cap is adaptive rather than fixed: if the
@@ -12,11 +14,12 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   whole frame until that step. The GPU path runs ESCAPE_DEPTH per pixel, first with
 %   a cap guessed from min_depth, doubling the cap until some pixel escapes, then once
 %   more with the cap the rule gives if the guess fell short. On both paths the search
-%   for the shallowest escape gives up after step index max_search_depth (10000), set
-%   at the top of the function, the one place the cap is configured: a frame with no
+%   for the shallowest escape gives up after step index max_search_depth, 10000 unless
+%   given, a default set in one place, at the top of the function: a frame with no
 %   escape by then, such as one wholly inside the set, comes back all NaN, while a
 %   frame whose first escape is found still runs on to m + depth_levels - 1, even past
-%   the cap. A wholly interior frame pays for all 10001 steps on every pixel.
+%   the cap. A wholly interior frame pays for all max_search_depth + 1 steps on every
+%   pixel.
 %   Below a width of 1e-11 the frame is computed in Advanpix multiprecision
 %   (mp), with more digits the deeper the zoom, if that toolbox is installed. Without
 %   it, USE_MULTIPRECISION warns once per session (identifier
@@ -38,6 +41,11 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %                     shallowest escape depth, iterations. GPU path only, where it sets
 %                     the first cap tried; it changes how long the frame takes, never
 %                     the map. NaN, negative and Inf are safe
+%   max_search_depth  optional, default 10000 (also when empty): the hard cap on the
+%                     search for the frame's shallowest escape, step index, applied the
+%                     same way on both paths; a positive integer. MANDELBROT_GUI's
+%                     max-depth box sets it. Inf would never stop on a frame wholly
+%                     inside the set (B2.3)
 % Output
 %   depth_map  resolution(2)-by-resolution(1) array of escape depths, iterations (or
 %              log(depth + 1) if log_colour), row 1 at the top of the frame. Pixels
@@ -51,7 +59,9 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         min_depth = 0;
     end
     % hard cap on the search for the frame's shallowest escape, step index; both paths
-    max_search_depth = 1e4;
+    if nargin < 8 || isempty(max_search_depth)
+        max_search_depth = 1e4;
+    end
 
     % variable precision
     if use_multiprecision(width)

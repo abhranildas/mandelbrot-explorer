@@ -2,12 +2,16 @@ function show_frame(frame)
 % SHOW_FRAME  Draw a depth map in the current axes and set the mouse callbacks for the mode.
 %   show_frame(frame)
 %
-%   Draws frame with imagesc and installs hot(n) as the colormap, n being the number of
-%   distinct escape depths in frame (its non-NaN values), so the escapes are stretched
-%   over the whole colormap. The NaN pixels, the interior of the set, are then painted
-%   black by a second, truecolor image laid over the first and opaque only on them
-%   (AlphaData); a frame with no escape is drawn all black. hot(n) has no black row, so
-%   the interior never shares its colour with an escape (B1.4). The overlay covers the
+%   Draws frame with imagesc and installs escape_colormap(cmap_name, n) as the colormap,
+%   n being the number of distinct escape depths in frame (its non-NaN values), so the
+%   escapes are stretched over the whole colormap. cmap_name is the current figure's
+%   application data 'cmap_name', which MANDELBROT_GUI sets on its own figure ('hot' at
+%   launch, then from its colormap menu); a figure without it, such as MANDELBROT's,
+%   gets 'hot', and so hot(n). The NaN
+%   pixels, the interior of the set, are then painted black by a second, truecolor image
+%   laid over the first and opaque only on them (AlphaData); a frame with no escape is
+%   drawn all black. ESCAPE_COLORMAP never returns a black row, so the interior never
+%   shares its colour with an escape (B1.4). The overlay covers the
 %   same pixel positions as the frame and sets no axes property, so the axes' data
 %   units, which PIXEL_TO_COMPLEX relies on, stay as imagesc sets them.
 %
@@ -34,20 +38,27 @@ function show_frame(frame)
 % Globals
 %   app_mode   read: 'explore' or 'movie'
 %   zoom_rect  written: handle of the zoom rectangle, a rectangle object, explore mode only
-%   cmap       written: the colormap installed for the escapes, hot(n), n-by-3 RGB
+%   cmap       written: the colormap installed for the escapes,
+%              escape_colormap(cmap_name, n), n-by-3 RGB
 %   depth_map  written: frame
+% Figure application data (getappdata(gcf, name))
+%   cmap_name  read: name of the escapes' colormap function, char; 'hot' if not set
 %
-% See also EXPLORE_CLICK, EXPLORE_MOUSE_MOVE, GENERATE_FRAME
+% See also EXPLORE_CLICK, EXPLORE_MOUSE_MOVE, GENERATE_FRAME, ESCAPE_COLORMAP
 
     global app_mode zoom_rect cmap depth_map
 
     depth_map = frame;  % the frame on screen, which explore_click reads
     interior = isnan(frame);
     interior_colour = [0, 0, 0];  % black, as depth_to_rgb draws the interior
+    cmap_name = getappdata(gcf, 'cmap_name');  % set only on mandelbrot_gui's figure
+    if isempty(cmap_name)
+        cmap_name = 'hot';
+    end
 
     imagesc(frame);
     % one row per distinct escape depth; unique would count every NaN as distinct
-    cmap = colormap(hot(max(numel(unique(frame(~interior))), 1)));
+    cmap = colormap(escape_colormap(cmap_name, max(numel(unique(frame(~interior))), 1)));
     image('CData', repmat(reshape(interior_colour, 1, 1, 3), size(frame)), ...
         'AlphaData', double(interior));
     axis off;

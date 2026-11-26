@@ -12,8 +12,9 @@ function rgb = depth_to_rgb(depth_map, cmap, interior_colour)
 %   colouring of the File Exchange mat2im it replaced (work log 3.3, O1.3).
 %
 %   The interior is told apart from the shallowest escapes only if cmap does not
-%   contain interior_colour itself. The app's escape colormaps are hot(n), which has no
-%   black row, so with the default black the two always differ.
+%   contain interior_colour itself. The app's escape colormaps come from
+%   ESCAPE_COLORMAP, hot(n) unless another is chosen, which never has a black row, so
+%   with the default black the two always differ.
 %
 % Inputs
 %   depth_map        2-D numeric array of escape depths, iterations (or log(depth + 1)),
@@ -26,7 +27,7 @@ function rgb = depth_to_rgb(depth_map, cmap, interior_colour)
 %   rgb  size(depth_map, 1)-by-size(depth_map, 2)-by-3 truecolor image, in the class
 %        of cmap, ready for IMAGE or IM2FRAME
 %
-% See also GENERATE_FRAME, SHOW_FRAME, IND2RGB
+% See also GENERATE_FRAME, SHOW_FRAME, ESCAPE_COLORMAP, IND2RGB
 
     if nargin < 3
         interior_colour = [0, 0, 0];
