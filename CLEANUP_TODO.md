@@ -72,7 +72,7 @@ Work continues around each of these; the item each one blocks stays open until i
 
 **To-do.**
 
-- [ ] 🔴 **O1.1.** [`-mechanical`] Delete the dead and prototype files excluded from scope in section 2 (or move them to `archive/` if their history should stay visible): `simple_gui/` (the MathWorks GUIDE tutorial from 2002/2003, unrelated to this project); `mandelApp.m` + `.fig` and `mandelbrotApp.m` + `.fig` (broken GUIDE prototypes); `createColormapDropdown.m` (a standalone `surf(peaks)` snippet — fold colormap selection into the main app instead); `mandelbrot_parallel_test.m` (a benchmark copied from a MathWorks blog post — delete, or fix and move to `benchmarks/`). Clear win, and it dissolves B2.17–B2.20 and B3.3 outright.
+- [x] 🔴 **O1.1.** [`-mechanical`] Delete the dead and prototype files excluded from scope in section 2 (or move them to `archive/` if their history should stay visible): `simple_gui/` (the MathWorks GUIDE tutorial from 2002/2003, unrelated to this project); `mandelApp.m` + `.fig` and `mandelbrotApp.m` + `.fig` (broken GUIDE prototypes); `createColormapDropdown.m` (a standalone `surf(peaks)` snippet — fold colormap selection into the main app instead); `mandelbrot_parallel_test.m` (a benchmark copied from a MathWorks blog post — delete, or fix and move to `benchmarks/`). Clear win, and it dissolves B2.17–B2.20 and B3.3 outright.
 - [ ] 🔴 **O1.2.** [`-mechanical`] Remove the leftover `display(get_color_mode)` debug output at `mandelbrot_gui.m:372`, in `set_color_mode`. It is live code rather than commented-out code, so it is not covered by the Stage 1 triage.
 - [ ] 🔴 **O1.3.** [`-mechanical`] Add a `LICENSE` file for the project, and settle the two pieces of third-party code still in use: `mat2im.m` is from File Exchange (Rob Campbell, 2009) — replace it with built-ins, `ind2rgb(im2uint8(rescale(D)), cmap)` or similar, at its two call sites (`mandelbrot.m:90`, `mandelbrot_gui.m:344`), which also dissolves B2.9; `escape_depth.m` is a modified MathWorks example ("Copyright 2011 The MathWorks") — rewrite it as the project's own ~10-line kernel. Output-changing: recapture the golden reference deliberately.
 - [ ] 🔴 **O1.4.** [`-mechanical`] Write a README (currently just `# Mandelbrot`): what the explorer does with a screenshot, how to launch it, the controls (left/right click, modes), the minimum MATLAB release, and required vs optional toolboxes (Parallel Computing, Advanpix `mp`) with what degrades without each. Depends on O2.1 for "how to launch it".
@@ -126,17 +126,17 @@ Work continues around each of these; the item each one blocks stays open until i
 - [ ] 🟠 **B2.14.** Resolution menu (`preliminaryApp.m:120-124`, L317-331): entries are `[height width]` (e.g. `[1080 1920]`) but the code treats `resolution` as `[width height]`; the menu shows `1080x1920` while the real resolution is `[1100 600]`; changing it doesn't resize the axes, recompute `magrect_size`, or redraw.
 - [ ] 🟠 **B2.15.** Mode switching: switching back to Explore resets the zoom to `initial_width` (`preliminaryApp.m:251`); clicking in Movie mode still zooms, because `show_frame.m:14-16` clears `WindowButtonMotionFcn` but leaves `WindowButtonDownFcn` set.
 - [ ] 🟠 **B2.16.** The movie ignores its own settings: `n_zooms`, `zoom_frac` and the start width are hard-coded (`preliminaryApp.m:273-274`), so the `zoom_level` / `movie_time` boxes have no effect.
-- [ ] 🟠 **B2.17.** `mandelbrotApp` errors on launch (verified): `handles.mode` doesn't exist (`mandelbrotApp.m:57`); `elseif mode==2` calls the built-in `mode`; undefined variables and wrong `show_frame`/`generate_frame` signatures; radio callbacks change `handles` without `guidata`. Moot if O1.1 deletes the file.
-- [ ] 🟠 **B2.18.** `mandelApp` errors on launch (verified): the property name is misspelled `'Positon'` (`mandelApp.m:6-7`); script code sits before a local function wrongly named `mandelbrotApp`; the `OpeningFcn` holds sine-plot/`ginput` test code; `str2double(get(hObject),'String')` has its parentheses in the wrong place (L110, L131); lowercase dot properties like `.visible` (verified error). Moot if O1.1 deletes the file.
-- [ ] 🟠 **B2.19.** `createColormapDropdown.m` calls `rgbconv`, which doesn't exist (verified). Moot if O1.1 deletes the file.
-- [ ] 🟠 **B2.20.** `mandelbrot_parallel_test.m` calls the GPU kernel with 3 arguments where 4 are required (verified crash), and shadows `xlim`/`ylim`. Moot if O1.1 deletes the file.
+- [x] 🟠 **B2.17.** `mandelbrotApp` errors on launch (verified): `handles.mode` doesn't exist (`mandelbrotApp.m:57`); `elseif mode==2` calls the built-in `mode`; undefined variables and wrong `show_frame`/`generate_frame` signatures; radio callbacks change `handles` without `guidata`. Moot if O1.1 deletes the file. — closed: file deleted in O1.1, no code change
+- [x] 🟠 **B2.18.** `mandelApp` errors on launch (verified): the property name is misspelled `'Positon'` (`mandelApp.m:6-7`); script code sits before a local function wrongly named `mandelbrotApp`; the `OpeningFcn` holds sine-plot/`ginput` test code; `str2double(get(hObject),'String')` has its parentheses in the wrong place (L110, L131); lowercase dot properties like `.visible` (verified error). Moot if O1.1 deletes the file. — closed: file deleted in O1.1, no code change
+- [x] 🟠 **B2.19.** `createColormapDropdown.m` calls `rgbconv`, which doesn't exist (verified). Moot if O1.1 deletes the file. — closed: file deleted in O1.1, no code change
+- [x] 🟠 **B2.20.** `mandelbrot_parallel_test.m` calls the GPU kernel with 3 arguments where 4 are required (verified crash), and shadows `xlim`/`ylim`. Moot if O1.1 deletes the file. — closed: file deleted in O1.1, no code change
 - [ ] 🟠 **B2.21.** `mandelbrot.m:2-3` changes root graphics defaults (`DefaultFigureWindowStyle`, `DefaultFigureMenu`), which affect every figure for the rest of the MATLAB session (verified: the `MenuBar` default becomes `'none'`). Set these on the app's own figure instead.
 - [ ] 🟠 **B2.22.** The coordinate readout's imaginary part is computed from the wrong number. `explore_mouse_move.m` passes the whole 2-by-3 `CurrentPoint` matrix to `pixel_to_complex`, which reads `pixel_coords(1)` and `pixel_coords(2)` by linear index: that is `coords(1,1)` (x, right) and `coords(2,1)` (the x of the back point), not `coords(1,2)` (y). So `imag(location)` is derived from x, and the readout and the global `location` are wrong; `explore_click.m` passes `pixel_coords(1,[1,2])` correctly, so zooming is unaffected. Display only, hence 🟠 (and only reachable once B2.5 is fixed, in `mandelbrot.m`). Found in step 0.1.3, from reading.
 - [ ] 🟠 **B2.23.** Switching back from Movie to Explore in `mandelbrot_gui` leaves the movie controls on screen. The Movie case of `set_app_mode` makes the zoom-level and movie-time edit boxes visible, but the Explore case only hides `go_button` and `set_center_text`, never `zoom_level` or `movie_time`. Display only. Found in step 0.1.4, from reading.
 - [ ] 🟠 **B2.24.** The zoom-level and movie-time edit boxes in `mandelbrot_gui` are black on black: both set `'BackgroundColor', 'black'` and leave `ForegroundColor` at its default, which is black, so typed text cannot be seen. Display only; their callbacks do not exist anyway (B2.13). Found in step 0.1.4, from reading.
 - [ ] 🟡 **B3.1.** `convert_pixel_to_complex_coords.m:5` overwrites the global `center` with an `mp` value as a hidden side effect, so `center` stays `mp` even after zooming back out past 1e-11. Latent: unreachable while `mp` isn't installed (B2.4). Dissolved by O2.2.
 - [ ] 🟡 **B3.2.** `VideoWriter('…','MPEG-4')` is not available on Linux. Fall back to `'Motion JPEG AVI'` when the profile isn't available.
-- [ ] 🟡 **B3.3.** HTML strings in `uicontrol` popups (`createColormapDropdown.m`) rely on Java rendering, which the web-based figures of R2025a+ don't support. Moot if O1.1 deletes the file.
+- [x] 🟡 **B3.3.** HTML strings in `uicontrol` popups (`createColormapDropdown.m`) rely on Java rendering, which the web-based figures of R2025a+ don't support. Moot if O1.1 deletes the file. — closed: file deleted in O1.1, no code change
 - [ ] 🟡 **B3.4.** The GPU path cannot take a multiprecision frame. Below a width of 1e-11, `generate_frame` converts `center` and `width` to `mp` before choosing a path, so with `computation_mode = 'gpu'` the frame bounds reach `gpuArray.linspace` (and the `escape_depth` kernel) as `mp` values, which `gpuArray` does not support. Latent: unreachable while `mp` isn't installed, since `mp.Digits` already fails first (B2.4). Fall back to the CPU path for `mp` frames, or refuse GPU below the threshold. Found in step 0.1.2, from reading.
 
 </div>
@@ -266,7 +266,7 @@ Every number in this section was measured on the repo as it stands, with MATLAB 
 | `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**, but click-to-zoom, colour mode, colormap, GO! and several other controls error or do nothing (B2.2, B2.6, B2.7, B2.13). |
 | `mandelApp.m` / `mandelbrotApp.m` (+ `.fig`) | GUIDE prototypes. **Both error on launch** (B2.17, B2.18). |
 
-**Scope, precisely** — proposed, needs sign-off before tranche 0. The repo has 15 `.m` files, 1368 lines. **Excluded** (7 files, 823 lines), each slated for deletion or replacement in O1.1 / O1.3, so polishing them first would be wasted work: `simple_gui/` (2 files, 248 lines — an unrelated MathWorks tutorial); `mandelApp.m` (204) and `mandelbrotApp.m` (143) — broken GUIDE prototypes, and their `.fig` files store callback names as strings inside a binary MAT file, so a Stage 1 rename would break them invisibly to `check_stage1`; `createColormapDropdown.m` (58) and `mandelbrot_parallel_test.m` (76) — standalone snippets; `mat2im.m` (94) — vendored File Exchange code. That leaves **8 files, 545 lines** in scope, all at the repo root: `preliminaryApp.m` 347, `generate_frame.m` 58, `mandelbrot.m` 53, `pctdemo_processMandelbrotElement.m` 28, `explore_click.m` 23, `show_frame.m` 15, `show_magrect_and_location.m` 14, `convert_pixel_to_complex_coords.m` 7. `preliminaryApp.m` alone is 64% of the scope.
+**Scope, precisely** — proposed, needs sign-off before tranche 0. The repo has 15 `.m` files, 1368 lines. **Excluded** (7 files, 823 lines), each slated for deletion or replacement in O1.1 / O1.3, so polishing them first would be wasted work: `simple_gui/` (2 files, 248 lines — an unrelated MathWorks tutorial); `mandelApp.m` (204) and `mandelbrotApp.m` (143) — broken GUIDE prototypes, and their `.fig` files store callback names as strings inside a binary MAT file, so a Stage 1 rename would break them invisibly to `check_stage1`; `createColormapDropdown.m` (58) and `mandelbrot_parallel_test.m` (76) — standalone snippets; `mat2im.m` (94) — vendored File Exchange code. That leaves **8 files, 545 lines** in scope, all at the repo root: `preliminaryApp.m` 347, `generate_frame.m` 58, `mandelbrot.m` 53, `pctdemo_processMandelbrotElement.m` 28, `explore_click.m` 23, `show_frame.m` 15, `show_magrect_and_location.m` 14, `convert_pixel_to_complex_coords.m` 7. `preliminaryApp.m` alone is 64% of the scope. The six excluded files other than `mat2im.m` (nine with the `.fig` files) were deleted in O1.1.
 
 **What is actually wrong with the files**, measured, not assumed:
 
@@ -763,6 +763,31 @@ golden_harness replay: all 12 entries identical
 <div style="margin-left:1.5em">
 
 Fills in as each stage 3 item (section 0.3) is actually done. Commented-out code was already triaged in stage 1 (section 3.1.4) — this log only records what was actually deleted or converted as a result, citing the verdict row it acted on.
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">O1.1 — delete dead and prototype files</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Item O1.1, done with `git rm`, deleting rather than archiving, since git history keeps the files.
+
+Deleted: `simple_gui/simple_gui.m`, `simple_gui/simple_gui2.m`, `simple_gui/simple_gui.fig`, `mandelApp.m`, `mandelApp.fig`, `mandelbrotApp.m`, `mandelbrotApp.fig`, `createColormapDropdown.m`, `mandelbrot_parallel_test.m`. `mat2im.m` was left alone (O1.3).
+
+Grep before deleting: `git grep -n -I` over every tracked file, excluding this plan and the files being deleted, for each of `simple_gui`, `simple_gui2`, `mandelApp`, `mandelbrotApp`, `createColormapDropdown` and `mandelbrot_parallel_test` returned no hits. Nothing in the nine remaining `.m` files, `tools/`, or `README.md` refers to any deleted function. The only remaining mentions are in this plan.
+
+`checkcode` over the 13 remaining `.m` files (9 at the root, 4 in `tools/`) produced no undefined-function or unresolved-name message.
+
+Closed by the deletion with no code change: B2.17, B2.18, B2.19, B2.20, B3.3.
+
+Golden replay (MATLAB R2024a), verbatim:
+
+```
+golden_harness replay: all 12 entries identical
+```
+
+</div>
+
+</details>
 
 </div>
 
