@@ -106,7 +106,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function colormap_menu_sets_escape_colours(test_case)
-            % each entry recolours the escapes of the same frame, never in black (B2.13)
+            % each entry recolours the escapes of the same frame, never in black, not even
+            % in 8 bits (B2.13, B2.31)
             global cmap depth_map
             fig = start_gui(test_case);
             menu = find_control(fig, 'set_color_map');
@@ -122,13 +123,13 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 test_case.verifyEqual(getappdata(fig, 'cmap_name'), name);
                 test_case.verifyEqual(cmap, escape_colormap(name, n_colours), name);
                 test_case.verifyEqual(fig.CurrentAxes.CLim, colour_limits, [name, ': CLim']);
-                test_case.verifyFalse(any(all(cmap == 0, 2)), [name, ': a black row']);
+                test_case.verifyFalse(any(all(floor(255 * cmap) == 0, 2)), [name, ': a black row']);
                 test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), frame), ...
                     [name, ': the frame is recoloured, not recomputed']);
                 for n = 1:256
                     escape_rows = escape_colormap(name, n);
                     test_case.verifySize(escape_rows, [n, 3]);
-                    test_case.verifyFalse(any(all(escape_rows == 0, 2)), ...
+                    test_case.verifyFalse(any(all(floor(255 * escape_rows) == 0, 2)), ...
                         sprintf('%s(%d): a black row', name, n));
                 end
             end

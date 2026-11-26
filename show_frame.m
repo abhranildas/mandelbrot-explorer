@@ -9,13 +9,13 @@ function show_frame(frame)
 %   colormap, as in a movie frame (B2.25). cmap_name is the current figure's
 %   application data 'cmap_name', which MANDELBROT_GUI sets on its own figure ('hot' at
 %   launch, then from its colormap menu); a figure without it, such as MANDELBROT's,
-%   gets 'hot', and so hot(n). The NaN
-%   pixels, the interior of the set, are then painted black by a second, truecolor image
-%   laid over the first and opaque only on them (AlphaData); a frame with no escape is
-%   drawn all black. ESCAPE_COLORMAP never returns a black row, so the interior never
-%   shares its colour with an escape (B1.4). The overlay covers the
-%   same pixel positions as the frame and sets no axes property, so the axes' data
-%   units, which PIXEL_TO_COMPLEX relies on, stay as imagesc sets them.
+%   gets 'hot'. The NaN pixels, the interior of the set, are then painted black by a
+%   second, truecolor image laid over the first and opaque only on them (AlphaData); a
+%   frame with no escape is drawn all black. ESCAPE_COLORMAP never returns a row that
+%   is black, nor one that the screen's 8 bits draw black (B2.31), so the interior never
+%   shares its colour with an escape (B1.4). The overlay covers the same pixel positions
+%   as the frame and sets no axes property, so the axes' data units, which
+%   PIXEL_TO_COMPLEX relies on, stay as imagesc sets them.
 %
 %   It stores frame in the global depth_map, in either mode, so that depth_map is always
 %   the frame on screen, in the colour mode it was drawn in. Every draw goes through

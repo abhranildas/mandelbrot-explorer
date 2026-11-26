@@ -11,12 +11,13 @@
 %   from initial_width, and writes them to movie.mp4 in the current folder at 30 frames
 %   per second, a block of frames at a time, so the movie is never in memory whole
 %   (B2.29). Each frame is coloured on its own, as show_frame would draw it in explore
-%   mode: with depth_to_rgb through hot(n), n from COLOUR_SCALE, one row per escape
-%   depth, and the interior black. It prints the elapsed time at the end, and opens a
-%   waitbar that is never advanced. Without the Parallel Computing Toolbox the parfor
-%   loops still run, one frame after another in the client. Every frame after the first is
-%   narrower than 1e-11, so without the Advanpix toolbox it is computed in double and
-%   pixelates, with one warning per parfor worker (USE_MULTIPRECISION).
+%   mode: with depth_to_rgb through escape_colormap('hot', n), n from COLOUR_SCALE, one
+%   row per escape depth, none drawn black, and the interior black. It prints the
+%   elapsed time at the end, and opens a waitbar that is never advanced. Without the
+%   Parallel Computing Toolbox the parfor loops still run, one frame after another in
+%   the client. Every frame after the first is narrower than 1e-11, so without the
+%   Advanpix toolbox it is computed in double and pixelates, with one warning per
+%   parfor worker (USE_MULTIPRECISION).
 %
 %   The figure sets its own window style, undocked, and turns off its own menu bar, so
 %   it keeps its size under a docked default and the root graphics defaults are left
@@ -30,7 +31,7 @@
 %   zoom_frac, n_zooms, progress_bar, colour_frame and render_frame, stay in the caller's
 %   workspace afterwards; each is assigned before it is read, so no run uses an earlier
 %   run's values. As in any script, a caller's variable named like a function the script
-%   calls, such as figure or hot, would shadow that function.
+%   calls, such as figure or colour_scale, would shadow that function.
 %
 % Parameters, set at the top of the script
 %   resolution        figure and frame size [width height], pixels
@@ -90,10 +91,10 @@ elseif strcmp(app_mode, 'movie')
     n_zooms = 50;
 
     progress_bar = waitbar(0, 'Creating movie...');
-    % frame zoom_iter, coloured as show_frame colours it in explore mode: hot(n), n from
-    % colour_scale, one row per escape depth, and the interior black (depth_to_rgb's
-    % default)
-    colour_frame = @(frame) depth_to_rgb(frame, hot(colour_scale(frame)));
+    % frame zoom_iter, coloured as show_frame colours it in explore mode: hot through
+    % escape_colormap, n rows from colour_scale, one row per escape depth, none drawn
+    % black, and the interior black (depth_to_rgb's default)
+    colour_frame = @(frame) depth_to_rgb(frame, escape_colormap('hot', colour_scale(frame)));
     render_frame = @(zoom_iter) colour_frame(generate_frame( ...
         zoom_frac^(zoom_iter - 1) * initial_width, center, resolution, depth_levels, ...
         log_colour, computation_mode));

@@ -100,7 +100,8 @@ classdef test_colour_scale < mandelbrot_test_case
                 shot = getframe(fig.CurrentAxes);
                 y = round(((1:rows) - 0.5) / rows * size(shot.cdata, 1) + 0.5);
                 x = round(((1:cols) - 0.5) / cols * size(shot.cdata, 2) + 0.5);
-                movie_frame = im2frame(depth_to_rgb(frame, hot(colour_scale(frame))));
+                movie_frame = im2frame(depth_to_rgb(frame, ...
+                    escape_colormap('hot', colour_scale(frame))));
                 test_case.verifyEqual(shot.cdata(y, x, :), movie_frame.cdata, ...
                     sprintf('log_colour %d', log_colour));
             end

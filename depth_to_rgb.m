@@ -20,8 +20,9 @@ function rgb = depth_to_rgb(depth_map, cmap, interior_colour)
 %
 %   The interior is told apart from the shallowest escapes only if cmap does not
 %   contain interior_colour itself. The app's escape colormaps come from
-%   ESCAPE_COLORMAP, hot(n) unless another is chosen, which never has a black row, so
-%   with the default black the two always differ.
+%   ESCAPE_COLORMAP, hot unless another is chosen, which never has a row that is black,
+%   nor one that IM2FRAME's 8 bits make black (B2.31), so with the default black the two
+%   always differ, in the result and in a movie frame made from it.
 %
 % Inputs
 %   depth_map        2-D numeric array of escape depths, iterations (or log(depth + 1)),
