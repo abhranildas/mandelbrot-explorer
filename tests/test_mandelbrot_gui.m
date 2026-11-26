@@ -464,8 +464,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         function control_row_is_readable_and_clear_of_the_frame(test_case)
             % At launch, and at the smallest and the largest resolution entries, in both
             % modes: every visible label, button and box is at least as big as its text,
-            % no two visible controls overlap, the Colours group included, and none
-            % covers the frame, which sits above the row (B2.27).
+            % and every menu as its widest entry and its arrow (B2.32), no two visible
+            % controls overlap, the Colours group included, and none covers the frame,
+            % which sits above the row (B2.27).
             fig = start_gui(test_case);
             group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
             menu = find_control(fig, 'set_resolution');
@@ -678,10 +679,15 @@ end
 function verify_row_layout(test_case, fig, label)
 % VERIFY_ROW_LAYOUT  In fig as it is now, every visible label, button and box must be at
 %   least as wide and as tall as its text's Extent, a radio button or checkbox with 16
-%   pixels more across for its glyph (the menus are left out: B2.32); no two visible
-%   controls or button groups may overlap, except a radio button and its own group; and
-%   no control or group may overlap the frame's axes (B2.27).
+%   pixels more across for its glyph, and every visible menu at least as wide as its
+%   widest entry's Extent with 19 pixels more for its arrow, whichever entry is selected
+%   (B2.32); no two visible controls or button groups may overlap, except a radio button
+%   and its own group; and no control or group may overlap the frame's axes (B2.27).
     glyph = 16;  % a radio button's or checkbox's glyph and the gap beside it, pixels
+    % a menu's arrow and the margins around its text, pixels: in R2024a's default font,
+    % the narrowest menu that draws an entry whole, not cut short with '...', is that
+    % entry's Extent plus 19, for every entry tried, 18 to 100 pixels wide (B2.32)
+    arrow = 19;
     controls = [findall(fig, 'Type', 'uicontrol', 'Visible', 'on'); ...
         findall(fig, 'Type', 'uibuttongroup', 'Visible', 'on')];
     test_case.assertNotEmpty(controls, [label, ': controls on screen']);
@@ -690,14 +696,19 @@ function verify_row_layout(test_case, fig, label)
     names = arrayfun(@control_name, controls, 'UniformOutput', false);
     for k = 1:numel(controls)
         control = controls(k);
-        if isprop(control, 'Style') && ~strcmp(control.Style, 'popupmenu')
+        if ~isprop(control, 'Style')
+            continue  % a button group: its buttons are checked on their own
+        end
+        if strcmp(control.Style, 'popupmenu')
+            needed = widest_entry(control) + [arrow, 0];
+        else
             needed = control.Extent(3:4);
             if any(strcmp(control.Style, {'radiobutton', 'checkbox'}))
                 needed(1) = needed(1) + glyph;
             end
-            test_case.verifyLessThanOrEqual(needed, control.Position(3:4), sprintf( ...
-                '%s: the %s is smaller than its text', label, names{k}));
         end
+        test_case.verifyLessThanOrEqual(needed, control.Position(3:4), sprintf( ...
+            '%s: the %s is smaller than its text', label, names{k}));
     end
     for i = 1:numel(controls)
         for j = i + 1:numel(controls)
@@ -713,6 +724,22 @@ function verify_row_layout(test_case, fig, label)
         test_case.verifyEqual(rectint(boxes(k, :), frame), 0, sprintf( ...
             '%s: the %s covers the frame', label, names{k}));
     end
+end
+
+function extent = widest_entry(menu)
+% WIDEST_ENTRY  [width height] in pixels of the widest and the tallest of a popup menu's
+%   entries, each measured as the Extent of a hidden text control in the menu's font,
+%   since a menu's own Extent need not say which entry it measured.
+    probe = uicontrol(menu.Parent, 'Style', 'text', 'Visible', 'off', 'Units', 'pixels', ...
+        'FontName', menu.FontName, 'FontUnits', menu.FontUnits, ...
+        'FontSize', menu.FontSize, 'FontWeight', menu.FontWeight, ...
+        'FontAngle', menu.FontAngle);
+    extent = [0, 0];
+    for entry = cellstr(menu.String)'
+        probe.String = entry{1};
+        extent = max(extent, probe.Extent(3:4));
+    end
+    delete(probe)
 end
 
 function name = control_name(control)

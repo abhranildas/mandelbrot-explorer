@@ -123,10 +123,10 @@ function mandelbrot_gui
 %   'Set Center:' label sits above the real-part box, and each menu's or box's
 %   'Set ...:' label above it, 19 pixels tall, from 31 up. Every label, button and box
 %   is at least as wide and as tall as its text's Extent, a radio button or checkbox
-%   with 16 pixels more for its glyph (the menus aside: the resolution menu still cuts
-%   its own entry short, B2.32), and no two visible controls overlap, in either
-%   mode. Every position is fixed in pixels, so the row keeps its size whatever the
-%   frame's; a window resized by hand is not laid out again.
+%   with 16 pixels more for its glyph, and each menu at least as wide as its widest
+%   entry's Extent with 19 pixels more for its arrow (B2.32); and no two visible
+%   controls overlap, in either mode. Every position is fixed in pixels, so the row
+%   keeps its size whatever the frame's; a window resized by hand is not laid out again.
 %
 % Inputs
 %   none
@@ -290,11 +290,13 @@ function mandelbrot_gui
         'Visible', 'off', 'Callback', @set_movie_time);
 
     % the resolution menu's entries, [width height] pixels, one per row, shown as WxH;
-    % the launch resolution is one of them, and is selected at launch
+    % the launch resolution is one of them, and is selected at launch. The menu is as
+    % wide as its label, 88 pixels: a menu draws its entry whole only with 19 pixels
+    % beside it for the arrow, and '1920x1080' is 58 wide in the default font (B2.32)
     resolution_list = [1920, 1080; 1280, 720; 1100, 600; 858, 480; 480, 360; 352, 240];
     resolution_input = uicontrol(fig, ...
         'Style', 'popupmenu', ...
-        'Position', [591, 8, 70, 20], ...
+        'Position', [591, 8, 88, 20], ...
         'String', compose('%dx%d', resolution_list), ...
         'Value', find(ismember(resolution_list, resolution, 'rows')), ...
         'Callback', @set_resolution);
