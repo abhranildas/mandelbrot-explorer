@@ -370,6 +370,52 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             end
         end
 
+        function centre_boxes_fit_full_precision(test_case)
+            % In both modes, both centre boxes must be wide enough for the longest text
+            % FORMAT_COORDINATE writes at 17 significant digits, negative, in fixed point
+            % or with an exponent (B2.26); and widening them must not make two visible
+            % controls overlap, beyond those drawn over the Colours group (B2.27).
+            global show_x_center show_y_center
+            % each written with all 17 digits, 19 to 23 characters
+            values = [-0.88888888888888884, -0.77777777777777779, -1.9999999999999998, ...
+                -0.00012345678901234567, -0.00088888888888888893, -1.2345678901234568e-05];
+            fig = start_gui(test_case);
+            group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
+            colours = findall(fig, 'Type', 'uibuttongroup', 'Title', 'Colours');
+            for app_mode = {'Explore', 'Movie'}
+                select_button(fig, group, app_mode{1});
+                drawnow
+                for value = values
+                    text = format_coordinate(value);
+                    for box = [show_x_center, show_y_center]
+                        box.String = text;
+                        test_case.verifyLessThanOrEqual(box.Extent(3), box.Position(3), ...
+                            sprintf('%s: "%s" fits the %s box at [%g %g]', app_mode{1}, ...
+                            text, box.Style, box.Position(1:2)));
+                    end
+                end
+
+                controls = [findall(fig, 'Type', 'uicontrol', 'Visible', 'on'); ...
+                    findall(fig, 'Type', 'uibuttongroup', 'Visible', 'on')];
+                controls = controls(arrayfun(@(h) h ~= colours && h.Parent ~= colours, ...
+                    controls));
+                for i = 1:numel(controls)
+                    for j = i + 1:numel(controls)
+                        if controls(i).Parent == controls(j) || controls(j).Parent == controls(i)
+                            continue  % a radio button inside its own group
+                        end
+                        test_case.verifyEqual(rectint(getpixelposition(controls(i), true), ...
+                            getpixelposition(controls(j), true)), 0, sprintf( ...
+                            '%s: the %s at [%g %g] overlaps the %s at [%g %g]', app_mode{1}, ...
+                            controls(i).Type, controls(i).Position(1:2), controls(j).Type, ...
+                            controls(j).Position(1:2)));
+                    end
+                end
+            end
+            select_button(fig, group, 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
+        end
+
         function gpu_checkbox_switches_computation_mode(test_case)
             % ticked: 'gpu', the same frame as on the CPU; cleared: 'cpu' (B2.13)
             global computation_mode
