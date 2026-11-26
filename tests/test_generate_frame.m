@@ -5,9 +5,9 @@ classdef test_generate_frame < mandelbrot_test_case
 %   The CPU path is checked against a plain per-pixel iteration written here, on
 %   frames whose every pixel escapes. A frame with interior pixels is used only where
 %   the test does not depend on what the interior is set to (B1.4). Never call
-%   generate_frame on a frame wholly inside the set until B2.3 is fixed: it does not
-%   return. GPU tests need canUseGPU() and are filtered without it. Frames are a few
-%   dozen pixels, so the class runs in seconds.
+%   generate_frame's CPU path on a frame wholly inside the set until B2.3 is fixed: it
+%   does not return. GPU tests need canUseGPU() and are filtered without it. Frames
+%   are a few dozen pixels, so the class runs in seconds.
 %
 % See also GENERATE_FRAME, FRAME_GRID, TEST_ESCAPE_DEPTH, MANDELBROT_TEST_CASE
 
@@ -65,8 +65,6 @@ classdef test_generate_frame < mandelbrot_test_case
         end
 
         function cpu_and_gpu_agree(test_case)
-            pending_bug(test_case, 'B1.2/B3.6', ...
-                'the CPU and GPU paths return identical depth maps');
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
             frames = {-0.5, 3, [12, 8]; -0.75 + 0.1i, 0.05, [10, 10]; ...
                 -0.840018751752592 + 0.224304941677260i, 1e-6, [8, 6]};
@@ -79,6 +77,27 @@ classdef test_generate_frame < mandelbrot_test_case
                     test_case.verifyEqual(gpu_map, cpu_map, sprintf('frame %d', k));
                 end
             end
+        end
+
+        function gpu_map_does_not_depend_on_min_depth(test_case)
+            % min_depth is only the GPU path's first guess at the shallowest escape
+            % (96 on this frame), so too low, exact, too high or omitted all agree.
+            test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
+            center = -0.840018751752592 + 0.224304941677260i;
+            cpu_map = generate_frame(1e-6, center, [8, 6], 50, false, 'cpu');
+            for min_depth = {{}, {0}, {96}, {130}, {1000}}
+                gpu_map = generate_frame(1e-6, center, [8, 6], 50, false, 'gpu', ...
+                    min_depth{1}{:});
+                test_case.verifyEqual(gpu_map, cpu_map);
+            end
+        end
+
+        function frame_inside_set_returns_on_gpu(test_case)
+            % the CPU twin of this test is frame_inside_set_returns, pending on B2.3
+            test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
+            depth_map = generate_frame(1e-3, -0.1, [8, 8], 20, false, 'gpu');
+            test_case.verifyEqual(size(depth_map), [8, 8]);
+            test_case.verifyTrue(all(isnan(depth_map(:))));
         end
 
         function interior_pixels_stay_nan(test_case)

@@ -5,12 +5,19 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %       computation_mode, min_depth)
 %
 %   Iterates z = z^2 + c for every pixel of the frame and records the iteration at
-%   which |z| first exceeds 2. The iteration cap is adaptive rather than fixed: the
-%   CPU path keeps iterating until depth_levels iterations past the shallowest escape
-%   seen so far; the GPU path runs ESCAPE_DEPTH per pixel with a cap of
-%   min_depth + depth_levels. Below a width of 1e-11 the frame is computed in
-%   Advanpix multiprecision (mp), with more digits the deeper the zoom. The point each
-%   pixel stands for is defined by FRAME_GRID.
+%   which |z| first exceeds 2. The iteration cap is adaptive rather than fixed: if the
+%   frame's shallowest escape is at step index m, iteration stops after step index
+%   m + depth_levels - 1, and pixels that have not escaped by then count as interior. Both
+%   paths apply this same rule and return the same map. The CPU path iterates the
+%   whole frame until that step. The GPU path runs ESCAPE_DEPTH per pixel, first with
+%   a cap guessed from min_depth, doubling the cap until some pixel escapes, then once
+%   more with the cap the rule gives if the guess fell short. The search for the
+%   shallowest escape gives up after step index max_search_depth (10000), set at the
+%   top of the function, and the GPU path returns a frame with no escape by then all
+%   NaN; the CPU path does not use it yet, and never returns on such a frame (B2.3).
+%   Below a width of 1e-11 the frame is computed in Advanpix multiprecision
+%   (mp), with more digits the deeper the zoom. The point each pixel stands for is
+%   defined by FRAME_GRID.
 %
 %   The GPU path needs the Parallel Computing Toolbox and a supported GPU. If
 %   computation_mode is 'gpu' but canUseGPU() is false, it warns (identifier
@@ -23,14 +30,21 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   depth_levels      how far past the shallowest escape to keep iterating, iterations
 %   log_colour        logical; if true, depths are returned as log(depth + 1)
 %   computation_mode  'cpu' or 'gpu'; 'gpu' falls back to 'cpu' when canUseGPU() is false
-%   min_depth         shallowest escape depth expected in the frame, iterations;
-%                     used by the GPU path only, and may be omitted on the CPU path
+%   min_depth         optional, default 0: a guess at the frame's shallowest escape
+%                     depth, iterations. GPU path only, where it sets the first cap
+%                     tried; it changes how long the frame takes, never the map
 % Output
 %   depth_map  resolution(2)-by-resolution(1) array of escape depths, iterations (or
 %              log(depth + 1) if log_colour), row 1 at the top of the frame. Pixels
 %              that never escaped are set to the frame's minimum depth.
 %
 % See also FRAME_GRID, ESCAPE_DEPTH, PIXEL_TO_COMPLEX, SHOW_FRAME
+
+    if nargin < 7
+        min_depth = 0;
+    end
+    % hard cap on the search for the frame's shallowest escape, step index
+    max_search_depth = 1e4;
 
     % variable precision
     if log10(width) < -11
@@ -86,9 +100,41 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         [x, y] = frame_grid(center, width, resolution, 'gpu');
         [x_grid, y_grid] = meshgrid(x, y);
 
-        depth_map = arrayfun(@escape_depth, x_grid, y_grid, min_depth + depth_levels, log_colour);
+        % Find the shallowest escape: try a cap, doubling it while no pixel escapes.
+        % A pixel's depth does not depend on the cap, as long as the cap reaches it.
+        cap = min(last_step(floor(max(min_depth, 0)), depth_levels), max_search_depth);
+        while true
+            depth_map = arrayfun(@escape_depth, x_grid, y_grid, cap, false);
+            shallowest = gather(min(depth_map(:), [], 'omitnan'));
+            if ~isnan(shallowest) || cap >= max_search_depth
+                break
+            end
+            cap = min(2 * cap + 1, max_search_depth);
+        end
+
+        % Then cap the frame where the CPU path stops.
+        if ~isnan(shallowest)
+            last_depth = last_step(shallowest, depth_levels);
+            if last_depth > cap
+                depth_map = arrayfun(@escape_depth, x_grid, y_grid, last_depth, false);
+            else
+                depth_map(depth_map > last_depth) = nan;
+            end
+        end
         depth_map = gather(depth_map);  % Fetch the data back from the GPU
+
+        if log_colour
+            % logarithmic colour map, taken on the CPU, exactly as the CPU path takes it
+            depth_map = log(depth_map + 1);
+        end
     end
     % to make adaptive colour levels work:
     depth_map(isnan(depth_map)) = min(depth_map(:), [], 'omitnan');
+end
+
+function last = last_step(shallowest, depth_levels)
+% LAST_STEP  Last step index the CPU path records, given the frame's shallowest escape.
+%   The CPU loop runs step index depth while depth < shallowest + depth_levels, and
+%   always runs the step of the first escape itself.
+    last = max(shallowest, ceil(shallowest + depth_levels) - 1);
 end

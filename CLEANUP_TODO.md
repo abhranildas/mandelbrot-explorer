@@ -12,7 +12,7 @@
 Work continues around each of these; the item each one blocks stays open until it's answered. Where a reasonable default existed, it was taken and is listed here so you can overrule it.
 
 - **Q1 — move the clone off Google Drive?** Drive sync can corrupt `.git`. Work is proceeding in place on branch `cleanup`; nothing is pushed.
-- **Q2 — defaults taken without sign-off** (overrule any): the scope exclusions in section 2; the file-rename map in section 3.1.1; the global renames, applied repo-wide in step 0.1.2: `mode` → `app_mode`, `D` → `depth_map`, `magrect` → `zoom_rect`, `magrect_frac` → `zoom_rect_frac`, `magrect_size` → `zoom_rect_size` (and the locals `magrect_width` / `magrect_height` → `zoom_rect_width` / `zoom_rect_height`); the other 18 globals keep their names, `cmap` included.
+- **Q2 — defaults taken without sign-off** (overrule any): the scope exclusions in section 2; the file-rename map in section 3.1.1; the global renames, applied repo-wide in step 0.1.2: `mode` → `app_mode`, `D` → `depth_map`, `magrect` → `zoom_rect`, `magrect_frac` → `zoom_rect_frac`, `magrect_size` → `zoom_rect_size` (and the locals `magrect_width` / `magrect_height` → `zoom_rect_width` / `zoom_rect_height`); the other 18 globals keep their names, `cmap` included; and the hard cap `max_search_depth = 1e4` in `generate_frame` (B1.2, and the cap B2.3 is to use), the deepest step index searched for a frame's shallowest escape.
 - **Q3 — which GUI survives (O2.1)?** (a) keep the classic `figure`/`uicontrol` app in `mandelbrot_gui.m` and fix it in place — the default being worked toward, since Stage 4's bug fixes land there; or (b) port it to a `uifigure` / App Designer app. Either way `mandelbrot.m` (the script) would then be deleted and `mandelbrot_gui` becomes the single entry point. Blocks: O2.1, O2.2 (removing the globals), O2.4 (config as inputs), O3.1 (package layout).
 - **Q4 — which licence (O1.3)?** e.g. MIT, BSD-3-Clause, GPL-3.0, or none. The rest of O1.3 (replacing `mat2im`, rewriting the MathWorks-derived kernel) goes ahead without it; only the `LICENSE` file waits.
 - **Q5 — which remote is canonical (O3.3)?** `origin` (abhranildas/mandelbrot-explorer) or `upstream` (adownard/Mandelbrot), for the README. Also blocks the GitHub Actions workflow (`matlab-actions/run-build`) that O2.6 left out.
@@ -107,12 +107,12 @@ Work continues around each of these; the item each one blocks stays open until i
 **To-do.**
 
 - [x] 🔴 **B1.1.** CPU and GPU give different iteration counts (verified: median difference = 1). The GPU kernel starts at `z = z0` (`pctdemo_processMandelbrotElement.m:16`), the CPU path at `z = 0`. Start the GPU kernel at `z = 0` too. Note for the fix: a plain `z = 0;` in `escape_depth` breaks the GPU path, because GPU `arrayfun` will not let `z` change from real to complex (`parallel:gpu:compiler:FunfunUsage`, seen when O2.6 tried it in a scratch copy, and caught by `test_generate_frame/gpu_returns_gathered_frame`); `z = complex(0, 0);` works. Pending tests: `test_escape_depth/one_escapes_at_step_two`; `test_generate_frame/cpu_and_gpu_agree` (with B1.2, which it also needs). **Fixed** (work log 3.4): `escape_depth` now starts at `z = complex(0, 0)`, so both paths give the same step index for every point; `one_escapes_at_step_two` is enabled; `cpu_and_gpu_agree` stays pending, on B1.2 and B3.6.
-- [ ] 🔴 **B1.2.** The GPU path ignores adaptive depth on the first frame (verified: the depth cap was exactly 50). Its limit is `min_depth + depth_levels`, and `min_depth` is 0 at that point. Pending test: `test_generate_frame/cpu_and_gpu_agree` (B1.1 is fixed; its log-colour cases also need B3.6). Note for the fix, found in B1.1: the two caps are off by one. The CPU loop stops once `depth` reaches the shallowest escape plus `depth_levels`, so the last step index it records is `min + depth_levels - 1`, while the kernel's cap `max_depth = min_depth + depth_levels` records up to index `min_depth + depth_levels`. With `min_depth` set to the CPU frame's minimum minus 1, the non-log maps were bit-identical on all seven frames tried.
+- [x] 🔴 **B1.2.** The GPU path ignores adaptive depth on the first frame (verified: the depth cap was exactly 50). Its limit is `min_depth + depth_levels`, and `min_depth` is 0 at that point. Pending test: `test_generate_frame/cpu_and_gpu_agree` (B1.1 is fixed; its log-colour cases also need B3.6). Note for the fix, found in B1.1: the two caps are off by one. The CPU loop stops once `depth` reaches the shallowest escape plus `depth_levels`, so the last step index it records is `min + depth_levels - 1`, while the kernel's cap `max_depth = min_depth + depth_levels` records up to index `min_depth + depth_levels`. With `min_depth` set to the CPU frame's minimum minus 1, the non-log maps were bit-identical on all seven frames tried. **Fixed** (work log 3.4): the GPU path now finds the frame's shallowest escape `m` itself, running the kernel with a cap that doubles until some pixel escapes, and then caps the frame at the CPU path's last step index, `m + depth_levels - 1`; it takes the log on the CPU after `gather`. Over 1200 combinations of frame, `depth_levels`, log colour and `min_depth`, the GPU map is `isequaln` to the CPU map. `min_depth` is now optional and only sets the first cap tried. `cpu_and_gpu_agree` is enabled and passes.
 - [ ] 🔴 **B1.3.** Pixel → complex mapping is off by about half a pixel. `convert_pixel_to_complex_coords.m:7` uses spacing `width/N` and centre `N/2`, but `linspace(left,right,N)` puts pixel 1 at `left` and pixel N at `right`, so the spacing is `width/(N-1)` and the centre `(N+1)/2`. Every click zooms slightly off target. Cleanest fixed via O2.3's shared grid helper. Since O2.3, the grid is defined once in `frame_grid.m` and the inverse lives in `complex_at_pixel.m` (which `pixel_to_complex` now wraps); both headers state the difference, and the fix is the single `offset` statement in `complex_at_pixel`. One decision comes with it: the grid's row spacing is `height/(resolution(2)-1)` with `height = width*resolution(2)/resolution(1)`, not `width/(resolution(1)-1)`, so its pixels are not quite square unless the resolution is (a factor of about 1.00076 at 1100×600). An exact inverse must use the row spacing for the imaginary part; making the pixels square instead means redefining `frame_grid`, which changes every frame and needs a golden recapture. Pending test: `test_pixel_coordinates/core_inverts_frame_grid` (all three frames; it holds under either choice). The square-pixel choice would also change, deliberately, the row endpoints and spacing that `test_frame_grid/endpoints_on_frame_edges` and `test_frame_grid/even_spacing` pin today.
 - [ ] 🔴 **B1.4.** Interior points share a colour with the shallowest escaped points. `generate_frame.m:58` assigns NaN (interior) pixels the minimum depth, so both get colour index 1 (black). Keep NaN and render the interior explicitly (`AlphaData` or a separate mask colour). Pending test: `test_generate_frame/interior_pixels_stay_nan`.
 - [ ] 🟠 **B2.1.** `mandelbrot.m` calls `generate_frame` with the wrong arguments (verified). It passes `(width, center, resolution, depth_levels, max_depth, log_colour, computation_mode)`; the signature is `(width, center, resolution, depth_levels, log_colour, computation_mode, min_depth)`. So `computation_mode` receives `1`, neither branch runs, and line 58 fails with `Unrecognized function or variable 'D'`. At `mandelbrot.m:29`, `:45`.
-- [ ] 🟠 **B2.2.** Click-to-zoom crashes in CPU mode (verified). `explore_click.m:21` always passes `min_depth`, which is only assigned inside the `if gpu` block (`explore_click.m:5-14`). Explore mode can't zoom at all.
-- [ ] 🟠 **B2.3.** Infinite loop when the whole frame is inside the set (verified: never finishes for a 40×40 frame inside the main cardioid). The loop at `generate_frame.m:33` only stops once at least one pixel has escaped. `max_depth` is defined in `mandelbrot.m` but never passed or used. Add a hard iteration cap. Pending test: `test_generate_frame/frame_inside_set_returns`; its `pending_bug` line must stay first until the fix lands, since the call below it never returns today.
+- [ ] 🟠 **B2.2.** Click-to-zoom crashes in CPU mode (verified). `explore_click.m:21` always passes `min_depth`, which is only assigned inside the `if gpu` block (`explore_click.m:5-14`). Explore mode can't zoom at all. Since B1.2, `generate_frame`'s `min_depth` is optional and only a speed hint for the GPU path, so the fix can leave it out of the call in CPU mode (or compute it in both modes); the frame is the same either way.
+- [ ] 🟠 **B2.3.** Infinite loop when the whole frame is inside the set (verified: never finishes for a 40×40 frame inside the main cardioid). The loop at `generate_frame.m:33` only stops once at least one pixel has escaped. `max_depth` is defined in `mandelbrot.m` but never passed or used. Add a hard iteration cap. Pending test: `test_generate_frame/frame_inside_set_returns`; its `pending_bug` line must stay first until the fix lands, since the call below it never returns today. Note for the fix, from B1.2: the hard cap already exists, as `max_search_depth = 1e4` at the top of `generate_frame`, and only the GPU path uses it so far. It caps the search for the frame's shallowest escape: a frame with no escape by step index `max_search_depth` comes back all NaN, while a frame whose first escape is found still runs on to `m + depth_levels - 1`, even past the cap. For the two paths to stay identical, the CPU loop should stop the same way: keep its `isnan(...)` branch true only while `depth <= max_search_depth`. A 600-by-400 frame wholly inside the set takes 0.53 s on the GPU with this cap; the CPU will be far slower, so the value may want revisiting here, in that one place. The GPU twin of the pending test, `frame_inside_set_returns_on_gpu`, already passes.
 - [ ] 🟠 **B2.4.** Deep zoom crashes without the Advanpix toolbox (verified: `Unable to resolve the name 'mp.Digits'`). Below a width of 1e-11, `generate_frame.m:3-11` and `convert_pixel_to_complex_coords.m:4-6` call `mp`, the commercial Advanpix Multiprecision toolbox, which isn't installed or documented. Options: detect it with `exist('mp','class')` and fall back to `double` with a pixelation warning; or fall back to `vpa` (Symbolic Math, very slow); long term, perturbation theory (see section 4). Pending test: `test_generate_frame/deep_zoom_without_advanpix`.
 - [ ] 🟠 **B2.5.** The mouse-move readout errors in `mandelbrot.m` (verified for `uicontrol([])`). `show_magrect_and_location.m:13-14` uses the globals `show_x_center` / `show_y_center`, which only `preliminaryApp` creates; in `mandelbrot.m` they're empty, so it errors on every mouse move.
 - [ ] 🟠 **B2.6.** The colour-mode toggle crashes (verified). `preliminaryApp.m:300` calls `get(hObject,'String')` on the *button group*, which has no `String` property — use `eventdata.NewValue.String`. The comparisons are also wrong: `'Bright'`/`'Smooth'` vs the labels `'bright'`/`'smooth'`.
@@ -138,8 +138,8 @@ Work continues around each of these; the item each one blocks stays open until i
 - [ ] 🟡 **B3.2.** `VideoWriter('…','MPEG-4')` is not available on Linux. Fall back to `'Motion JPEG AVI'` when the profile isn't available.
 - [x] 🟡 **B3.3.** HTML strings in `uicontrol` popups (`createColormapDropdown.m`) rely on Java rendering, which the web-based figures of R2025a+ don't support. Moot if O1.1 deletes the file. — closed: file deleted in O1.1, no code change
 - [ ] 🟡 **B3.4.** The GPU path cannot take a multiprecision frame. Below a width of 1e-11, `generate_frame` converts `center` and `width` to `mp` before choosing a path, so with `computation_mode = 'gpu'` the frame bounds reach `gpuArray.linspace` (and the `escape_depth` kernel) as `mp` values, which `gpuArray` does not support. Latent: unreachable while `mp` isn't installed, since `mp.Digits` already fails first (B2.4). Fall back to the CPU path for `mp` frames, or refuse GPU below the threshold. Found in step 0.1.2, from reading.
-- [ ] 🟡 **B3.5.** The movie loop in `mandelbrot_gui`'s `go_button_callback` calls `generate_frame` with six arguments, leaving out `min_depth`, so on the GPU path every frame would fail with an undefined `min_depth`. Even with it passed as 0, the deeper frames come back all NaN (B1.2), which `depth_to_rgb` now draws as solid black. Latent: `computation_mode` is hard-coded to `'cpu'` and the GPU checkbox has no callback (B2.13). Pass a `min_depth`, or let the GPU path take the CPU path's adaptive cap. Found in O1.3, from reading.
-- [ ] 🟡 **B3.6.** `test_generate_frame/cpu_and_gpu_agree` compares log-colour maps with exact equality, but `log` on a `gpuArray` differs from the CPU's `log` by up to 1 ulp on the same integers (verified: with identical depths, 582 of 2400 pixels differed by 4.4e-16 on the full-set frame, 1–2 pixels on others). So the test will fail its log-colour cases even after B1.2 is fixed, though the depth maps agree exactly. Latent: the test is pending. Compare the log-colour maps with a tolerance of a few `eps`, or compare `round(exp(map) - 1)`. Found in B1.1, by running it.
+- [x] 🟡 **B3.5.** The movie loop in `mandelbrot_gui`'s `go_button_callback` calls `generate_frame` with six arguments, leaving out `min_depth`, so on the GPU path every frame would fail with an undefined `min_depth`. Even with it passed as 0, the deeper frames come back all NaN (B1.2), which `depth_to_rgb` now draws as solid black. Latent: `computation_mode` is hard-coded to `'cpu'` and the GPU checkbox has no callback (B2.13). Pass a `min_depth`, or let the GPU path take the CPU path's adaptive cap. Found in O1.3, from reading. **Closed by B1.2:** the GPU path now takes the CPU path's adaptive cap, and `min_depth` is optional (default 0), so the six-argument GPU calls in `mandelbrot_gui` (the movie loop and the three explore-mode draws) run and give the CPU path's frame; a six-argument GPU call was checked to return a full map with no NaN.
+- [x] 🟡 **B3.6.** `test_generate_frame/cpu_and_gpu_agree` compares log-colour maps with exact equality, but `log` on a `gpuArray` differs from the CPU's `log` by up to 1 ulp on the same integers (verified: with identical depths, 582 of 2400 pixels differed by 4.4e-16 on the full-set frame, 1–2 pixels on others). So the test will fail its log-colour cases even after B1.2 is fixed, though the depth maps agree exactly. Latent: the test is pending. Compare the log-colour maps with a tolerance of a few `eps`, or compare `round(exp(map) - 1)`. Found in B1.1, by running it. **Closed by B1.2, no test change:** the GPU path now runs the kernel without log colour, since it needs the raw depths to cap the frame, and takes `log(depth_map + 1)` on the CPU after `gather`, the same statement on the same integers as the CPU path. No GPU `log` is involved any more, so the exact comparison is right, and `cpu_and_gpu_agree` passes with it.
 
 </div>
 
@@ -152,7 +152,7 @@ Work continues around each of these; the item each one blocks stays open until i
 
 **Description.** Optimization candidates found during the survey (section 2) or anywhere in Stage 1–4, never made at the time — done last, once the code is structurally settled and correct, so a bug fix can't dissolve the optimization out from under it. Every item needs a before timing, golden-output equality, and an after timing; **if the speedup isn't worth the diff, the change is reverted and the null result recorded** — that is a completed item, not a failure. **Rating:** 🔴 large win, low risk · 🟠 real cost (moderate gain, or a large one that perturbs float/RNG/`parfor`-reduction order and needs a tolerance decision) · 🟡 small, speculative, or unverified — most items start here. Id `S<tier>.<n>`. Separate axis, **verification status** — Proven, Perturbing, or Unprofiled (**not implementable as recorded, whatever its tier**; the profile either promotes or closes it).
 
-**Status.** No timing data exists for the per-frame compute, so every item below is Unprofiled.
+**Status.** Apart from the GPU timings logged under B1.2, no timing data exists for the per-frame compute, so every item below is Unprofiled.
 
 **To-do.**
 
@@ -160,6 +160,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [ ] 🟡 **S3.1.** `generate_frame.m` — deleting escaped pixels with `I(I_esc)=[]` reallocates the working arrays on every iteration; compacting every k iterations instead should be output-identical. Unprofiled: profile the loop to see whether reallocation or arithmetic dominates.
 - [ ] 🟡 **S3.2.** `show_frame.m:9` creates a new `imrect` on every redraw; create the rectangle once and only move it. Affects UI responsiveness, not compute. Unprofiled, and may be dissolved by O2.5 replacing `imrect`. **Since O2.5** the rectangle is a plain `rectangle`, still created on every `show_frame` call, with `imagesc`'s axes reset deleting the old one, so the item stands as recorded.
 - [ ] 🟡 **S3.3.** `generate_frame.m`, CPU loop — the `while` condition calls `nanmin(depth_map(:))` twice per iteration over the *whole* frame, while the arithmetic only touches the shrinking set of unescaped pixels. Escapes are recorded at a strictly increasing `depth`, so the frame minimum is fixed at the first escape and can be held in a scalar instead. (Since O2.5 the calls are `min(depth_map(:), [], 'omitnan')`, the same computation.) Proven in principle (no float or order change), Unprofiled: whether the full-frame scan matters next to the arithmetic is unmeasured. Found in step 0.1.2.
+- [ ] 🟡 **S3.4.** `generate_frame.m`, GPU path — the search for the frame's shallowest escape (B1.2) re-runs `escape_depth` from `z = 0` on every pass while it doubles the cap, so a frame with a deep shallowest escape, or none, pays for the earlier passes again: for a wholly interior frame with `min_depth` 0 and `depth_levels` 50 that is 9 passes, about 2.3 times the steps of one pass at the final cap. Measured at 600×400 on an RTX 4080: 0.53 s for a wholly interior frame, and 0.010 s against 0.005 s for a width-1e-6 frame without and with an exact `min_depth`. A resumable kernel (passing `z` and the step count in and out) or a better first guess would cut it. Proven in principle (each pixel's arithmetic is the same sequence), Unprofiled: on ordinary frames the whole call is milliseconds. Found in B1.2.
 
 </div>
 
@@ -1255,6 +1256,118 @@ All six `cpu_frame*` entries, `pixel_to_complex` and `gpu_frame3` were unchanged
 | `gpu_frame2` | `[48 48 0 7424.74894083 23984.3201471]` | `[48 48 0 7512.67013568 24548.6564756]` | sum +1.2%; the remaining gap to `cpu_frame2_log1` (7602.08) is B1.2 |
 
 **New findings.** 🟡 B3.6, filed in 0.4: the log-colour comparison in `cpu_and_gpu_agree` is exact, but GPU and CPU `log` can differ by 1 ulp. A note on the cap's off-by-one was added to B1.2. No organizational or speed item was found.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">B1.2 — GPU adaptive depth</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What was wrong.** Re-located by description, not by line. `generate_frame`'s GPU branch called the `escape_depth` kernel with the cap `min_depth + depth_levels`, taking `min_depth` on trust from the caller. The CPU path works its cap out itself: it iterates until the frame's first escape, at step index `m`, and then on until step index `m + depth_levels - 1`, the last one it records. Every caller but `explore_click` passes 0 or nothing, so on any frame whose shallowest escape is deeper than `depth_levels` the GPU map came back all NaN, and even on shallow frames its cap was one step deeper than the CPU's (the off-by-one in B1.2's note). Before the fix, at 600 by 400 around the `mandelbrot_gui` centre: at width 5 the GPU map with `min_depth` 0 differed from the CPU's, and at width 1e-6, where the CPU minimum is 96, it was all NaN.
+
+**Design, and the options weighed.** The definition of correct here is that the GPU map equals the CPU map for the same frame, so the GPU path must find the same `m` and cap at the same step. A coarse pre-pass on a subsample of pixels was ruled out first, because the shallowest pixel need not be in the sample, so agreement could not be exact. Computing `m` with a separate whole-frame `gpuArray` iteration (`z = z.^2 + c` with an `any` test per step) was ruled out because it would be different arithmetic from the kernel's `z * z + c`, so `m` could in principle disagree with the depths the kernel then records. One pass at a generous hard cap, then cutting off everything past `m + depth_levels - 1`, is exact, but makes every interior pixel run to the hard cap on every frame. The chosen design uses the kernel itself, in passes. It runs the kernel with a first cap, and while no pixel has escaped it doubles the cap (`2 * cap + 1`) and runs again, up to the hard cap. The first pass with any escape gives `m` exactly, because a pixel's depth does not depend on the cap as long as the cap reaches it, so every escape at or before the cap is recorded and the smallest recorded one is the frame's. It then computes the CPU path's last step from `m`. If that is past the cap just used, it runs the kernel once more at that step; otherwise it sets every depth past it to NaN. Either way each pixel gets exactly the CPU path's value. A local function `last_step` holds the CPU rule, `max(m, ceil(m + depth_levels) - 1)`. That is `m + depth_levels - 1` for the usual whole `depth_levels`, and it also matches the CPU loop for a `depth_levels` of 0 (where the loop still records step `m`) and for a fractional one.
+
+**Log colour.** The cut-off needs the raw depths, so the kernel is now always called with `log_colour` false, and the GPU path applies `log(depth_map + 1)` to the gathered map on the CPU, the same statement the CPU path uses, on the same integers. That makes the log-colour maps exact as well, and closes B3.6 without touching the test, since no GPU `log` is involved any more. The kernel's own `log_colour` argument is unchanged, and still used by its tests and by the harness's `kernel_log1`.
+
+**`min_depth`, kept and made optional.** The signature is unchanged, but `min_depth` now defaults to 0 when omitted, and it only sets the first cap tried: `last_step(floor(max(min_depth, 0)), depth_levels)`, clamped to the hard cap. It changes how many passes a frame takes, never the map. A guess that is too low costs doubling passes; one that is too high finds `m` in one pass and cuts the rest off; NaN, negative and Inf are all safe. `explore_click` still computes it from the previous frame's zoom window in GPU mode, which is a good guess, so that call was left alone. The CPU-mode crash in the same function is B2.2, which now notes that its fix can simply leave `min_depth` out. The six-argument GPU calls in `mandelbrot_gui` no longer fail, which closes B3.5.
+
+**The hard cap.** A frame wholly inside the set must not hang the GPU path, so the search stops at step index `max_search_depth = 1e4`, a single variable at the top of `generate_frame` where B2.3's CPU fix can use it too. A frame with no escape by then comes back all NaN (the final fill leaves an all-NaN map as it is). A frame whose first escape is found still runs on to `m + depth_levels - 1`, even past the cap. The CPU loop does not use it yet and still never returns on such a frame; B2.3 now says how to use the same variable so that the two paths stay identical, and `generate_frame`'s header says so too. The value 1e4 is a default taken without sign-off, and is listed in Q2. It is a trade-off: a larger cap matters only for frames whose shallowest escape is past 10000 steps, but a wholly interior frame pays for all of it.
+
+**Call sites, and why the list is exhaustive.** `git grep -n -I` over every tracked file, this plan excluded, for `generate_frame`, `min_depth` and `escape_depth`. `generate_frame` is called by `explore_click.m` (seven arguments, `min_depth` set only in GPU mode), `mandelbrot_gui.m` (four calls with six arguments: the first draw, the two mode switches and the movie loop), `mandelbrot.m` (two calls with seven arguments in the wrong order, B2.1; `computation_mode` there gets a number, so neither branch runs and the call still fails at the same statement as before), `tools/golden_harness.m` and `tests/test_generate_frame.m`. `escape_depth`'s signature did not change; its callers are `generate_frame.m`, the harness and `tests/test_escape_depth.m`. No ancestral or excluded directory remains (O1.1). Since the signature only gained a default, no caller needed editing.
+
+**Evidence.** The HEAD copy of `generate_frame.m` was saved, renamed `old_generate_frame`, in a scratch directory outside the repo. A scratch script ran 12 frames: the harness's three, the three from `cpu_and_gpu_agree`, B1.1's `0.3 + 0.5i` frame, the `mandelbrot_gui` start frame at 600 by 400, a width-1e-10 frame, the 5-by-4 frame just right of the cusp (shallowest escape near 283), the all-escaping 7-by-5 test frame, and a non-square frame at width 1e-8 near `-1.7499`. Each ran at five `depth_levels` (50, 20, 1, 0, 7.5), with log colour off and on, and on the GPU with ten `min_depth` values: omitted, 0, the CPU minimum, the minimum minus 1, the minimum plus 37, 1000, NaN, Inf, -5, and the minimum plus 0.5. Each GPU map was compared with the CPU map by `isequaln` on the full array. The script also compared the new CPU path with the old one, and called the GPU path on frames wholly inside the set and with six arguments. Output, MATLAB R2024a, verbatim:
+
+```
+new cpu path vs HEAD cpu path: 120 of 120 isequaln
+gpu vs cpu (12 frames x 5 depth_levels x log 0/1 x 10 min_depth hints): 1200 of 1200 isequaln
+inside-set 8x8 gpu: returned in 0.014 s, size [8 8], all NaN 1
+inside-set 600x400 gpu: returned in 0.534 s, size [400 600], all NaN 1
+six-argument gpu call: size [60 110], NaN count 0
+```
+
+**Timings.** Not a Stage 5 item; recorded so that any slowdown from the passes is on record. 600 by 400, `depth_levels` 50, centre `-0.840018751752590 + 0.224304941677271i`, median of 5 timed calls after one warm-up, NVIDIA GeForce RTX 4080, through `generate_frame` including the `gather`. Before, on HEAD, verbatim:
+
+```
+frame 1 (width 5, 600x400): cpu min 0 max 49 | cpu 0.044 s | gpu(min_depth 0) 0.002 s, isequaln cpu 0, all NaN 0 | gpu(min_depth cpu-1) 0.002 s, isequaln cpu 1
+frame 2 (width 1e-06, 600x400): cpu min 96 max 145 | cpu 0.247 s | gpu(min_depth 0) 0.004 s, isequaln cpu 0, all NaN 1 | gpu(min_depth cpu-1) 0.005 s, isequaln cpu 1
+```
+
+After, verbatim:
+
+```
+frame 1 (width 5, 600x400): cpu min 0 | cpu 0.043 s | gpu(min_depth 0) 0.003 s, isequaln cpu 1 | gpu(min_depth = cpu min) 0.002 s, isequaln cpu 1
+frame 2 (width 1e-06, 600x400): cpu min 96 | cpu 0.247 s | gpu(min_depth 0) 0.010 s, isequaln cpu 1 | gpu(min_depth = cpu min) 0.005 s, isequaln cpu 1
+frame wholly inside the set (-0.1, width 1e-3, 600x400): gpu 0.530 s
+```
+
+With a good `min_depth` the time is unchanged: 0.005 s on frame 2, where HEAD needed the CPU minimum minus 1 to be right at all. Without one, frame 2 takes 0.010 s against HEAD's 0.004 s for a wrong answer, for its doubling passes, and is still 25 times faster than the CPU path. A wholly interior frame, which hangs on the CPU path, takes 0.53 s. The recomputation in the doubling passes is filed as 🟡 S3.4.
+
+**Tests.** `test_generate_frame/cpu_and_gpu_agree` is turned on: its `pending_bug(test_case, 'B1.2/B3.6', ...)` line is deleted, and it passes with its exact comparison, log colour included, so B3.6's tolerance was not needed. Two GPU tests were added. `gpu_map_does_not_depend_on_min_depth` checks that the width-1e-6 frame's GPU map equals its CPU map with `min_depth` omitted, 0, 96 (its true minimum), 130 and 1000. `frame_inside_set_returns_on_gpu` is the GPU twin of B2.3's pending test: the same 8-by-8 frame around `c = -0.1` returns, all NaN. The class header now says that only the CPU path hangs on such a frame. `checkcode` returns no messages for `generate_frame.m` or `tests/test_generate_frame.m`, and every line of both is 100 characters or fewer. `buildtool` from the repo root, R2024a, exit status 0, with the six "was filtered" blocks cut as in O2.6: `check` reported 18 files, 0 errors (threshold 0) and 50 warnings (threshold Inf), the same as before. `test` then printed:
+
+```
+Failure Summary:
+
+     Name                                                             Failed  Incomplete  Reason(s)
+    ==============================================================================================================
+     test_generate_frame/interior_pixels_stay_nan                                 X       Filtered by assumption.
+    --------------------------------------------------------------------------------------------------------------
+     test_generate_frame/frame_inside_set_returns                                 X       Filtered by assumption.
+    --------------------------------------------------------------------------------------------------------------
+     test_generate_frame/deep_zoom_without_advanpix                               X       Filtered by assumption.
+    --------------------------------------------------------------------------------------------------------------
+     test_pixel_coordinates/core_inverts_frame_grid(frame=whole_set)              X       Filtered by assumption.
+    --------------------------------------------------------------------------------------------------------------
+     test_pixel_coordinates/core_inverts_frame_grid(frame=deep)                   X       Filtered by assumption.
+    --------------------------------------------------------------------------------------------------------------
+     test_pixel_coordinates/core_inverts_frame_grid(frame=tall)                   X       Filtered by assumption.
+
+
+Test Summary:
+    Total Tests: 57
+         Passed: 51
+         Failed: 0
+     Incomplete: 6
+       Duration: 2.6051 seconds testing time.
+```
+
+Before the fix it was 55 tests, 48 passed, 7 incomplete; the difference is `cpu_and_gpu_agree` and the two new tests.
+
+**Golden reference.** This fix was expected to change the GPU entries only. The first replay after the edit, verbatim:
+
+```
+golden output changed in: gpu_frame1, gpu_frame2, gpu_frame3
+```
+
+The other nine entries (all six `cpu_frame*`, both `kernel_log*` and `pixel_to_complex`) were unchanged. A capture to a scratch file was compared entry by entry with the old reference, and each new GPU entry with its CPU counterpart. Verbatim; entries are `[size, NaN count, sum, sum of squares]`, and the harness calls the GPU path with log colour on and `min_depth` 0:
+
+```
+gpu_frame1 old  [40 60 0 2481.54831672 4293.76120203]
+gpu_frame1 new  [40 60 0 2481.54831672 4293.76120203]
+cpu_frame1_log1      [40 60 0 2481.54831672 4293.76120203]
+gpu_frame1 isequal cpu: 1
+gpu_frame2 old  [48 48 0 7512.67013568 24548.6564756]
+gpu_frame2 new  [48 48 0 7602.08067812 25201.0052897]
+cpu_frame2_log1      [48 48 0 7602.08067812 25201.0052897]
+gpu_frame2 isequal cpu: 1
+gpu_frame3 old  [30 40 1200 0 0]
+gpu_frame3 new  [30 40 0 5655.17024376 26667.9562159]
+cpu_frame3_log1      [30 40 0 5655.17024376 26667.9562159]
+gpu_frame3 isequal cpu: 1
+```
+
+`gpu_frame1` moved only in its sum of squares, by 5.5e-12: the GPU `log`'s 1-ulp differences on 582 of its pixels (B3.6) are gone. Its depths were already right, since its shallowest escape is 0 and no pixel escapes exactly at step 50. `gpu_frame2` gained 89.4 in its sum, from the pixels that HEAD's cap of 50 cut off. `gpu_frame3` went from all 1200 pixels NaN to a full map. All three are now `isequal` to their `cpu_frameN_log1` entries. The reference was recaptured on purpose with `golden_harness('capture','tools/golden_ref.mat')`, and is bit-equal to the scratch capture. A second replay then passed:
+
+```
+golden_harness replay: all 12 entries identical
+24.1.0.2537033 (R2024a)
+```
+
+**What else this closes.** B3.5 and B3.6, ticked in 0.4 as closed by this fix, with no further change. Notes were added to B2.2 (`min_depth` can be left out) and B2.3 (the hard cap's name, and the rule the CPU loop should follow). The 0.4 heading stays 🚧, since B1.3 and B1.4 are still open.
+
+**New findings.** 🟡 S3.4, filed in 0.5: the doubling passes recompute from `z = 0`. No new bug or organizational item was found.
 
 </div>
 
