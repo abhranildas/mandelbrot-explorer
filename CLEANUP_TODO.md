@@ -86,7 +86,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [ ] 🟠 **O2.7.** [`stage3`] Movie-mode output handling: it writes `movie.mp4` to the current folder with no prompt, and has no progress indicator (the `waitbar` in `mandelbrot.m` is commented out) — report progress from `parfor` with a `parallel.pool.DataQueue`.
 - [ ] 🟠 **O2.8.** [`stage3`] Convert the commented-out blocks whose verdict is *alternative* or *unfinished* (section 3.1.4) rather than leave them as dead code: T5 (progress reporting in the movie loop — folds into O2.7); T7 (the root `DefaultFigureWindowStyle` setting — becomes a note beside B2.12's per-figure fix); T11 (the normalized-units layout block — a resizable-layout note or option); T13 and T14 (the missing callback stubs — dissolved once B2.13 implements those callbacks). Each one either becomes a documented option or a prose note in the header; none is simply deleted. Best done after B2.13 and O2.7, which absorb three of the five.
 - [ ] 🟡 **O3.1.** [`stage3`] Organize the layout, e.g. one entry-point file + a `+mandel/` package (compute, colour, coords, movie) + `tests/`. Better decided once O2.1–O2.3 have settled.
-- [ ] 🟡 **O3.2.** [`-mechanical`] `.gitignore` additions: `*.avi` (currently only `movie.avi`), `*.mj2`, `*.mat` caches, `slprj/`, `codegen/`, `*.mex*`, `resources/project/` if a MATLAB Project is added.
+- [x] 🟡 **O3.2.** [`-mechanical`] `.gitignore` additions: `*.avi` (currently only `movie.avi`), `*.mj2`, `*.mat` caches, `slprj/`, `codegen/`, `*.mex*`, `resources/project/` if a MATLAB Project is added.
 - [ ] 🟡 **O3.3.** [`stage3`] Remotes: there are both `origin` (abhranildas) and `upstream` (adownard). Decide which is canonical and say so in the README.
 - [ ] 🟡 **O3.4.** [`-mechanical`] The `mandelbrot_gui` window title is still `'Preliminary Mandelbrot App'` (`fig.Name`), from before step 0.1.1 renamed `preliminaryApp`. Retitle it, e.g. `'Mandelbrot Explorer'`. A string-literal change, so not Stage 1; marginal, and best done with O2.1 once the surviving GUI is known. Found in step 0.1.4.
 - [ ] 🟡 **O3.5.** [`-mechanical`] `mandelbrot_gui.m` assigns 15 `uicontrol` handles it never reads (`checkcode` NASGU at lines 99, 104, 114, 119, 153, 163, 178, 184, 193, 198, 204, 209, 215, 220, 226). Either drop the unused left-hand side so each is a bare `uicontrol(...)` call, or leave them as documentation of what each control is; several are named by the commented-out block T11. Not a Stage 2 deletion, since the right-hand side must still run. Marginal, and best done with O2.1 once the surviving GUI is known. Found in step 0.2.3.
@@ -1156,6 +1156,27 @@ golden_harness replay: all 12 entries identical
 **Call sites.** None changed: the item adds files and edits none. The new files call `escape_depth`, `generate_frame`, `frame_grid`, `complex_at_pixel`, `pixel_to_complex` and `depth_to_rgb` with the signatures in their current headers, and the passing run is the evidence that those signatures hold. `git status` before the commit showed only `buildfile.m`, `tests/` and this plan. `buildtool` left no cache folder behind.
 
 **Left for later.** GitHub Actions via `matlab-actions/run-build`, which waits on Q5. A `canUseGPU` stand-in for testing `generate_frame`'s no-GPU fallback inside the suite was not added: O2.5 tested that fallback by shadowing `canUseGPU` on the path, which is too invasive for a shared suite. **New findings:** none filed. The real-to-complex constraint on the GPU kernel is a note on B1.1, not a separate bug.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">O3.2 — .gitignore</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Item O3.2, done by extending `.gitignore`, which held `*.asv`, `movie.avi` and `*.mp4`.
+
+Final `.gitignore`: `*.asv`, `*.avi` (replacing `movie.avi`), `*.mp4`, `*.mj2`, `slprj/`, `codegen/`, `*.mex*`, `*.mat` with the exception `!tools/golden_ref.mat`, and `.buildtool/`.
+
+`*.mat` is ignored with an exception rather than skipped, because the only tracked `.mat` is `tools/golden_ref.mat`, the golden reference, and any stray cache or result file should stay out of the tree.
+
+`.buildtool/` is included because R2024a's `buildtool` does write that folder at the repo root, an empty directory tree named for the release (`.buildtool/24.1.0.2537033`), observed after one headless `buildtool` run (55 tests, 47 passed, 0 failed, 8 incomplete by assumption). Git does not show an empty directory, so the entry guards against it holding files later. The earlier note under the test-suite item that `buildtool` left no cache folder was about `git status` output, which cannot see empty directories.
+
+`resources/project/` was skipped, since no MATLAB Project exists in this repo.
+
+Verification: `git status --ignored --short` after the change shows only `M .gitignore` and the ignored `!! movie.mp4`. `git check-ignore -v tools/golden_ref.mat` printed nothing and exited 1, so the reference is not ignored. `git ls-files -ci --exclude-standard` printed nothing, so no tracked file became ignored.
 
 </div>
 

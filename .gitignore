@@ -1,4 +1,10 @@
-
 *.asv
-movie.avi
+*.avi
 *.mp4
+*.mj2
+slprj/
+codegen/
+*.mex*
+*.mat
+!tools/golden_ref.mat
+.buildtool/
