@@ -41,7 +41,8 @@
 %   location         written: equal to center
 %   width            written, explore mode: initial_width
 %   zoom_rect_size   written, explore mode: zoom rectangle size [width height], pixels
-%   (show_frame also writes the global cmap in explore mode; the script does not use it)
+%   (show_frame also writes the globals cmap and depth_map in explore mode; the script
+%   reads neither, and explore_click reads depth_map)
 %
 % See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE
 

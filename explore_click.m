@@ -7,20 +7,24 @@ function explore_click()
 %   click (zoom in) or divides it by zoom_rect_frac on an alt (right) click (zoom out).
 %   Any other click type recentres without changing the width. The frame is then
 %   regenerated and drawn with show_frame. In gpu mode it first takes min_depth as the
-%   shallowest escape depth inside the current depth_map, over a window the size of the
-%   zoom rectangle around the click (undoing log_colour first if set), ignoring the
-%   interior's NaN pixels; it is NaN if the window holds no escape, which generate_frame
-%   accepts, since min_depth only sets its GPU path's first guess. In cpu mode min_depth
-%   stays empty, which generate_frame takes as omitted; its CPU path does not use it.
+%   shallowest escape depth inside depth_map, the frame on screen, which show_frame
+%   stores at every draw, over a window the size of the zoom rectangle around the
+%   click, cut to the frame where it would cross an edge (undoing log_colour first if
+%   set; depth_map is in the current colour mode, since set_color_mode redraws),
+%   ignoring the interior's NaN pixels. It is NaN if the window holds no escape, which
+%   generate_frame accepts, since min_depth only sets its GPU path's first guess. If
+%   depth_map is not resolution in size (empty, or a frame of another size, B2.10),
+%   there is no guess: min_depth stays empty, which generate_frame takes as omitted. In
+%   cpu mode min_depth stays empty too; the CPU path does not use it (B2.2).
 %
 % Inputs
 %   none
 % Output
 %   none; the new frame is stored in the globals below and drawn in the current figure
 % Globals
-%   depth_map         read: previous frame, gpu mode only; written: the new frame, escape
-%                     depths, iterations (or log(depth + 1) if log_colour), NaN for the
-%                     interior
+%   depth_map         read, gpu mode only: the frame on screen, escape depths, iterations
+%                     (or log(depth + 1) if log_colour), NaN for the interior; show_frame
+%                     then writes the new frame there
 %   center            written: clicked point, complex-plane units
 %   width             read and written: frame width, complex-plane units
 %   zoom_rect_frac    read: zoom rectangle as a fraction of the frame, also the zoom factor
@@ -36,9 +40,11 @@ function explore_click()
     pixel_coords = get(gca, 'CurrentPoint');
     pixel_coords = pixel_coords(1, [1, 2]);
     min_depth = [];  % no guess; generate_frame takes empty as omitted
-    if strcmp(computation_mode, 'gpu')
-        top_left = round(pixel_coords - zoom_rect_frac * resolution / 2);
-        bottom_right = round(pixel_coords + zoom_rect_frac * resolution / 2);
+    % the guess needs the frame on screen, which show_frame stores, at this resolution
+    if strcmp(computation_mode, 'gpu') && isequal(size(depth_map), flip(resolution))
+        % the zoom rectangle's window around the click, cut to the frame at its edges
+        top_left = max(round(pixel_coords - zoom_rect_frac * resolution / 2), 1);
+        bottom_right = min(round(pixel_coords + zoom_rect_frac * resolution / 2), resolution);
         depth_sub = depth_map(top_left(2):bottom_right(2), top_left(1):bottom_right(1));
         if log_colour
             min_depth = min(exp(depth_sub(:)) - 1, [], 'omitnan');
@@ -52,7 +58,6 @@ function explore_click()
     elseif strcmp(get(gcf, 'SelectionType'), 'alt')
         width = width / zoom_rect_frac;
     end
-    depth_map = generate_frame(width, center, resolution, depth_levels, log_colour, ...
-        computation_mode, min_depth);
-    show_frame(depth_map);
+    show_frame(generate_frame(width, center, resolution, depth_levels, log_colour, ...
+        computation_mode, min_depth));
 end

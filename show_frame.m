@@ -11,6 +11,10 @@ function show_frame(frame)
 %   same pixel positions as the frame and sets no axes property, so the axes' data
 %   units, which PIXEL_TO_COMPLEX relies on, stay as imagesc sets them.
 %
+%   It stores frame in the global depth_map, in either mode, so that depth_map is always
+%   the frame on screen, in the colour mode it was drawn in. Every draw goes through
+%   here, so a click can read it as the frame under the pointer (EXPLORE_CLICK, B2.10).
+%
 %   In 'explore' mode it also creates a zero-size zoom rectangle, places it with
 %   explore_mouse_move, and sets explore_mouse_move and explore_click as the figure's
 %   mouse-move and mouse-button-down callbacks. In 'movie' mode it only clears the
@@ -31,11 +35,13 @@ function show_frame(frame)
 %   app_mode   read: 'explore' or 'movie'
 %   zoom_rect  written: handle of the zoom rectangle, a rectangle object, explore mode only
 %   cmap       written: the colormap installed for the escapes, hot(n), n-by-3 RGB
+%   depth_map  written: frame
 %
 % See also EXPLORE_CLICK, EXPLORE_MOUSE_MOVE, GENERATE_FRAME
 
-    global app_mode zoom_rect cmap
+    global app_mode zoom_rect cmap depth_map
 
+    depth_map = frame;  % the frame on screen, which explore_click reads
     interior = isnan(frame);
     interior_colour = [0, 0, 0];  % black, as depth_to_rgb draws the interior
 

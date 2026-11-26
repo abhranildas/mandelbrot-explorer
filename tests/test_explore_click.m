@@ -10,9 +10,12 @@ classdef test_explore_click < mandelbrot_test_case
 %   by 1 / zoom_rect_frac, an alt click multiply it, and any other click keep it; every
 %   click must recentre on the complex point under the pointer and draw the frame
 %   GENERATE_FRAME gives there (B2.2). Every global the callbacks touch is restored,
-%   and the figure closed, when each test ends. The GPU test needs canUseGPU() and is
-%   filtered without it; it stores the first frame in depth_map itself, which
-%   mandelbrot_gui does not do yet (B2.10).
+%   and the figure closed, when each test ends. The GPU tests need canUseGPU() and are
+%   filtered without it. They check the zoom hint the GPU branch reads from depth_map
+%   (B2.10): depth_map must be the frame on screen after every draw, in a fresh session
+%   and after an earlier one, and after a colour-mode switch; a click must still zoom
+%   when depth_map is of another size, and at every corner and edge of the frame, where
+%   the hint's window would cross the edge.
 %
 % See also EXPLORE_CLICK, SHOW_FRAME, COMPLEX_AT_PIXEL, GENERATE_FRAME, MANDELBROT_TEST_CASE
 
@@ -22,6 +25,11 @@ classdef test_explore_click < mandelbrot_test_case
             'normal', {{'normal', 0.1}}, ...
             'alt', {{'alt', 10}}, ...
             'extend', {{'extend', 1}})
+        % a click at a corner or edge of the figure, normalized [x y], y up
+        edge = struct( ...
+            'top_left', [0, 1], 'top', [0.5, 1], 'top_right', [1, 1], ...
+            'left', [0, 0.5], 'right', [1, 0.5], ...
+            'bottom_left', [0, 0], 'bottom', [0.5, 0], 'bottom_right', [1, 0])
     end
 
     methods (Test)
@@ -40,20 +48,63 @@ classdef test_explore_click < mandelbrot_test_case
         end
 
         function gpu_click_zooms_and_recentres(test_case)
+            % a fresh session: depth_map starts empty, and the first draw fills it
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
-            global depth_map width center resolution depth_levels log_colour
             fig = start_explorer(test_case, 'gpu');
-            % the gpu branch reads the previous frame, which only explore_click stores
-            depth_map = generate_frame(width, center, resolution, depth_levels, log_colour, ...
-                'gpu');
+            verify_frame_stored(test_case, 'gpu', 'after the first draw');
             check_click(test_case, fig, [0.3, 0.6], 'normal', 0.1, 'gpu');
             check_click(test_case, fig, [0.7, 0.2], 'alt', 10, 'gpu');
+        end
+
+        function gpu_first_click_after_an_earlier_session(test_case)
+            % globals outlive a relaunch; the first draw must replace the earlier frame
+            test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
+            earlier_map = generate_frame(0.01, -0.75 + 0.1i, [60, 40], 50, false, 'gpu');
+            fig = start_explorer(test_case, 'gpu', earlier_map);
+            verify_frame_stored(test_case, 'gpu', 'after the first draw');
+            check_click(test_case, fig, [0.3, 0.6], 'normal', 0.1, 'gpu');
+        end
+
+        function gpu_click_with_a_map_of_another_size(test_case)
+            % e.g. resolution changed without a redraw (B2.14): no hint, same frame
+            test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
+            global depth_map
+            fig = start_explorer(test_case, 'gpu');
+            depth_map = generate_frame(3, -0.5 + 0.1i, [30, 20], 50, true, 'gpu');
+            check_click(test_case, fig, [0.3, 0.6], 'normal', 0.1, 'gpu');
+            depth_map = [];
+            check_click(test_case, fig, [0.7, 0.2], 'alt', 10, 'gpu');
+        end
+
+        function gpu_click_at_an_edge(test_case, edge)
+            % the hint's window is cut to the frame rather than indexing past it
+            test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
+            fig = start_explorer(test_case, 'gpu');
+            check_click(test_case, fig, edge, 'normal', 0.1, 'gpu');
+            check_click(test_case, fig, edge, 'alt', 10, 'gpu');
+        end
+
+        function gpu_click_after_a_colour_switch(test_case)
+            % as set_color_mode does: change log_colour, redraw, then click
+            test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
+            global log_colour width center resolution depth_levels
+            fig = start_explorer(test_case, 'gpu');
+            for new_mode = [false, true]
+                log_colour = new_mode;
+                show_frame(generate_frame(width, center, resolution, depth_levels, ...
+                    log_colour, 'gpu'));
+                label = sprintf('after switching log_colour to %d', new_mode);
+                verify_frame_stored(test_case, 'gpu', label);
+                check_click(test_case, fig, [0.3, 0.6], 'normal', 0.1, 'gpu');
+            end
         end
     end
 end
 
-function fig = start_explorer(test_case, device)
+function fig = start_explorer(test_case, device, earlier_map)
 % START_EXPLORER  Explore-mode globals, a hidden figure and a first frame, as the GUI sets them.
+%   earlier_map, optional, default empty (a fresh session), is the depth_map left
+%   before the launch, as by an earlier session.
     global center location width resolution depth_levels cmap log_colour computation_mode ...
         zoom_rect_frac zoom_rect_size app_mode show_x_center show_y_center depth_map zoom_rect
     names = {'center', 'location', 'width', 'resolution', 'depth_levels', 'cmap', ...
@@ -75,7 +126,10 @@ function fig = start_explorer(test_case, device)
     computation_mode = device;
     zoom_rect_frac = 0.1;
     zoom_rect_size = zoom_rect_frac * resolution;
-    depth_map = [];
+    if nargin < 3
+        earlier_map = [];
+    end
+    depth_map = earlier_map;
 
     fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Units', 'pixels', ...
         'Position', [100, 100, resolution]);
@@ -95,8 +149,9 @@ function check_click(test_case, fig, figure_point, selection_type, width_factor,
     fig.SelectionType = selection_type;
     ax = findobj(fig, 'Type', 'axes');
     pixel = ax.CurrentPoint(1, 1:2);
-    test_case.assertTrue(all(pixel > 3 & pixel < resolution - 3), ...
-        sprintf('click at pixel [%g %g] is too close to the edge', pixel));
+    % a figure point is whole figure pixels, so an edge click can land just off the frame
+    test_case.assertTrue(all(pixel >= 0 & pixel <= resolution + 1), ...
+        sprintf('click at pixel [%g %g] is more than a pixel off the frame', pixel));
     expected_width = width * width_factor;
     expected_center = complex_at_pixel(pixel, center, width, resolution);
 
@@ -112,6 +167,13 @@ function check_click(test_case, fig, figure_point, selection_type, width_factor,
     drawn = images(arrayfun(@(image_handle) ismatrix(image_handle.CData), images));
     test_case.verifyNumElements(drawn, 1, label);
     test_case.verifyEqual(drawn.CData, expected_map, label);
+end
+
+function verify_frame_stored(test_case, device, label)
+% VERIFY_FRAME_STORED  depth_map must be the frame on screen, the current view's frame.
+    global width center depth_map resolution depth_levels log_colour
+    expected_map = generate_frame(width, center, resolution, depth_levels, log_colour, device);
+    test_case.verifyEqual(depth_map, expected_map, ['depth_map ', label]);
 end
 
 function restore_globals(old)

@@ -103,7 +103,7 @@ Work continues around each of these; the item each one blocks stays open until i
 
 **Description.** Bugs found anywhere during Stage 1/2/3, fixed here after Organize so a later organizational change can't clobber or duplicate a fix. **Rating:** 🔴 severity 1, silently wrong results on a path that has actually been run · 🟠 severity 2, reachable but not silent — errors out, hangs, or touches only display · 🟡 severity 3, latent, not reachable with the current config but a hazard for plausible future use. Id `B<severity>.<n>`, a flat sequence sorted by severity then discovery order, never renumbered. For this repo the rendered image *is* the result, so a silently wrong image counts as 🔴 while a readout-only error is 🟠. **(verified)** = reproduced in R2024a by running the code headlessly; the rest come from reading it. File:line references are as found, under the original file names. Step 0.1.1 renamed four of those files without moving any line, so each reference still points at the right line of the renamed file: `preliminaryApp.m` (now `mandelbrot_gui.m`), `pctdemo_processMandelbrotElement.m` (now `escape_depth.m`), `show_magrect_and_location.m` (now `explore_mouse_move.m`), `convert_pixel_to_complex_coords.m` (now `pixel_to_complex.m`). Later Stage 1 tranches do move lines, so re-locate by description from then on.
 
-**Status.** Explore mode works on the CPU from both entry points and both movies render, but several GUI controls error or do nothing (B2.13), so the golden harness in section 1 deliberately avoids depending on the app.
+**Status.** Explore mode works from both entry points, on the CPU or the GPU, and both movies render, but several GUI controls error or do nothing (B2.13), so the golden harness in section 1 deliberately avoids depending on the app.
 
 **To-do.**
 
@@ -120,7 +120,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [x] 🟠 **B2.7.** GO! (movie) crashes if no centre was typed (verified: `linspace: Inputs must be scalars`). `x_center`/`y_center` start empty (`preliminaryApp.m:271`). Default them to the current centre and validate with `isfinite`. **Fixed** (work log 3.4): switching to Movie now sets `x_center` and `y_center` to the view's centre and shows both in full (`'%.17g'`) in the centre boxes. A value typed and entered is stored only if it is a finite real number. Anything else (text, an empty box, `Inf`, `NaN`, `1+2i`) is refused: the box goes back to the stored value and a warning `mandelbrot_gui:invalid_center` says what was ignored. GO! also takes any part that is still empty or invalid from `center`. Driven headlessly on a 3-frame scratch copy: GO! with nothing typed now writes the movie at the view's centre, and a typed `-0.75` + `0.1` i is used. New test `movie_centre_defaults_to_view_and_refuses_bad_input` in `test_mandelbrot_gui`: 22 of its verifications fail on HEAD, and all pass now.
 - [x] 🟠 **B2.8.** The movie in `mandelbrot.m` would also fail on `cmap`, which is only set in `show_frame` — never called in movie mode (`mandelbrot.m:45`) — so `mat2im` receives an empty colormap. Verified once B2.1 was fixed, on a scratch copy with `n_zooms = 1`: `depth_to_rgb` (which replaced `mat2im`) fails with `Index in position 1 is invalid`, since an empty colormap gives indices of 0 and below. With the script's own settings the movie also hits B2.4, first or alongside: `initial_width` is `1e-11` and each frame is narrower, so every frame after the first is below the `mp` threshold, and a 3-frame run failed on `mp.Digits`. Since B2.4 was fixed, the same 3-frame run warns that it is computing in `double` and then fails here, on `depth_to_rgb`, alone (verified). **Fixed** (work log 3.4): the movie loop now colours each frame on its own, as `show_frame` would draw it in explore mode: `depth_to_rgb(frame, hot(n))`, `n` being that frame's number of distinct escape depths, with the interior black. The script no longer declares `cmap` global, since nothing in it reads it. On 3-frame scratch copies, at the script's own centre and at a centre with a large interior, every frame written is `isequal` to `im2frame(depth_to_rgb(frame, hot(n)))` of the frame recomputed directly, with every interior pixel `[0 0 0]` and no escape pixel black; `movie.mp4` holds 3 frames of 500 by 500. Choosing one map per frame rather than one for the movie is explained in the log; the GUI's movie still uses one map, filed as 🟡 B3.8.
 - [x] 🟠 **B2.9.** `mat2im` divides by zero on a constant image (verified), `max - min = 0` at `mat2im.m:84`. Dissolved by O1.3. **Closed by O1.3:** `mat2im.m` is deleted, and its replacement `depth_to_rgb` colours a frame with no range (every value equal, or every value NaN) with the first colormap row instead of erroring.
-- [ ] 🟠 **B2.10.** The GPU zoom logic indexes a stale or empty `D`. `explore_click.m:2` reads `global D`, but nothing stores the first frame there, so the first GPU click indexes an empty array; since B2.6, a colour-mode switch also redraws without storing the frame, so afterwards the stored map is in the other colour mode and the GPU hint undoes or skips the log wrongly, which costs only speed (B1.2), and the fix should store the frame at every draw, this one included; and the sub-window `top_left` / `bottom_right` (`explore_click.m:6-8`) isn't clamped, so clicking near an edge goes out of bounds. Verified in B2.2, by running `mandelbrot_gui` headlessly with `computation_mode` set to `'gpu'` in a fresh session: the first click fails at the `depth_sub` statement with `Index in position 1 exceeds array bounds`. Also, the global survives a relaunch, so a later session's first click indexes the previous session's last frame. `test_explore_click/gpu_click_zooms_and_recentres` stores the first frame itself until this is fixed.
+- [x] 🟠 **B2.10.** The GPU zoom logic indexes a stale or empty `D`. `explore_click.m:2` reads `global D`, but nothing stores the first frame there, so the first GPU click indexes an empty array; since B2.6, a colour-mode switch also redraws without storing the frame, so afterwards the stored map is in the other colour mode and the GPU hint undoes or skips the log wrongly, which costs only speed (B1.2), and the fix should store the frame at every draw, this one included; and the sub-window `top_left` / `bottom_right` (`explore_click.m:6-8`) isn't clamped, so clicking near an edge goes out of bounds. Verified in B2.2, by running `mandelbrot_gui` headlessly with `computation_mode` set to `'gpu'` in a fresh session: the first click fails at the `depth_sub` statement with `Index in position 1 exceeds array bounds`. Also, the global survives a relaunch, so a later session's first click indexes the previous session's last frame. `test_explore_click/gpu_click_zooms_and_recentres` stored the first frame itself until this was fixed. **Fixed** (work log 3.4): `show_frame` now stores every frame it draws in `depth_map`, so the map is always the frame on screen, in the colour mode it was drawn in, from the first draw of every launch on; and `explore_click` reads the hint only from a map `resolution` in size, over a window clamped to the frame, and otherwise leaves `min_depth` empty, which `generate_frame` takes as omitted. The CPU path is unchanged. Through the real GUI in GPU mode, clicks at the centre, all four corners and all four edges, after both colour switches and after a relaunch each zoom correctly and draw exactly the frame a direct `generate_frame` call gives, and on HEAD every one of those clicks failed; GPU clicks in `mandelbrot.m`, centre and corners, work too. `test_explore_click` has lost its workaround, its fresh-session GPU test now checks that the first frame is stored, and it has 11 new GPU tests (an earlier session, a map of another size or empty, the eight edge points, a colour switch); all 12 GPU tests fail on HEAD and pass now.
 - [ ] 🟠 **B2.11.** The coordinate readout shows only about 6 significant digits (verified: `"-3.34004"`), useless at deep zoom. `show_magrect_and_location.m:13-14` and `preliminaryApp.m:248` assign a number to `String`, which formats it with `num2str` defaults. Use `sprintf('%.17g', ...)` or a digit count derived from `width`.
 - [ ] 🟠 **B2.12.** Startup side effects in `preliminaryApp`: `colormap(...)` at `preliminaryApp.m:21` runs before `figure` exists and opens a stray empty figure (verified: 2 figures open) — build the colormap with `hot(n)` instead; and the figure position is ignored when the user's default `WindowStyle` is `'docked'` (verified warning) — set `'WindowStyle','normal'` on the figure (`preliminaryApp.m:28`).
 - [ ] 🟠 **B2.13.** Dead controls in `preliminaryApp` (verified for the colormap menu): the bright/smooth radio buttons both sit at `[480 10 70 15]` inside a button group only ~164 px wide, so they're invisible (`preliminaryApp.m:56-64`, verified); five callbacks point to functions that don't exist — `set_zoom_level` (L113), `set_movie_time` (L118), `set_color_map` (L138), `enter_color_levels` (L149), `enter_max_depth` (L160), their stubs commented out at L309-343; the GPU checkbox has no callback (L168-172), so `computation_mode` can never change (also check `canUseGPU()` before enabling it). Since B2.3 the only iteration cap is `max_search_depth`, a constant inside `generate_frame`; wiring the max-depth box means making it an optional argument of `generate_frame`, after `min_depth`, so that existing calls keep working.
@@ -270,8 +270,8 @@ Every number in this section was measured on the repo as it stands, with MATLAB 
 
 | File | Status |
 |---|---|
-| `mandelbrot.m` | Original script with globals. **Explore mode works** on the CPU, its default: since B2.5 it launches, draws the first frame, follows the pointer with the zoom rectangle and zooms on click, with no coordinate readout, since it has no boxes. **Movie mode works** since B2.8: it writes `movie.mp4` to the current folder, each frame coloured as explore mode would draw it; every frame after the first is narrower than 1e-11, so without Advanpix it is computed in `double` and pixelates (B2.4). |
-| `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**. Since B2.2, click-to-zoom works in CPU mode, its default; in GPU mode the first click fails (B2.10). Since B2.6, the colour buttons set the colour mode and redraw, though both are invisible (B2.13). Since B2.7, GO! renders the movie towards the view's centre, or towards a typed one, and refuses a typed centre that is not a finite real number. The colormap menu and several other controls error or do nothing (B2.13). |
+| `mandelbrot.m` | Original script with globals. **Explore mode works** on the CPU, its default, and since B2.10 on the GPU: since B2.5 it launches, draws the first frame, follows the pointer with the zoom rectangle and zooms on click, with no coordinate readout, since it has no boxes. **Movie mode works** since B2.8: it writes `movie.mp4` to the current folder, each frame coloured as explore mode would draw it; every frame after the first is narrower than 1e-11, so without Advanpix it is computed in `double` and pixelates (B2.4). |
+| `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**. Since B2.2 and B2.10, click-to-zoom works in CPU mode, its default, and in GPU mode, which only setting `computation_mode` by hand can reach (B2.13). Since B2.6, the colour buttons set the colour mode and redraw, though both are invisible (B2.13). Since B2.7, GO! renders the movie towards the view's centre, or towards a typed one, and refuses a typed centre that is not a finite real number. The colormap menu and several other controls error or do nothing (B2.13). |
 | `mandelApp.m` / `mandelbrotApp.m` (+ `.fig`) | GUIDE prototypes. **Both error on launch** (B2.17, B2.18). |
 
 **Scope, precisely** — proposed, needs sign-off before tranche 0. The repo has 15 `.m` files, 1368 lines. **Excluded** (7 files, 823 lines), each slated for deletion or replacement in O1.1 / O1.3, so polishing them first would be wasted work: `simple_gui/` (2 files, 248 lines — an unrelated MathWorks tutorial); `mandelApp.m` (204) and `mandelbrotApp.m` (143) — broken GUIDE prototypes, and their `.fig` files store callback names as strings inside a binary MAT file, so a Stage 1 rename would break them invisibly to `check_stage1`; `createColormapDropdown.m` (58) and `mandelbrot_parallel_test.m` (76) — standalone snippets; `mat2im.m` (94) — vendored File Exchange code. That leaves **8 files, 545 lines** in scope, all at the repo root: `preliminaryApp.m` 347, `generate_frame.m` 58, `mandelbrot.m` 53, `pctdemo_processMandelbrotElement.m` 28, `explore_click.m` 23, `show_frame.m` 15, `show_magrect_and_location.m` 14, `convert_pixel_to_complex_coords.m` 7. `preliminaryApp.m` alone is 64% of the scope. The six excluded files other than `mat2im.m` (nine with the `.fig` files) were deleted in O1.1. `mat2im.m` was deleted in O1.3 and replaced by the project's own `depth_to_rgb.m` (30 lines, root), so no vendored code remains. O2.6 added `buildfile.m` (35 lines, root) and `tests/` (6 files, 452 lines: five test classes and their base class).
@@ -2431,6 +2431,156 @@ That is the same 78 tests as after B2.7, all passing, and one `check` warning fe
 **What else this closes.** Nothing else. The movie's other problems are untouched: the waitbar that is never advanced and the unprompted `movie.mp4` (O2.7), the root graphics defaults (B2.21), the binning mismatch between `depth_to_rgb` and `imagesc` (B2.25), and the pixelation without Advanpix (B2.4's fallback). The 0.4 Status line no longer says movie mode in `mandelbrot.m` fails. Section 2's entry-point table now says its movie mode works. The 0.4 heading stays ☑️, since no 🔴 item is open. In the repo, `git status --short --ignored` shows only the edited files and the ignored, 0-byte `movie.mp4` at the root, dated 25 November 22:01, which B2.7's log already noted; I left it alone.
 
 **New findings.** 🟡 B3.8: `mandelbrot_gui`'s movie colours every frame with the map of the view frame on screen when Movie was chosen, not per frame as explore mode and now `mandelbrot.m` do. No organizational item or optimization was found.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">B2.10 — GPU zoom hint</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What was wrong.** I re-located this by name, not by line. In GPU mode, `explore_click` takes `min_depth`, the first iteration cap `generate_frame`'s GPU path tries, as the shallowest escape in the global `depth_map` over a window the size of the zoom rectangle around the click. Three things could go wrong there. First, only `explore_click` itself wrote `depth_map`, after its own frame, so the first frame of a session, drawn at launch, was never stored, and nor were the redraws in `set_app_mode` and `set_color_mode`. A fresh session's first GPU click therefore indexed an empty array; and since globals outlive a relaunch, a later session's first click read the previous session's last frame instead. Second, after a colour switch the stored map was still the last click's frame, in the other colour mode, so the `log_colour` test undid a log the map did not have, or skipped one it had. Third, the window, `round(pixel_coords -/+ zoom_rect_frac * resolution / 2)`, was not clamped, so any click within half a zoom rectangle of an edge indexed outside the frame. The second costs only speed, since B1.2 made `min_depth` a hint that never changes the map; the first and third error before anything changes on screen. Reproduced on HEAD through the real GUI (runner below), verbatim for the first click of a fresh session: `ERROR MATLAB:badsubscript: Index in position 1 exceeds array bounds. (at explore_click:42)`.
+
+**The design: `show_frame` stores what it draws, and the hint is defensive.** Every draw in the repo goes through `show_frame`: the GUI's launch draw, both `set_app_mode` redraws, `set_color_mode`'s redraw, `explore_click`'s own redraw and `mandelbrot.m`'s first frame. So the one place that can guarantee the stored map is the frame on screen is `show_frame`, and it now does `depth_map = frame;` before drawing. That fixes the empty and stale cases at their source: every launch draws, and so overwrites whatever an earlier session left. It also fixes the colour-mode case by construction: `depth_map` is always the frame on screen, computed with the `log_colour` in force when it was drawn, and `log_colour` only changes in `set_color_mode`, which redraws, or at the top of the two entry points, before their first draw. So the `log_colour` test in `explore_click` is now always about the map it reads. The alternative, storing the frame at each of the six call sites, was rejected: it is six edits instead of one, and the next draw path anyone adds would reopen the bug. A separate global recording the map's colour mode was also weighed and left out, since the invariant above makes it redundant and it would be one more global for O2.2 to remove. On top of that, `explore_click` is now defensive, because the hint is only a speed hint and should never be able to stop a click. It uses the map only if it is `resolution` in size (`isequal(size(depth_map), flip(resolution))`); otherwise `min_depth` stays empty, which `generate_frame` takes as omitted (B1.4). That covers an empty map, and one of another size, as after the resolution menu changes `resolution` without a redraw (B2.14). And the window is clamped to the frame, `max(..., 1)` at the top left and `min(..., resolution)` at the bottom right, so a click near an edge reads the part of the window that lies inside the frame. If a click were ever more than half a window off the frame, the clamped window would be empty and so would the hint, which again means omitted; that cannot happen with the GUI's axes filling the figure, where an edge click lands at most half a pixel off. The CPU path is untouched: there `min_depth` stays empty, as since B2.2, and the CPU frame is exactly what it was.
+
+**The fix.** `show_frame.m`: `depth_map` joins its `global` statement, and `depth_map = frame;  % the frame on screen, which explore_click reads` is its first statement. `explore_click.m`: the `if` that guards the hint is now `strcmp(computation_mode, 'gpu') && isequal(size(depth_map), flip(resolution))`, under a one-line comment; `top_left` and `bottom_right` are wrapped in `max(..., 1)` and `min(..., resolution)`, under a one-line comment; and the last two statements, `depth_map = generate_frame(...); show_frame(depth_map);`, are now one, `show_frame(generate_frame(...))`, the form every other draw uses, since `show_frame` now does the store. `depth_map` still holds the new frame afterwards, so nothing that reads it changes.
+
+**Headers.** `show_frame`'s help gains a paragraph saying it stores `frame` in `depth_map` in either mode, so that `depth_map` is always the frame on screen, in the colour mode it was drawn in, and its `Globals` list gains `depth_map  written: frame`. In `explore_click`'s help, the sentence on the GPU hint now says that `depth_map` is the frame on screen, stored by `show_frame` at every draw, that the window is cut to the frame where it would cross an edge, that `depth_map` is in the current colour mode since `set_color_mode` redraws, and that a `depth_map` not `resolution` in size gives no guess; its `Globals` entry for `depth_map` now says it is read in GPU mode only and that `show_frame` writes the new frame. `mandelbrot.m`'s note on the globals `show_frame` writes now names `depth_map` as well as `cmap`. Every line of the edited files is 100 characters or fewer, with LF line endings.
+
+**Call sites, and why the list is exhaustive.** No signature changed: `show_frame(frame)` and `explore_click()` take what they took. I ran `git grep -n -I` over every tracked file except this plan for `depth_map`, `show_frame` and `explore_click`. `show_frame` is called in `mandelbrot_gui.m` (4: the launch draw, the two `set_app_mode` cases, `set_color_mode`), `mandelbrot.m` (1, the explore draw), `explore_click.m` (1) and three test classes; those are all the draws there are. `depth_map` as a global is declared in `explore_click.m`, now `show_frame.m`, and the three test classes that call `show_frame`: `test_explore_click`, `test_explore_mouse_move` and `test_mandelbrot_gui` all save `depth_map` at setup and restore it at teardown already, so the new write in `show_frame` leaks out of none of them. Everywhere else `depth_map` is a local of the same name (`generate_frame`, `depth_to_rgb`, their tests). `tools/golden_harness.m` calls none of these. No ancestral or excluded directory remains (O1.1). The README names none of them.
+
+**The test.** `tests/test_explore_click.m` lost its workaround: `gpu_click_zooms_and_recentres` no longer stores the first frame itself. It now checks, through a new local helper `verify_frame_stored`, that `depth_map` equals a direct `generate_frame` call for the current view after the first draw of a fresh session, then clicks twice. Four GPU test methods are new, 11 tests once the edge parameter is expanded. `gpu_first_click_after_an_earlier_session` starts with `depth_map` holding a same-size frame of another view, in the other colour mode, as an earlier session would leave it; `start_explorer` takes it as a new optional third argument, which defaults to empty, a fresh session. The test checks that the first draw replaced it, then clicks. `gpu_click_with_a_map_of_another_size` sets `depth_map` to a 30-by-20 frame after the first draw, clicks, then sets it to empty and clicks again. `gpu_click_at_an_edge` is parameterized over the four corners and four edge midpoints of the figure and makes a normal and an alt click at each. `gpu_click_after_a_colour_switch` does what `set_color_mode` does, setting `log_colour` and redrawing through `show_frame`, checks that `depth_map` is the redrawn frame in the new mode, and clicks; it does this for false, then true. Every click goes through `check_click`, which, as before, checks the new width, that the centre is `complex_at_pixel` of the axes point, and that `depth_map` and the one 2-D image drawn equal a direct `generate_frame` call. Its assertion that a click stays more than three pixels from the edge, there only because of B2.10, is now an assertion that the click is within a pixel of the frame: figure points are whole figure pixels, so a click on the very edge comes back as axes point 0 or `resolution + 1`, half a pixel off the frame, which the first edge run showed by failing the tighter half-pixel bound I tried first. The class now has 16 tests in 197 lines, against 5 in 136. Its header says what the GPU tests check.
+
+**The test, against HEAD.** With HEAD's `explore_click.m` and `show_frame.m` swapped in from scratch copies, and the fixed files copied back afterwards and confirmed byte-identical with `cmp`, every GPU test failed and every CPU test passed, verbatim from a scratch runner that prints each test's first diagnostic:
+
+```
+cpu_click_zooms_and_recentres(click=normal)                    passed=1
+cpu_click_zooms_and_recentres(click=alt)                       passed=1
+cpu_click_zooms_and_recentres(click=extend)                    passed=1
+cpu_clicks_in_a_row                                            passed=1
+gpu_click_zooms_and_recentres                                  passed=0  VerificationFailed: depth_map after the first draw
+gpu_first_click_after_an_earlier_session                       passed=0  VerificationFailed: depth_map after the first draw
+gpu_click_with_a_map_of_another_size                           passed=0  MATLAB:badsubscript: Index in position 1 exceeds array bounds.
+gpu_click_at_an_edge(edge=top_left)                            passed=0  MATLAB:badsubscript: Index in position 1 is invalid. Array indices must be positive integers or logical values.
+gpu_click_at_an_edge(edge=top)                                 passed=0  MATLAB:badsubscript: Index in position 1 is invalid. Array indices must be positive integers or logical values.
+gpu_click_at_an_edge(edge=top_right)                           passed=0  MATLAB:badsubscript: Index in position 1 is invalid. Array indices must be positive integers or logical values.
+gpu_click_at_an_edge(edge=left)                                passed=0  MATLAB:badsubscript: Index in position 1 exceeds array bounds.
+gpu_click_at_an_edge(edge=right)                               passed=0  MATLAB:badsubscript: Index in position 1 exceeds array bounds.
+gpu_click_at_an_edge(edge=bottom_left)                         passed=0  MATLAB:badsubscript: Index in position 1 exceeds array bounds.
+gpu_click_at_an_edge(edge=bottom)                              passed=0  MATLAB:badsubscript: Index in position 1 exceeds array bounds.
+gpu_click_at_an_edge(edge=bottom_right)                        passed=0  MATLAB:badsubscript: Index in position 1 exceeds array bounds.
+gpu_click_after_a_colour_switch                                passed=0  VerificationFailed: depth_map after switching log_colour to 0
+```
+
+Several of those edge failures are really the empty map, so to show that each half of the fix is needed on its own, I also ran the class with the fixed `show_frame.m` and HEAD's `explore_click.m`. The storing tests then pass, and the size and edge tests fail on the window alone, verbatim, with the passing lines cut:
+
+```
+gpu_click_with_a_map_of_another_size                           passed=0  MATLAB:badsubscript: Index in position 1 exceeds array bounds.
+gpu_click_at_an_edge(edge=top_left)                            passed=0  MATLAB:badsubscript: Index in position 1 is invalid. Array indices must be positive integers or logical values.
+gpu_click_at_an_edge(edge=top)                                 passed=0  MATLAB:badsubscript: Index in position 1 is invalid. Array indices must be positive integers or logical values.
+gpu_click_at_an_edge(edge=top_right)                           passed=0  MATLAB:badsubscript: Index in position 1 is invalid. Array indices must be positive integers or logical values.
+gpu_click_at_an_edge(edge=left)                                passed=0  MATLAB:badsubscript: Index in position 2 is invalid. Array indices must be positive integers or logical values.
+gpu_click_at_an_edge(edge=right)                               passed=0  MATLAB:badsubscript: Index in position 2 exceeds array bounds. Index must not exceed 60.
+gpu_click_at_an_edge(edge=bottom_left)                         passed=0  MATLAB:badsubscript: Index in position 1 exceeds array bounds. Index must not exceed 40.
+gpu_click_at_an_edge(edge=bottom)                              passed=0  MATLAB:badsubscript: Index in position 1 exceeds array bounds. Index must not exceed 40.
+gpu_click_at_an_edge(edge=bottom_right)                        passed=0  MATLAB:badsubscript: Index in position 1 exceeds array bounds. Index must not exceed 40.
+```
+
+With the fix, all 16 pass.
+
+**Evidence, the real GUI in GPU mode.** A scratch runner outside the repo `cd`s to the repo root, clears the globals, sets the root default `WindowStyle` to `'normal'` and restores it with `onCleanup` (B2.12), and launches `mandelbrot_gui`, finding the app's figure as the one with a `WindowButtonDownFcn` and hiding it. It checks that `depth_map` is the current frame, then sets `computation_mode` to `'gpu'`, since the checkbox has no callback (B2.13). It clicks, in normalized figure units, at the centre, the four corners and the four edge midpoints, alternating normal and alt clicks after the first; then it selects smooth and bright through the `Colours` group's callback, as B2.6's runner did, clicking after each. Then it closes the figures and launches again without clearing the globals, so that the second launch starts with the first one's last frame in `depth_map`, and clicks once. After each click it checks the width ratio, that the centre is `complex_at_pixel` of the axes point, that the 2-D image drawn is `isequaln` to a direct `generate_frame` call, and that `depth_map` is that image. To show that the hint is really computed, not just always omitted, a conditional breakpoint on `generate_frame`'s first statement prints `min_depth` for every 7-argument call and never stops. After the fix, R2024a, verbatim:
+
+```
+fix: launch 1, depth_map before launch [0  0]
+fix: after launch, depth_map [600  1100], == current frame (log_colour 1): 1
+fix: normal click at figure [0.5 0.5], axes [551 300], log_colour 1
+    hint min_depth = 6
+    width 5 -> 0.5 (ratio 0.1), centre == complex_at_pixel: 1, drawn == direct generate_frame: 1, depth_map == drawn: 1
+fix: normal click at figure [0 1], axes [1 1.13687e-13], log_colour 1
+    hint min_depth = 7
+    width 0.5 -> 0.05 (ratio 0.1), centre == complex_at_pixel: 1, drawn == direct generate_frame: 1, depth_map == drawn: 1
+fix: alt click at figure [1 1], axes [1101 1.13687e-13], log_colour 1
+    hint min_depth = 7
+    width 0.05 -> 0.5 (ratio 10), centre == complex_at_pixel: 1, drawn == direct generate_frame: 1, depth_map == drawn: 1
+fix: normal click at figure [0 0], axes [1 600], log_colour 1
+    hint min_depth = 6
+    width 0.5 -> 0.05 (ratio 0.1), centre == complex_at_pixel: 1, drawn == direct generate_frame: 1, depth_map == drawn: 1
+fix: alt click at figure [1 0], axes [1101 600], log_colour 1
+    hint min_depth = 7
+    width 0.05 -> 0.5 (ratio 10), centre == complex_at_pixel: 1, drawn == direct generate_frame: 1, depth_map == drawn: 1
+fix: normal click at figure [0.5 1], axes [551 1.13687e-13], log_colour 1
+    hint min_depth = 5
+    width 0.5 -> 0.05 (ratio 0.1), centre == complex_at_pixel: 1, drawn == direct generate_frame: 1, depth_map == drawn: 1
+fix: alt click at figure [0.5 0], axes [551 600], log_colour 1
+    hint min_depth = 10
+    width 0.05 -> 0.5 (ratio 10), centre == complex_at_pixel: 1, drawn == direct generate_frame: 1, depth_map == drawn: 1
+fix: normal click at figure [0 0.5], axes [1 300], log_colour 1
+    hint min_depth = 3
+    width 0.5 -> 0.05 (ratio 0.1), centre == complex_at_pixel: 1, drawn == direct generate_frame: 1, depth_map == drawn: 1
+fix: alt click at figure [1 0.5], axes [1101 300], log_colour 1
+    hint min_depth = 3
+    width 0.05 -> 0.5 (ratio 10), centre == complex_at_pixel: 1, drawn == direct generate_frame: 1, depth_map == drawn: 1
+fix: after selecting smooth, depth_map [600  1100], == current frame (log_colour 0): 1
+fix: normal click at figure [0.64 0.75], axes [705 150], log_colour 0
+    hint min_depth = 3
+    width 0.5 -> 0.05 (ratio 0.1), centre == complex_at_pixel: 1, drawn == direct generate_frame: 1, depth_map == drawn: 1
+fix: after selecting bright, depth_map [600  1100], == current frame (log_colour 1): 1
+fix: normal click at figure [0.64 0.75], axes [705 150], log_colour 1
+    hint min_depth = 3
+    width 0.05 -> 0.005 (ratio 0.1), centre == complex_at_pixel: 1, drawn == direct generate_frame: 1, depth_map == drawn: 1
+fix: launch 2, depth_map before launch [600  1100]
+fix: after launch, depth_map [600  1100], == current frame (log_colour 1): 1
+fix: normal click at figure [0.27 0.33], axes [298 402], log_colour 1
+    hint min_depth = 0
+    width 5 -> 0.5 (ratio 0.1), centre == complex_at_pixel: 1, drawn == direct generate_frame: 1, depth_map == drawn: 1
+fix: root DefaultFigureWindowStyle now docked
+```
+
+The right-hand edge clicks land at axes x = 1101 and the top ones at y of about 0, half a pixel off the 1100-by-600 frame, which is why the clamp matters even for a click on the frame itself. The same runner on HEAD's two files failed every click: most with `ERROR MATLAB:badsubscript: Index in position 1 exceeds array bounds. (at explore_click:42)`, the top-edge ones with `Index in position 1 is invalid. Array indices must be positive integers or logical values.` It reported `depth_map [0  0]` after both launches and both colour switches. The second HEAD launch starts empty only because no HEAD click ever succeeded; in B2.2's runs, a CPU click had left its frame for a later GPU launch to read. The last line shows the root default back at this user's `'docked'`.
+
+**Evidence, `mandelbrot.m` in GPU mode.** The script draws through `show_frame` too, so I ran it headlessly. The root `WindowStyle` and `Menu` defaults were saved in `groot`'s appdata first, since the script changes both (B2.21). The script then ran as it is, and a scratch function set `computation_mode` to `'gpu'`, clicked at the centre and at three other points, two of them corners, closed the figures and restored the defaults. Verbatim:
+
+```
+root defaults before: docked, figure
+mandelbrot.m: 1 app figure; depth_map [500  500] after launch, == first frame: 1
+mandelbrot.m: click at axes [251 250]: width ratio 0.2, centre ok 1, drawn == generate_frame 1, depth_map == drawn 1
+mandelbrot.m: click at axes [1 0]: width ratio 0.2, centre ok 1, drawn == generate_frame 1, depth_map == drawn 1
+mandelbrot.m: click at axes [501 500]: width ratio 0.2, centre ok 1, drawn == generate_frame 1, depth_map == drawn 1
+mandelbrot.m: click at axes [126 125]: width ratio 0.2, centre ok 1, drawn == generate_frame 1, depth_map == drawn 1
+mandelbrot.m: root defaults restored: docked, figure
+```
+
+**Golden reference and tests.** The harness does not call `show_frame` or `explore_click`, so replay was expected to pass unchanged, and it did, verbatim: `golden_harness replay: all 12 entries identical`, R2024a (24.1.0.2537033). `checkcode` gives `show_frame.m` and `explore_click.m` one message each, as before, on their `global` statements. `buildtool` from the repo root, exit status 0, verbatim:
+
+```
+** Starting check
+Analysis Summary:
+    Total Files: 22
+         Errors: 0 (Threshold: 0)
+       Warnings: 62 (Threshold: Inf)
+** Finished check
+
+** Starting test
+.......... .......... .......... .......... ..........
+.......... .......... .......... .........
+
+Test Summary:
+    Total Tests: 89
+         Passed: 89
+         Failed: 0
+     Incomplete: 0
+       Duration: 13.1537 seconds testing time.
+
+** Finished test
+```
+
+That is B2.8's 78 tests plus 11 (16 in `test_explore_click`, against 5), all passing. `check` has two more warnings, both "Global variables are inefficient" in the test class, which has three new `global` statements and lost one.
+
+**What else this closes.** Nothing else. Click-to-zoom now works on the GPU from both entry points, from the first click, at the edges, after a colour switch and after a relaunch; section 2's entry-point table and the 0.4 Status line say so. GPU mode is still reachable only by setting `computation_mode` by hand, since the checkbox has no callback (B2.13). After the resolution menu, the hint is omitted rather than read, which costs one click's speed; the menu's own faults are B2.14. The 0.4 heading stays ☑️, since no 🔴 item is open.
+
+**New findings.** None filed. In log mode the hint is `exp(log(d + 1)) - 1`, which can come back a rounding error below the integer `d`, and `generate_frame` floors it, so the first cap tried can be one step lower than in linear mode; that changes neither the map nor, measurably, the speed, so it is not worth an item. No organizational item or optimization was found.
 
 </div>
 
