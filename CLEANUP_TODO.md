@@ -84,7 +84,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [x] 🟠 **O2.5.** [`stage3`] Make toolboxes optional and fail gracefully, so the core explorer runs on base MATLAB: Parallel Computing (`parfor`, `gpuArray`) — check `canUseGPU()` / `license('test','Distrib_Computing_Toolbox')` and fall back to `for` and CPU; Advanpix `mp` — optional, see B2.4; Image Processing (`imrect`, `show_frame.m:9`) — replace with a plain `rectangle` whose `'Position'` is updated on mouse move, or `drawrectangle`; Statistics (`nanmin`, "not recommended", `generate_frame.m:33`, `:58`) — `min(x, [], 'all', 'omitnan')`. **Done** (work log 3.3), for Statistics, Image Processing and Parallel Computing; `mp` stays with B2.4. `nanmin` is now `min(depth_map(:), [], 'omitnan')`, exactly equivalent, since in R2024a `nanmin` is only a wrapper around `min`, which omits NaN by default; the `'all'` form was not used because it returns a differently sized empty on an empty input. The zoom rectangle is a base-MATLAB `rectangle` in `imrect`'s colour, moved by setting `Position`; it loses `imrect`'s white underlay, resize handles and dragging, none of which the app used. `parfor` needs no fallback: without the toolbox it runs serially in the client, as documented, and both drivers' help now says so. `generate_frame` warns (`generate_frame:no_gpu`) and takes the CPU path when asked for `'gpu'` while `canUseGPU()` is false. The static product list for the entry points goes from MATLAB + Image Processing + Statistics + Parallel Computing to MATLAB + Parallel Computing, the latter only because `frame_grid` names `gpuArray.linspace`. Golden replay identical. The GUI's GPU checkbox is still B2.13.
 - [x] 🟠 **O2.6.** [`stage3`] Add `matlab.unittest` tests for the compute core: known points (`c = 0` and `c = -1` never escape; `c = 1` escapes after a known count; `c = 0.25 + ε` escapes slowly); a frame entirely inside the set returns within the iteration cap (regression test for B2.3); CPU and GPU give identical depth arrays (skip when `~canUseGPU`); pixel → complex → pixel round-trips at the grid points; `generate_frame` works with `double` when `mp` is unavailable. Then a `buildfile.m` (R2022b+) with a `codeIssues` task and a test task, optionally GitHub Actions via `matlab-actions/run-build`. Best after O2.3. **Done** (work log 3.3), apart from GitHub Actions, which waits on Q5. `tests/` holds five test classes (`test_escape_depth`, `test_generate_frame`, `test_frame_grid`, `test_pixel_coordinates`, `test_depth_to_rgb`) on a shared base class `mandelbrot_test_case`, which puts the repo root on the path and provides `pending_bug`. `buildfile.m` has a `check` task (`CodeIssuesTask` over the root `.m` files and `tests/`, failing on errors only; `tools/` left out) and a `test` task (`TestTask`), both default. 55 tests: 47 pass, 8 are pending on an open bug and are reported as Incomplete (filtered), each marked by a `pending_bug` call as its first statement and listed against its bug in 0.4 (B1.1, B1.2, B1.3, B1.4, B2.3, B2.4). No source file changed; golden replay identical.
 - [ ] 🟠 **O2.7.** [`stage3`] Movie-mode output handling: it writes `movie.mp4` to the current folder with no prompt, and has no progress indicator (the `waitbar` in `mandelbrot.m` is commented out) — report progress from `parfor` with a `parallel.pool.DataQueue`.
-- [ ] 🟠 **O2.8.** [`stage3`] Convert the commented-out blocks whose verdict is *alternative* or *unfinished* (section 3.1.4) rather than leave them as dead code: T5 (progress reporting in the movie loop — folds into O2.7); T7 (the root `DefaultFigureWindowStyle` setting — becomes a note beside B2.12's per-figure fix); T11 (the normalized-units layout block — a resizable-layout note or option); T13 and T14 (the missing callback stubs — dissolved once B2.13 implements those callbacks). Each one either becomes a documented option or a prose note in the header; none is simply deleted. Best done after B2.13 and O2.7, which absorb three of the five. **T13 and T14 done in B2.13** (work log 3.4): the five callbacks now exist, so the empty stubs were deleted and the header documents each callback; T5, T7 and T11 remain.
+- [ ] 🟠 **O2.8.** [`stage3`] Convert the commented-out blocks whose verdict is *alternative* or *unfinished* (section 3.1.4) rather than leave them as dead code: T5 (progress reporting in the movie loop — folds into O2.7); T7 (the root `DefaultFigureWindowStyle` setting — becomes a note beside B2.12's per-figure fix); T11 (the normalized-units layout block — a resizable-layout note or option); T13 and T14 (the missing callback stubs — dissolved once B2.13 implements those callbacks). Each one either becomes a documented option or a prose note in the header; none is simply deleted. Best done after B2.13 and O2.7, which absorb three of the five. **T13 and T14 done in B2.13** (work log 3.4): the five callbacks now exist, so the empty stubs were deleted and the header documents each callback; T5, T7 and T11 remain. **Note from B2.21** (work log 3.4): `mandelbrot.m` no longer sets the root default `WindowStyle` either, so no live code uses T7's session-wide approach; T7's note can say that both entry points set `WindowStyle` on their own figure, ahead of `Position`.
 - [ ] 🟡 **O3.1.** [`stage3`] Organize the layout, e.g. one entry-point file + a `+mandel/` package (compute, colour, coords, movie) + `tests/`. Better decided once O2.1–O2.3 have settled.
 - [x] 🟡 **O3.2.** [`-mechanical`] `.gitignore` additions: `*.avi` (currently only `movie.avi`), `*.mj2`, `*.mat` caches, `slprj/`, `codegen/`, `*.mex*`, `resources/project/` if a MATLAB Project is added.
 - [ ] 🟡 **O3.3.** [`stage3`] Remotes: there are both `origin` (abhranildas) and `upstream` (adownard). Decide which is canonical and say so in the README.
@@ -132,7 +132,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [x] 🟠 **B2.18.** `mandelApp` errors on launch (verified): the property name is misspelled `'Positon'` (`mandelApp.m:6-7`); script code sits before a local function wrongly named `mandelbrotApp`; the `OpeningFcn` holds sine-plot/`ginput` test code; `str2double(get(hObject),'String')` has its parentheses in the wrong place (L110, L131); lowercase dot properties like `.visible` (verified error). Moot if O1.1 deletes the file. — closed: file deleted in O1.1, no code change
 - [x] 🟠 **B2.19.** `createColormapDropdown.m` calls `rgbconv`, which doesn't exist (verified). Moot if O1.1 deletes the file. — closed: file deleted in O1.1, no code change
 - [x] 🟠 **B2.20.** `mandelbrot_parallel_test.m` calls the GPU kernel with 3 arguments where 4 are required (verified crash), and shadows `xlim`/`ylim`. Moot if O1.1 deletes the file. — closed: file deleted in O1.1, no code change
-- [ ] 🟠 **B2.21.** `mandelbrot.m:2-3` changes root graphics defaults (`DefaultFigureWindowStyle`, `DefaultFigureMenu`), which affect every figure for the rest of the MATLAB session (verified: the `MenuBar` default becomes `'none'`). Set these on the app's own figure instead.
+- [x] 🟠 **B2.21.** `mandelbrot.m:2-3` changes root graphics defaults (`DefaultFigureWindowStyle`, `DefaultFigureMenu`), which affect every figure for the rest of the MATLAB session (verified: the `MenuBar` default becomes `'none'`). Set these on the app's own figure instead. **Fixed** (work log 3.4): the two `set(0, ...)` calls are gone, and the script's `figure` call passes `'WindowStyle', 'normal'` and `'MenuBar', 'none'` ahead of its `Position`, so under this user's `'docked'` root default the figure is undocked, menu-less and 500 by 500 pixels in both modes, and `get(0, 'Default')` is the same after a run as before. New test `tests/test_mandelbrot.m` runs the script and checks all of it. Its `clear variables` is filed separately as B2.30.
 - [ ] 🟠 **B2.22.** The coordinate readout's imaginary part is computed from the wrong number. `explore_mouse_move.m` passes the whole 2-by-3 `CurrentPoint` matrix to `pixel_to_complex`, which reads `pixel_coords(1)` and `pixel_coords(2)` by linear index: that is `coords(1,1)` (x, right) and `coords(2,1)` (the x of the back point), not `coords(1,2)` (y). So `imag(location)` is derived from x, and the readout and the global `location` are wrong; `explore_click.m` passes `pixel_coords(1,[1,2])` correctly, so zooming is unaffected. Display only, hence 🟠 (and only reachable once B2.5 is fixed, in `mandelbrot.m`). Found in step 0.1.3, from reading.
 - [ ] 🟠 **B2.23.** Switching back from Movie to Explore in `mandelbrot_gui` leaves the movie controls on screen. The Movie case of `set_app_mode` makes the zoom-level and movie-time edit boxes visible, but the Explore case only hides `go_button` and `set_center_text`, never `zoom_level` or `movie_time`. Display only. Found in step 0.1.4, from reading.
 - [ ] 🟠 **B2.24.** The zoom-level and movie-time edit boxes in `mandelbrot_gui` are black on black: both set `'BackgroundColor', 'black'` and leave `ForegroundColor` at its default, which is black, so typed text cannot be seen. Display only; their callbacks do not exist anyway (B2.13). Found in step 0.1.4, from reading. Since B2.13 their callbacks exist and the boxes start with `15` and `60` in them, which this item still hides. Since B2.16 they start with `0.5` and `2`, which GO! uses, so hiding them now hides what GO! will do.
@@ -141,6 +141,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [ ] 🟠 **B2.27.** Parts of `mandelbrot_gui`'s bottom row are hidden. Three labels are 80 pixels wide, too narrow for their text, so each shows only its first words: `Set Resolution:` shows `Set`, `Set Color Levels:` shows `Set Color` and `Set Max Depth:` shows `Set Max` (seen in a `getframe` capture of the launched GUI, R2024a); `Set Colormap:` fits. Separately, the `Colours` button group spans 166 to 330 across and 1 to 90 up, and four figure-level controls lie inside that area and are drawn over the group: the `10^` label (170 to 190), the zoom-level and movie-time boxes (195 to 265, movie mode), the `Position:` and `Set Center:` labels (280 to 360, 35 to 50 up) and the real-part readout (288 to 358). B2.13 placed the colour buttons in the group's top half, clear of all of them. Display only. Fix with B2.26's re-layout of the row. Found in B2.13, by running it. Note from B2.14: the figure is now at least as wide and tall as the controls reach, measured from the controls themselves, so a narrower row would let narrow frames fill their figure; and at 352x240 the row covers the bottom 90 of the frame's 240 rows.
 - [ ] 🟠 **B2.28.** GO! moves the view's centre without redrawing it. `go_button_callback` in `mandelbrot_gui` writes the global `center` as the movie centre, `complex(x_center, y_center)`, and renders the movie, but the frame on screen stays where it was. So after GO! with a typed centre, `center` is no longer the centre of the frame on screen, and the next redraw moves the view there: a colour change, a box or menu entry in Movie mode, or, since B2.15 kept the view's width, the switch back to Explore, which then shows the movie centre at the width the user had (before B2.15, at `initial_width`). Display only. Decide one of two behaviours: GO! keeps the movie centre in a variable of its own and leaves `center` alone, or it redraws at the movie centre once it has set it. Found in B2.15, from reading.
 - [ ] 🟠 **B2.29.** GO! holds the whole movie in memory before it writes any of it. `go_button_callback` in `mandelbrot_gui` fills `frames` in its `parfor` loop and calls `writeVideo` once, after the loop, so every frame's RGB image is in the client's memory at once, as well as in transit from the workers: 1100 × 600 × 3 bytes, about 1.98 MB a frame. Since B2.16 the movie-time box sets the frame count, so this is reachable: 60 s at 30 frames per second, the box's launch value before B2.16, is 1800 frames, about 3.6 GB at 1100x600 and 11.2 GB at 1920x1080, and nothing upper-bounds the box. Not silent: it fails with an out-of-memory error, or slows the machine, after minutes of rendering, and writes nothing. Write the frames in blocks, for example a `parfor` over one block of frames at a time, a few per worker, with `writeVideo` after each block, which keeps the order and bounds the memory; O2.7's progress report would fit the same loop. `mandelbrot.m`'s movie has the same shape, at 50 fixed frames. Found in B2.16, by arithmetic, not run.
+- [ ] 🟠 **B2.30.** Running `mandelbrot.m` wipes the caller's workspace. The script's first statement is `clear variables`, and a script runs in its caller's workspace, so typing `mandelbrot` at the prompt deletes every variable in the base workspace, with no warning (verified in a function's workspace by B2.5's runner, whose own variables it cleared). It does not even do what it looks meant for, since it leaves the globals alone (O2.2). Removing the line is not enough: the script's own leftovers from an earlier run then survive into the next, among them the movie's `frames`, which the `parfor` loop fills by index, so a shorter movie after a longer one would keep the longer one's last frames (checked in R2024a: a `parfor (k = 1:3, 0)` loop filling a 5-element leftover by index kept elements 4 and 5). A fix clears or resets only the script's own variables, for example `frames` before the loop, or makes the script a function. Moot if O2.1 deletes the script (Q3). Found in B2.21, from reading.
 - [ ] 🟡 **B3.1.** `convert_pixel_to_complex_coords.m:5` overwrites the global `center` with an `mp` value as a hidden side effect, so `center` stays `mp` even after zooming back out past 1e-11. Latent: unreachable while `mp` isn't installed, since `pixel_to_complex` then leaves `center` `double` (B2.4's fallback). Dissolved by O2.2.
 - [ ] 🟡 **B3.2.** `VideoWriter('…','MPEG-4')` is not available on Linux. Fall back to `'Motion JPEG AVI'` when the profile isn't available.
 - [x] 🟡 **B3.3.** HTML strings in `uicontrol` popups (`createColormapDropdown.m`) rely on Java rendering, which the web-based figures of R2025a+ don't support. Moot if O1.1 deletes the file. — closed: file deleted in O1.1, no code change
@@ -278,7 +279,7 @@ Every number in this section was measured on the repo as it stands, with MATLAB 
 
 | File | Status |
 |---|---|
-| `mandelbrot.m` | Original script with globals. **Explore mode works** on the CPU, its default, and since B2.10 on the GPU: since B2.5 it launches, draws the first frame, follows the pointer with the zoom rectangle and zooms on click, with no coordinate readout, since it has no boxes. **Movie mode works** since B2.8: it writes `movie.mp4` to the current folder, each frame coloured as explore mode would draw it; every frame after the first is narrower than 1e-11, so without Advanpix it is computed in `double` and pixelates (B2.4). |
+| `mandelbrot.m` | Original script with globals. **Explore mode works** on the CPU, its default, and since B2.10 on the GPU: since B2.5 it launches, draws the first frame, follows the pointer with the zoom rectangle and zooms on click, with no coordinate readout, since it has no boxes. **Movie mode works** since B2.8: it writes `movie.mp4` to the current folder, each frame coloured as explore mode would draw it; every frame after the first is narrower than 1e-11, so without Advanpix it is computed in `double` and pixelates (B2.4). Since B2.21 the script's figure sets its own window style and menu bar, so it opens undocked and `resolution` pixels in size under a docked root default, and the root graphics defaults are left as they were; its `clear variables` still clears the caller's workspace (B2.30). |
 | `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**, since B2.12 in one undocked figure of its own size, whatever the root default `WindowStyle`, with no stray empty figure. Since B2.2 and B2.10, click-to-zoom works in CPU mode, its default, and in GPU mode, which since B2.13 the GPU checkbox switches to, when `canUseGPU()` allows. Since B2.6 and B2.13, the colour buttons are visible inside their group and set the colour mode and redraw. Since B2.7, GO! renders the movie towards the view's centre, or towards a typed one, and refuses a typed centre that is not a finite real number. Since B2.11, the coordinate readout resolves the pixel under the pointer at any zoom, though at deep zoom it no longer fits its boxes (B2.26). Since B2.13, the colormap menu recolours the escapes, the colour-levels and max-depth boxes set `depth_levels` and the hard search cap and redraw, and the zoom-level and movie-time boxes store their values; every box refuses an invalid entry with a warning. Since B2.14, the resolution menu sets `resolution` in `[width height]` order from entries labelled `WxH`, shows the launch `1100x600` at launch, and refits the figure and redraws the same view, one screen pixel per frame pixel, or scaled down with a warning where the screen cannot hold the frame. Since B2.15, switching to Movie and back keeps the view, and a click in Movie mode no longer zooms. Since B2.16, GO! reads those two boxes: it zooms from the view's width by the zoom-level box's power of ten over the movie-time box's seconds, at 30 frames per second, 60 frames at their launch values, 0.5 and 2 s, though the boxes' text is still black on black (B2.24) and a long movie is held in memory whole (B2.29). Three control labels are cut short (B2.27). |
 | `mandelApp.m` / `mandelbrotApp.m` (+ `.fig`) | GUIDE prototypes. **Both error on launch** (B2.17, B2.18). |
 
@@ -3283,6 +3284,160 @@ That is B2.15's 108 tests and the four new ones, and two more files for the `che
 **What else this closes.** Nothing else. B2.28 (GO! moves `center` without redrawing), B3.8 (the GUI movie's single colormap, still `cmap`, as the runner's recomputation used) and O2.7 (the unprompted `movie.mp4` and the missing progress report) are untouched, as are B2.23 (the movie boxes left visible in Explore) and B2.24 (their black-on-black text). The 0.4 Status line no longer says the movie settings do not take effect. Section 2's entry-point row now says what GO! reads. Q2 lists the choices. The 0.4 heading stays ☑️, since no 🔴 item is open.
 
 **New findings, recorded and not acted on.** 🟠 B2.29: GO! keeps every frame in memory until the loop ends and writes the movie in one call, about 1.98 MB a frame at 1100x600, so a long movie, now that the box sets its length, can run out of memory after minutes of rendering, with nothing written; 60 s is about 3.6 GB, and nothing caps the box. Found by arithmetic, not run. No other new bug, organizational item or optimization was found.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">B2.21 — root graphics defaults</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What was wrong.** I re-located it by name, not by line. The first two statements of `mandelbrot.m`, after the help block, were `set(0, 'DefaultFigureWindowStyle', 'normal')` and `set(0, 'DefaultFigureMenu', 'none')`. They set root defaults, so every figure made afterwards in the MATLAB session came out undocked and without a menu bar, and this user's own `'docked'` default was overwritten. `DefaultFigureMenu` is stored as `DefaultFigureMenuBar`, so a run added that field to `get(0, 'Default')` and changed the `WindowStyle` field, as the HEAD runs below show. Closing the script's figure did not undo either. The header described this as current behaviour. The runners of the script in B2.1, B2.5, B2.8 and B2.10 had to put the defaults back by hand afterwards.
+
+**The fix.** Both `set(0, ...)` lines are deleted. The script's `figure` call now passes `'WindowStyle', 'normal'` and `'MenuBar', 'none'` ahead of `'Position'`, under the same one-line comment as `mandelbrot_gui`'s figure, saying why the order matters. The order matters because MATLAB refuses `Position` on a docked figure, as B2.12's log shows: with `WindowStyle` after `Position`, the figure would take the docked default first and come out at the default size, with a warning. In the header, the sentence about the two root defaults is replaced by one saying that the figure sets its own window style and menu bar, so that it keeps its size under a docked default, and that the root defaults are left alone. The sentence that `clear variables` does not clear globals stays.
+
+**Did anything rely on the root defaults?** No. Only two figures were ever made under them, and both now set the two properties themselves: the script's own figure, and the movie's waitbar, whose `figure` call in R2024a's `waitbar.m` already passes `'WindowStyle', 'normal'` and `'MenuBar', 'none'`. The explore callbacks and `show_frame` draw into the current figure and make none. `git grep -n -I -i` over every tracked file except this plan, for `DefaultFigure`, `set(0` and `set(groot`, finds only the commented-out T7 line in `mandelbrot_gui.m`, `set(groot, 'CurrentFigure', ...)` calls in the GUI and the tests, and the new test's own setting and restoring. `figure(` occurs outside `tests/` only in the two entry points, and both set `WindowStyle` before `Position` now. No ancestral or excluded directory remains (O1.1), and the README mentions none of this. No signature changed.
+
+**Evidence, explore mode.** A scratch runner outside the repo prints the root defaults and the field names of `get(0, 'Default')`, clears the globals, and runs `mandelbrot` through a one-line local function, since the script's `clear variables` would otherwise clear the runner's workspace. It lists every new figure with its visibility, window style, menu bar, pointer, pixel position, button-down callback and image count. It compares the 2-D image with a direct `generate_frame` call on the script's globals. Then it sets the figure's `CurrentPoint` to `[150 300]` pixels and `SelectionType` to `'alt'`, calls the installed `WindowButtonDownFcn`, and checks the new width, the new centre against `complex_at_pixel`, and the new frame against `generate_frame`. It compares `get(0, 'Default')` with the copy taken before the run, both after the run and after deleting the figure, and finally puts back any default that differs. I ran it once on a scratch copy of HEAD's root `.m` files and once on the repo, with this user's root default left at `'docked'`. MATLAB R2024a, verbatim, apart from a path warning from this user's `startup`:
+
+```
+HEAD: root DefaultFigureWindowStyle before: docked
+HEAD: root DefaultFigureMenuBar before: figure
+HEAD: root Default fields before: defaultFigurePosition, defaultFigurePaperPositionMode, defaultFigureWindowStyle
+HEAD: script ran in 2.81 s, app_mode explore
+HEAD: last warning: [] 
+HEAD: new figures: 1
+HEAD:   figure 1: Name "", Visible on, WindowStyle normal, MenuBar none, ToolBar auto, Pointer crosshair, Position (pixels) [100 100 500 500], has WindowButtonDownFcn 1, images 2
+HEAD: root DefaultFigureWindowStyle after run: normal
+HEAD: root DefaultFigureMenuBar after run: none
+HEAD: root Default fields after run: defaultFigurePosition, defaultFigurePaperPositionMode, defaultFigureWindowStyle, defaultFigureMenuBar
+HEAD: get(0, 'Default') unchanged: 0
+HEAD: first frame: size [500 500], equals generate_frame 1
+HEAD: alt click at axes pixel [150 201]: width 1e-11 -> 5e-11 (x5), centre moved to -0.8400187517546061+0.224304941678252i: 1
+HEAD: after click: size [500 500], equals generate_frame 1
+HEAD: get(0, 'Default') unchanged after closing: 0
+HEAD: root defaults restored: 1 (WindowStyle docked, MenuBar figure)
+```
+
+```
+fix: root DefaultFigureWindowStyle before: docked
+fix: root DefaultFigureMenuBar before: figure
+fix: root Default fields before: defaultFigurePosition, defaultFigurePaperPositionMode, defaultFigureWindowStyle
+fix: script ran in 2.83 s, app_mode explore
+fix: last warning: [] 
+fix: new figures: 1
+fix:   figure 1: Name "", Visible on, WindowStyle normal, MenuBar none, ToolBar auto, Pointer crosshair, Position (pixels) [100 100 500 500], has WindowButtonDownFcn 1, images 2
+fix: root DefaultFigureWindowStyle after run: docked
+fix: root DefaultFigureMenuBar after run: figure
+fix: root Default fields after run: defaultFigurePosition, defaultFigurePaperPositionMode, defaultFigureWindowStyle
+fix: get(0, 'Default') unchanged: 1
+fix: first frame: size [500 500], equals generate_frame 1
+fix: alt click at axes pixel [150 201]: width 1e-11 -> 5e-11 (x5), centre moved to -0.8400187517546061+0.224304941678252i: 1
+fix: after click: size [500 500], equals generate_frame 1
+fix: get(0, 'Default') unchanged after closing: 1
+fix: root defaults restored: 1 (WindowStyle docked, MenuBar figure)
+```
+
+The figure is the same in both: undocked, no menu bar, 500 by 500 pixels at `[100 100]`, crosshair pointer, first frame drawn and equal to `generate_frame`, and an alt click zooms out by 5, `1 / zoom_rect_frac`, about the point clicked. On HEAD the run changed the root `WindowStyle` default to `'normal'` and added a `MenuBar` default of `'none'`, and both outlived the figure. With the fix, `get(0, 'Default')` is identical before the run, after it, and after the figure is closed.
+
+**Evidence, movie mode.** The movie hides its figure, so I checked it too. I copied HEAD's root `.m` files and the fixed ones into two scratch folders outside the repo, and in both copies only set `app_mode = 'movie'` and `n_zooms = 3`. The same runner ran each with an empty scratch folder as the current folder, so `movie.mp4` landed there, in one session, and shut the pool down at the end. For the movie it reports the file's size, frame count and frame size instead of the click. Verbatim, with the warnings' stack lines and the `startup` path warning cut:
+
+```
+pool before: 0
+HEAD movie: root DefaultFigureWindowStyle before: docked
+HEAD movie: root DefaultFigureMenuBar before: figure
+HEAD movie: root Default fields before: defaultFigurePosition, defaultFigurePaperPositionMode, defaultFigureWindowStyle
+Starting parallel pool (parpool) using the 'Processes' profile ...
+Connected to parallel pool with 10 workers.
+Warning: Width 9.62351e-12 is below 1e-11, but the Advanpix Multiprecision Toolbox (mp) is not installed; computing in double precision, so the image will pixelate at this depth. Shown once per session.
+Warning: Width 9.80995e-12 is below 1e-11, but the Advanpix Multiprecision Toolbox (mp) is not installed; computing in double precision, so the image will pixelate at this depth. Shown once per session.
+Elapsed time is 20.500018 seconds.
+HEAD movie: script ran in 24.68 s, app_mode movie
+HEAD movie: last warning: [] 
+HEAD movie: new figures: 1
+HEAD movie:   figure 1: Name "", Visible off, WindowStyle normal, MenuBar none, ToolBar auto, Pointer crosshair, Position (pixels) [100 100 500 500], has WindowButtonDownFcn 0, images 0
+HEAD movie: root DefaultFigureWindowStyle after run: normal
+HEAD movie: root DefaultFigureMenuBar after run: none
+HEAD movie: root Default fields after run: defaultFigurePosition, defaultFigurePaperPositionMode, defaultFigureWindowStyle, defaultFigureMenuBar
+HEAD movie: get(0, 'Default') unchanged: 0
+HEAD movie: movie.mp4: 60876 bytes, 3 frames, 500x500
+HEAD movie: get(0, 'Default') unchanged after closing: 0
+HEAD movie: root defaults restored: 1 (WindowStyle docked, MenuBar figure)
+fix movie: root DefaultFigureWindowStyle before: docked
+fix movie: root DefaultFigureMenuBar before: figure
+fix movie: root Default fields before: defaultFigurePosition, defaultFigurePaperPositionMode, defaultFigureWindowStyle
+Warning: Width 9.62351e-12 is below 1e-11, but the Advanpix Multiprecision Toolbox (mp) is not installed; computing in double precision, so the image will pixelate at this depth. Shown once per session.
+Warning: Width 9.80995e-12 is below 1e-11, but the Advanpix Multiprecision Toolbox (mp) is not installed; computing in double precision, so the image will pixelate at this depth. Shown once per session.
+Elapsed time is 1.641850 seconds.
+fix movie: script ran in 2.61 s, app_mode movie
+fix movie: last warning: [] 
+fix movie: new figures: 1
+fix movie:   figure 1: Name "", Visible off, WindowStyle normal, MenuBar none, ToolBar auto, Pointer crosshair, Position (pixels) [100 100 500 500], has WindowButtonDownFcn 0, images 0
+fix movie: root DefaultFigureWindowStyle after run: docked
+fix movie: root DefaultFigureMenuBar after run: figure
+fix movie: root Default fields after run: defaultFigurePosition, defaultFigurePaperPositionMode, defaultFigureWindowStyle
+fix movie: get(0, 'Default') unchanged: 1
+fix movie: movie.mp4: 60876 bytes, 3 frames, 500x500
+fix movie: get(0, 'Default') unchanged after closing: 1
+fix movie: root defaults restored: 1 (WindowStyle docked, MenuBar figure)
+Parallel pool using the 'Processes' profile is shutting down.
+```
+
+The movie's hidden figure is the same in both, the waitbar was closed by the script as before, and the root defaults are untouched with the fix. HEAD's run took longer only because it started the pool. The two movies decode to identical frames, `isequal` on `read(VideoReader(...))`, size `[500 500 3 3]`. The files differ in 6 bytes, which is where the MP4 header keeps its creation time.
+
+**The test.** New `tests/test_mandelbrot.m` runs the script as it stands, in explore mode on the CPU, through a local function, for the same reason as the runner. Before the run it sets the root default `WindowStyle` to `'docked'`, so that the test checks the same thing on a machine whose default is `'normal'`. It verifies that `get(groot, 'Default')` after the run equals the copy taken just before it, that the run opened exactly one figure, undocked, with no menu bar and `resolution` pixels in size, that both mouse callbacks are installed, and that the image and `depth_map` both equal `generate_frame` for the script's settings. Its teardown restores the 13 globals the script and `show_frame` write, closes every new figure, and makes `get(groot, 'Default')` equal to what it was before the test, removing any default the run added. Movie mode is not run, since it would open a parallel pool and write `movie.mp4` to the current folder. `mandelbrot_test_case`'s `See also` now names it. With this user's root default left at `'docked'`, R2024a, verbatim:
+
+```
+root DefaultFigureWindowStyle: docked
+Running test_mandelbrot
+.
+Done test_mandelbrot
+__________
+
+                                    Name                                    Passed    Failed    Incomplete    Duration      Details   
+    ____________________________________________________________________    ______    ______    __________    ________    ____________
+
+    {'test_mandelbrot/explore_figure_is_its_own_and_root_defaults_stay'}    true      false       false        3.2934     {1x1 struct}
+
+root DefaultFigureWindowStyle after: docked, Default unchanged 1
+```
+
+I also ran it with HEAD's `mandelbrot.m` written into the repo from `git show`, and copied the fixed file back afterwards. It failed at the new check, `the root graphics defaults are as the script found them (B2.21)`, with `Extra fields in Actual: 'defaultFigureMenuBar'` and `defaultFigureWindowStyle: 'normal'` where `'docked'` was expected. After that failing run the session's defaults were again `docked` and `figure`, and `get(0, 'Default')` equal to its value before the test, so the teardown puts back what HEAD changed.
+
+**Golden reference and tests.** The harness never calls `mandelbrot.m`, so replay was expected to pass unchanged, and it did, verbatim: `golden_harness replay: all 12 entries identical`, R2024a (24.1.0.2537033). `checkcode` gives 6 messages on `mandelbrot.m` before and after. The new test file carries 3, the global-variable warning on each of its three `global` lines, as the other test files do, so the `check` task's total goes from 82 to 85. Every line of the three touched files is 100 characters or fewer, with LF line endings. `buildtool` from the repo root, R2024a, exit status 0, verbatim:
+
+```
+** Starting check
+Analysis Summary:
+    Total Files: 28
+         Errors: 0 (Threshold: 0)
+       Warnings: 85 (Threshold: Inf)
+** Finished check
+
+** Starting test
+.......... .......... .......... .......... ..........
+.......... .......... .......... .......... ..........
+.......... ...
+
+Test Summary:
+    Total Tests: 113
+         Passed: 113
+         Failed: 0
+     Incomplete: 0
+       Duration: 33.4073 seconds testing time.
+                 
+** Finished test
+```
+
+That is B2.16's 112 tests and the new one.
+
+**T7.** The commented-out `% set(0,'DefaultFigureWindowStyle','normal');` in `mandelbrot_gui.m` stays exactly as it is, since its *alternative* verdict is O2.8's to act on. It was copied from the head of `mandelbrot.m`, and the live line it copied is now gone, so no code in the repo uses its session-wide approach any more. I added that to O2.8: T7's prose note can now say that both entry points set `WindowStyle` on their own figure.
+
+**What else this closes.** Nothing else. Section 2's entry-point table now says the script's figure sets its own window style and menu bar and leaves the root defaults alone. The 0.4 heading stays ☑️, since no 🔴 item is open.
+
+**New findings, recorded and not acted on.** 🟠 B2.30: the script's `clear variables` wipes the caller's workspace, the base workspace when it is run from the prompt. It is not inseparable from this fix, so I left it. Removing the line alone would let the script's own leftovers survive into the next run, among them the movie's `frames`, which the `parfor` loop fills by index. A shorter movie after a longer one would then keep the longer one's last frames: in R2024a, a `parfor (k = 1:3, 0)` loop filling a 5-element leftover by index kept elements 4 and 5. No new organizational item or optimization was found.
 
 </div>
 

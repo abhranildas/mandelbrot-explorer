@@ -17,9 +17,9 @@
 %   narrower than 1e-11, so without the Advanpix toolbox it is computed in double and
 %   pixelates, with one warning per parfor worker (USE_MULTIPRECISION).
 %
-%   The script changes two root graphics defaults (DefaultFigureWindowStyle,
-%   DefaultFigureMenu) for the rest of the MATLAB session, and its clear variables does
-%   not clear globals.
+%   The figure sets its own window style, undocked, and turns off its own menu bar, so
+%   it keeps its size under a docked default and the root graphics defaults are left
+%   alone. The script's clear variables does not clear globals.
 %
 % Parameters, set at the top of the script
 %   resolution        figure and frame size [width height], pixels
@@ -46,8 +46,6 @@
 %
 % See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE
 
-set(0, 'DefaultFigureWindowStyle', 'normal');
-set(0, 'DefaultFigureMenu', 'none');
 clear variables
 
 global center location width resolution depth_levels log_colour app_mode ...
@@ -64,7 +62,9 @@ app_mode = 'explore';  % 'explore' or 'movie'
 computation_mode = 'cpu';  % 'cpu' or 'gpu'
 zoom_rect_frac = .2;  % frame fraction occupied by magnifying rectangle
 
-figure('Position', [100, 100, resolution(1), resolution(2)], 'Pointer', 'crosshair')
+% WindowStyle must come before Position, which cannot be set on a docked figure
+figure('WindowStyle', 'normal', 'MenuBar', 'none', ...
+    'Position', [100, 100, resolution(1), resolution(2)], 'Pointer', 'crosshair')
 set(gca, 'position', [0, 0, 1, 1]);
 
 if strcmp(app_mode, 'explore')
