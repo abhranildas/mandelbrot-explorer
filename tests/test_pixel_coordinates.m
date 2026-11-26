@@ -7,8 +7,10 @@ classdef test_pixel_coordinates < mandelbrot_test_case
 %   their previous values when it ends. The core must invert FRAME_GRID: at every grid
 %   point it returns that point, to within a few rounding steps, and at the centre pixel
 %   of an odd-sized frame it returns the frame centre exactly (B1.3). A frame one pixel
-%   wide or tall maps every position in that direction to its one grid point. Below a
-%   width of 1e-11 without Advanpix mp, both stay double and warn once per session.
+%   wide or tall maps every position in that direction to its one grid point. Both take
+%   exactly two elements, [x y]; a whole 2-by-3 CurrentPoint matrix, or any other count,
+%   is an error (B2.22). Below a width of 1e-11 without Advanpix mp, both stay double and
+%   warn once per session.
 %
 % See also COMPLEX_AT_PIXEL, PIXEL_TO_COMPLEX, FRAME_GRID, MANDELBROT_TEST_CASE
 
@@ -74,6 +76,27 @@ classdef test_pixel_coordinates < mandelbrot_test_case
             z = complex_at_pixel((resolution + 1) / 2, center, width, resolution);
             test_case.verifyEqual(real(z), real(center));
             test_case.verifyEqual(imag(z), imag(center));
+        end
+
+        function only_two_elements_are_taken(test_case, frame)
+            % a whole CurrentPoint matrix, or any other count, is an error, not x read
+            % twice (B2.22); both the core and the wrapper refuse it
+            [center, width, resolution] = frame{:};
+            set_frame_globals(test_case, center, width, resolution);
+            current_point = [10.25, 3.5, 1; 10.25, 3.5, -1];  % the axes' 2-by-3 shape
+            for bad = {current_point, current_point(:, 1:2), 7, [], [1, 2, 3]}
+                test_case.verifyError( ...
+                    @() complex_at_pixel(bad{1}, center, width, resolution), ...
+                    'complex_at_pixel:not_two_elements', mat2str(bad{1}));
+                test_case.verifyError(@() pixel_to_complex(bad{1}), ...
+                    'complex_at_pixel:not_two_elements', mat2str(bad{1}));
+            end
+            % CurrentPoint(1, 1:2) is the pointer: its y sets the imaginary part
+            z = complex_at_pixel(current_point(1, 1:2), center, width, resolution);
+            z_lower = complex_at_pixel(current_point(1, 1:2) + [0, 1], center, width, ...
+                resolution);
+            test_case.verifyLessThan(imag(z_lower), imag(z), 'one pixel down, lower');
+            test_case.verifyEqual(real(z_lower), real(z), 'one pixel down, same real');
         end
 
         function deep_zoom_without_advanpix(test_case)

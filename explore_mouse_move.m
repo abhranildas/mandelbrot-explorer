@@ -4,8 +4,9 @@ function explore_mouse_move()
 %
 %   Centres the zoom rectangle on the pointer, converts the pointer position to a
 %   complex-plane coordinate, stores it in location, and shows its real and imaginary
-%   parts in the two coordinate boxes of the GUI. The whole 2-by-3 CurrentPoint matrix
-%   of the axes is passed to pixel_to_complex, not just its first row. Each part is
+%   parts in the two coordinate boxes of the GUI. The pointer position is the first row's
+%   x and y of the axes' 2-by-3 CurrentPoint matrix, CurrentPoint(1, 1:2), as in
+%   EXPLORE_CLICK, so the imaginary part follows the pointer's y (B2.22). Each part is
 %   written by FORMAT_COORDINATE to the precision of the frame's pixel spacing in its
 %   direction, width / (resolution(1) - 1) across and height / (resolution(2) - 1) down,
 %   the spacing of FRAME_GRID, so neighbouring pixels show different numbers at any zoom
@@ -41,7 +42,7 @@ function explore_mouse_move()
     top = coords(1, 2) - zoom_rect_height / 2;
 
     set(zoom_rect, 'Position', [left, top, zoom_rect_width, zoom_rect_height]);
-    location = pixel_to_complex(coords);
+    location = pixel_to_complex(coords(1, 1:2));
 
     % the readout's precision: one pixel, across and down
     height = width * resolution(2) / resolution(1);

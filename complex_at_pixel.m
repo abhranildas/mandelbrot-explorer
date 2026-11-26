@@ -18,17 +18,19 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
 %   one pixel wide or tall has no spacing in that direction: FRAME_GRID puts its one
 %   column on the right edge, or its one row on the bottom edge, because linspace
 %   returns its end point when asked for one point, and every position in that
-%   direction maps there. Only pixel_coords(1) and pixel_coords(2) are read, by linear
-%   index, so a 2-by-3 CurrentPoint matrix passed whole yields its first column, the x
-%   of both of its rows. Below a width of 1e-11, center is converted to Advanpix
-%   multiprecision (mp) locally, so the result is an mp value; the offset from the
-%   centre stays double, which is ample for a distance of under one frame width.
-%   Without Advanpix, USE_MULTIPRECISION warns once per session and the result stays
-%   double.
+%   direction maps there. pixel_coords must have exactly two elements, x then y.
+%   Anything else is refused with the error complex_at_pixel:not_two_elements, before
+%   any conversion; that includes the whole 2-by-3 CurrentPoint matrix, whose first two
+%   elements by linear index are both x, which the mouse-move readout once passed
+%   (B2.22). Below a width of 1e-11, center is converted to Advanpix multiprecision
+%   (mp) locally, so the result is an mp value; the offset from the centre stays
+%   double, which is ample for a distance of under one frame width. Without Advanpix,
+%   USE_MULTIPRECISION warns once per session and the result stays double.
 %
 % Inputs
-%   pixel_coords  [x y] position in the frame, pixels, as the axes' CurrentPoint gives
-%                 it: x rightward from the left edge, y downward from the top
+%   pixel_coords  [x y] position in the frame, pixels, as the axes' CurrentPoint(1, 1:2)
+%                 gives it: x rightward from the left edge, y downward from the top;
+%                 exactly two elements
 %   center        frame centre, complex scalar, complex-plane units
 %   width         frame width, complex-plane units
 %   resolution    frame size [width height], pixels
@@ -37,6 +39,12 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
 %
 % See also PIXEL_TO_COMPLEX, FRAME_GRID, GENERATE_FRAME, USE_MULTIPRECISION
 
+    if numel(pixel_coords) ~= 2
+        error('complex_at_pixel:not_two_elements', ...
+            ['pixel_coords must be the two elements [x y], but it is %s; for an axes'' ', ...
+            'CurrentPoint, pass CurrentPoint(1, 1:2).'], ...
+            char(join(string(size(pixel_coords)), '-by-')));
+    end
     if use_multiprecision(width)
         center = mp(center);
     end

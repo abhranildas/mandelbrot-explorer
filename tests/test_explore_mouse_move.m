@@ -11,10 +11,10 @@ classdef test_explore_mouse_move < mandelbrot_test_case
 %   on the pointer and location set from it, with or without the boxes (B2.5). With live
 %   boxes, each must read back as its part of location to within half a pixel spacing
 %   in its direction, with a last digit that steps by less than a pixel but by no less
-%   than a tenth of one (B2.11), at a shallow and at a deep zoom. Only the real part of
-%   location is checked against COMPLEX_AT_PIXEL, since the imaginary part is taken from
-%   the wrong element of CurrentPoint (B2.22). Every global the callbacks touch is
-%   restored, and the figure closed, when each test ends.
+%   than a tenth of one (B2.11), at a shallow and at a deep zoom. location must equal
+%   COMPLEX_AT_PIXEL at the pointer's pixel, CurrentPoint(1, 1:2), in both its real and
+%   its imaginary part, so the imaginary part follows the pointer's y (B2.22). Every
+%   global the callbacks touch is restored, and the figure closed, when each test ends.
 %
 % See also EXPLORE_MOUSE_MOVE, SHOW_FRAME, COMPLEX_AT_PIXEL, FORMAT_COORDINATE,
 %          MANDELBROT_TEST_CASE
@@ -101,6 +101,7 @@ function check_move(test_case, fig, figure_point, readout)
     test_case.verifySize(location, [1, 1], label);
     expected = complex_at_pixel(pixel, center, width, resolution);
     test_case.verifyEqual(real(location), real(expected), label);
+    test_case.verifyEqual(imag(location), imag(expected), label);  % from y (B2.22)
     if strcmp(readout, 'live')
         % to the pixel, across and down, as FRAME_GRID spaces them (B2.11)
         spacing = [width, width * resolution(2) / resolution(1)] ./ (resolution - 1);

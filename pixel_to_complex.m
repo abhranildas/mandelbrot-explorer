@@ -9,8 +9,9 @@ function complex_coords = pixel_to_complex(pixel_coords)
 %   session and center is left double.
 %
 % Inputs
-%   pixel_coords  [x y] position in the frame, pixels, as the axes' CurrentPoint
-%                 gives it: x rightward from the left edge, y downward from the top
+%   pixel_coords  [x y] position in the frame, pixels, as the axes' CurrentPoint(1, 1:2)
+%                 gives it: x rightward from the left edge, y downward from the top;
+%                 exactly two elements, or COMPLEX_AT_PIXEL errors
 % Output
 %   complex_coords  complex scalar, complex-plane units
 % Globals
