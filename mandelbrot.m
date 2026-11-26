@@ -8,9 +8,9 @@
 %   by zoom_rect_frac, right click zooms out) and explore_mouse_move as the figure's mouse
 %   callbacks. In 'movie' mode it hides the figure, renders n_zooms frames in a parfor
 %   loop, each zoom_frac times the width of the one before, starting from initial_width,
-%   colours them with mat2im using the global cmap, and writes them to movie.mp4 in the
-%   current folder at 30 frames per second. It prints the elapsed time at the end,
-%   and opens a waitbar that is never advanced.
+%   colours them with depth_to_rgb using the global cmap, and writes them to movie.mp4
+%   in the current folder at 30 frames per second. It prints the elapsed time at the
+%   end, and opens a waitbar that is never advanced.
 %
 %   As written, both modes pass max_depth to generate_frame where it expects log_colour,
 %   so every later argument lands one slot late (computation_mode receives log_colour)
@@ -86,7 +86,7 @@ elseif strcmp(app_mode, 'movie')
     tic
     parfor zoom_iter = 1:n_zooms
         %zoom_iter
-        frames(zoom_iter) = im2frame(mat2im(generate_frame( ...
+        frames(zoom_iter) = im2frame(depth_to_rgb(generate_frame( ...
             zoom_frac^(zoom_iter - 1) * initial_width, center, resolution, depth_levels, ...
             max_depth, log_colour, computation_mode), cmap));
         %disp(frames_written)
