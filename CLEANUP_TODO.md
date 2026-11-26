@@ -103,7 +103,7 @@ Work continues around each of these; the item each one blocks stays open until i
 
 **Description.** Bugs found anywhere during Stage 1/2/3, fixed here after Organize so a later organizational change can't clobber or duplicate a fix. **Rating:** 🔴 severity 1, silently wrong results on a path that has actually been run · 🟠 severity 2, reachable but not silent — errors out, hangs, or touches only display · 🟡 severity 3, latent, not reachable with the current config but a hazard for plausible future use. Id `B<severity>.<n>`, a flat sequence sorted by severity then discovery order, never renumbered. For this repo the rendered image *is* the result, so a silently wrong image counts as 🔴 while a readout-only error is 🟠. **(verified)** = reproduced in R2024a by running the code headlessly; the rest come from reading it. File:line references are as found, under the original file names. Step 0.1.1 renamed four of those files without moving any line, so each reference still points at the right line of the renamed file: `preliminaryApp.m` (now `mandelbrot_gui.m`), `pctdemo_processMandelbrotElement.m` (now `escape_depth.m`), `show_magrect_and_location.m` (now `explore_mouse_move.m`), `convert_pixel_to_complex_coords.m` (now `pixel_to_complex.m`). Later Stage 1 tranches do move lines, so re-locate by description from then on.
 
-**Status.** Every launch path is broken until 🟠 B2.1–B2.8 land, so the app cannot be used end to end before Stage 4 — the golden harness in section 1 deliberately avoids depending on it.
+**Status.** Explore mode now works on the CPU from both entry points, but movie mode in `mandelbrot.m` still fails (B2.8) and several GUI controls error or do nothing (B2.6, B2.7, B2.13), so the golden harness in section 1 deliberately avoids depending on the app.
 
 **To-do.**
 
@@ -115,7 +115,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [x] 🟠 **B2.2.** Click-to-zoom crashes in CPU mode (verified). `explore_click.m:21` always passes `min_depth`, which is only assigned inside the `if gpu` block (`explore_click.m:5-14`). Explore mode can't zoom at all. Since B1.2, `generate_frame`'s `min_depth` is optional and only a speed hint for the GPU path, so the fix can leave it out of the call in CPU mode (or compute it in both modes); the frame is the same either way. **Fixed** (work log 3.4): `explore_click` now sets `min_depth = []` before the `if gpu` block, so in CPU mode it passes an empty hint, which `generate_frame` takes as omitted (since B1.4). Run headlessly through `mandelbrot_gui`'s own callback, normal clicks divide the width by 10, alt clicks multiply it by 10, the centre moves to the clicked point and the new frame is drawn, in both modes. The GPU run still needs the first frame stored by hand first, which is B2.10. New test class `test_explore_click`: its four CPU tests fail on HEAD with `Unrecognized function or variable 'min_depth'` and pass now.
 - [x] 🟠 **B2.3.** Infinite loop when the whole frame is inside the set (verified: never finishes for a 40×40 frame inside the main cardioid). The loop at `generate_frame.m:33` only stops once at least one pixel has escaped. `max_depth` is defined in `mandelbrot.m` but never passed or used. Add a hard iteration cap. Pending test: `test_generate_frame/frame_inside_set_returns`; its `pending_bug` line must stay first until the fix lands, since the call below it never returns today. Note for the fix, from B1.2: the hard cap already exists, as `max_search_depth = 1e4` at the top of `generate_frame`, and only the GPU path uses it so far. It caps the search for the frame's shallowest escape: a frame with no escape by step index `max_search_depth` comes back all NaN, while a frame whose first escape is found still runs on to `m + depth_levels - 1`, even past the cap. For the two paths to stay identical, the CPU loop should stop the same way: keep its `isnan(...)` branch true only while `depth <= max_search_depth`. A 600-by-400 frame wholly inside the set takes 0.53 s on the GPU with this cap; the CPU will be far slower, so the value may want revisiting here, in that one place. The GPU twin of the pending test, `frame_inside_set_returns_on_gpu`, already passes. **Fixed** (work log 3.4): the CPU loop's no-escape branch now holds only while `depth <= max_search_depth`, so on both paths a frame with no escape by step index 10000 comes back all NaN, while a frame with an escape still runs on to `m + depth_levels - 1` and is bit-identical to before. CPU and GPU agree by `isequaln` on 110 frame combinations with escapes, on 1-by-1 frames whose point escapes at step index 9999, 10000, 10001 and 10002 (the last two all NaN on both), and on wholly interior frames. `mandelbrot.m`'s unused `max_depth` is deleted, so the cap is configured in one place, `generate_frame`, whose signature is unchanged. `frame_inside_set_returns` is enabled and returns in 0.04 s, and `cpu_and_gpu_agree` gains three frames: first escape near step 310, first escape at step 9929, and no escape. A 600-by-400 frame wholly inside the set takes 8.5 s on the CPU, filed as 🟡 S3.5.
 - [x] 🟠 **B2.4.** Deep zoom crashes without the Advanpix toolbox (verified: `Unable to resolve the name 'mp.Digits'`). Below a width of 1e-11, `generate_frame.m:3-11` and `convert_pixel_to_complex_coords.m:4-6` call `mp`, the commercial Advanpix Multiprecision toolbox, which isn't installed or documented. Options: detect it with `exist('mp','class')` and fall back to `double` with a pixelation warning; or fall back to `vpa` (Symbolic Math, very slow); long term, perturbation theory (see section 4). Pending test: `test_generate_frame/deep_zoom_without_advanpix`. **Fixed** (work log 3.4), with the first option: a new helper, `use_multiprecision(width)`, is now the one place that decides whether a frame goes to `mp`, and `generate_frame`, `complex_at_pixel` and `pixel_to_complex` each call it in place of their own `log10(width) < -11` test. It returns true below 1e-11 when `which('mp')` finds Advanpix, so that path runs exactly as before; without it, it returns false, so the frame stays `double`, and warns once per session, identifier `use_multiprecision:no_advanpix`, that the image will pixelate. The test is enabled, and `test_pixel_coordinates/deep_zoom_without_advanpix` is new. Movie mode in `mandelbrot.m` now gets past this and stops on B2.8.
-- [ ] 🟠 **B2.5.** The mouse-move readout errors in `mandelbrot.m` (verified for `uicontrol([])`). `show_magrect_and_location.m:13-14` uses the globals `show_x_center` / `show_y_center`, which only `preliminaryApp` creates; in `mandelbrot.m` they're empty, so it errors on every mouse move. Since B2.1 was fixed, this is also where `mandelbrot.m` stops on launch (verified): `show_frame` calls `explore_mouse_move` once itself, right after drawing the first frame, and `uicontrol([])` fails with `First argument must be a valid parent`, so the mouse callbacks are never installed.
+- [x] 🟠 **B2.5.** The mouse-move readout errors in `mandelbrot.m` (verified for `uicontrol([])`). `show_magrect_and_location.m:13-14` uses the globals `show_x_center` / `show_y_center`, which only `preliminaryApp` creates; in `mandelbrot.m` they're empty, so it errors on every mouse move. Since B2.1 was fixed, this is also where `mandelbrot.m` stops on launch (verified): `show_frame` calls `explore_mouse_move` once itself, right after drawing the first frame, and `uicontrol([])` fails with `First argument must be a valid parent`, so the mouse callbacks are never installed. **Fixed** (work log 3.4): `explore_mouse_move` now writes each box through a local helper, `show_readout`, which skips a box whose global is empty or whose handle is no longer valid, and writes a live one with `set(box, 'String', value)` in place of `set(uicontrol(box), ...)`, which also gave the box the keyboard focus on every move. The zoom rectangle and `location` are updated as before, with or without boxes. `mandelbrot.m` in explore mode now launches fully, follows the pointer and zooms on click; it also runs after a `mandelbrot_gui` closed earlier in the session, whose deleted box handles failed the same way. The GUI's readout strings are unchanged. New test class `test_explore_mouse_move`: its `none` and `deleted` cases fail on HEAD and all three pass now.
 - [ ] 🟠 **B2.6.** The colour-mode toggle crashes (verified). `preliminaryApp.m:300` calls `get(hObject,'String')` on the *button group*, which has no `String` property — use `eventdata.NewValue.String`. The comparisons are also wrong: `'Bright'`/`'Smooth'` vs the labels `'bright'`/`'smooth'`.
 - [ ] 🟠 **B2.7.** GO! (movie) crashes if no centre was typed (verified: `linspace: Inputs must be scalars`). `x_center`/`y_center` start empty (`preliminaryApp.m:271`). Default them to the current centre and validate with `isfinite`.
 - [ ] 🟠 **B2.8.** The movie in `mandelbrot.m` would also fail on `cmap`, which is only set in `show_frame` — never called in movie mode (`mandelbrot.m:45`) — so `mat2im` receives an empty colormap. Verified once B2.1 was fixed, on a scratch copy with `n_zooms = 1`: `depth_to_rgb` (which replaced `mat2im`) fails with `Index in position 1 is invalid`, since an empty colormap gives indices of 0 and below. With the script's own settings the movie also hits B2.4, first or alongside: `initial_width` is `1e-11` and each frame is narrower, so every frame after the first is below the `mp` threshold, and a 3-frame run failed on `mp.Digits`. Since B2.4 was fixed, the same 3-frame run warns that it is computing in `double` and then fails here, on `depth_to_rgb`, alone (verified).
@@ -269,7 +269,7 @@ Every number in this section was measured on the repo as it stands, with MATLAB 
 
 | File | Status |
 |---|---|
-| `mandelbrot.m` | Original script with globals. **Errors on launch**: since B2.1, it draws the first frame, then fails in `explore_mouse_move` (B2.5). |
+| `mandelbrot.m` | Original script with globals. **Explore mode works** on the CPU, its default: since B2.5 it launches, draws the first frame, follows the pointer with the zoom rectangle and zooms on click, with no coordinate readout, since it has no boxes. **Movie mode fails** on the empty colormap (B2.8). |
 | `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**. Since B2.2, click-to-zoom works in CPU mode, its default; in GPU mode the first click fails (B2.10). Colour mode, colormap, GO! and several other controls error or do nothing (B2.6, B2.7, B2.13). |
 | `mandelApp.m` / `mandelbrotApp.m` (+ `.fig`) | GUIDE prototypes. **Both error on launch** (B2.17, B2.18). |
 
@@ -1987,6 +1987,120 @@ golden_harness replay: all 12 entries identical
 **What else this closes.** Nothing else. B3.1 and B3.4 stay open and latent. Their texts said they were unreachable because of this crash. They now say it is because the frame stays `double` without `mp`. Section 2 now says that Advanpix is optional. The 0.4 Status line still holds, since B2.5 and B2.8 still stop `mandelbrot.m`. The 0.4 heading stays ☑️, since no 🔴 item is open.
 
 **New findings.** None. No new bug, organizational item or optimization was found.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">B2.5 — readout without the GUI</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What was wrong.** I re-located this by name, not by line. `explore_mouse_move` ended with `set(uicontrol(show_x_center), 'String', real(location))` and the same line for `show_y_center`. Only `mandelbrot_gui` assigns those two globals. `mandelbrot.m` never declares them, so when `explore_mouse_move` declares them `global` they come into being empty, and `uicontrol([])` fails. `show_frame` calls `explore_mouse_move` once itself, right after drawing the first frame and before it installs the two mouse callbacks, so the script stopped there on launch and no mouse move or click ever reached it. Reproduced on HEAD with the runner described below, verbatim:
+
+```
+ERROR: MATLAB:hgbuiltins:object_creation:InvalidConvenienceArgHandle
+  First argument must be a valid parent, such as a Figure or Panel object.
+  at explore_mouse_move:35
+  at show_frame:52
+  at mandelbrot:72
+  at run_script_explore:7
+1 figure(s) open
+WindowButtonMotionFcn installed: 0, WindowButtonDownFcn installed: 0
+  image 1: CData size [500  500    3]
+  image 2: CData size [500  500]
+show_x_center class double, isempty 1
+```
+
+I found a second way in while testing. Once a `mandelbrot_gui` window is closed, the two globals still hold its deleted box handles, since nothing clears globals (O2.2). `uicontrol` on a deleted handle fails as well, with `MATLAB:hg:DeletedObject`, `Cannot set property to a deleted object.` So the script also failed on launch when it ran after the GUI in the same session, on the same line.
+
+**The fix.** The two lines now call a new local function, `show_readout(box, value)`. Its body is `if isscalar(box) && isgraphics(box)`, then `set(box, 'String', value)`. `isgraphics` is false for a deleted handle. `isscalar` comes first because `isgraphics([])` returns an empty array, which `&&` refuses. The zoom rectangle update and `location = pixel_to_complex(coords)` are unchanged and still run first, unconditionally, so the rectangle and the `location` global behave as before in both drivers, with or without boxes. The value is still assigned to `String` as a number, so it still shows about 6 significant digits (B2.11), and the whole `CurrentPoint` matrix is still passed (B2.22). Both stay open.
+
+**Why `set(box, ...)` and not `set(uicontrol(box), ...)`.** With an existing handle, `uicontrol(h)` is the documented syntax for giving `h` the keyboard focus, and it returns `h`. I checked the return value: `isequal(uicontrol(t), t)` is 1. The focus effect is from MathWorks' `uicontrol` reference page, since R2024a's local help text does not mention this form. I could not observe focus headlessly, because a figure in a `-batch` session never has the keyboard. So the old line set `String`, and on the side moved the focus to the box on every mouse move. In explore mode `mandelbrot_gui`'s boxes are text boxes, but two edit boxes sit beside them, the colour-levels and max-depth boxes. If the documented behaviour holds, a mouse move over the image would take the focus away from either of them while the user was typing. Their callbacks do not exist yet (B2.13), so nothing visible breaks today. Since the helper must test the handle anyway, I used `set(box, ...)`, the direct form of what the line means, which has no side effect. It writes the same strings, which the GUI run below shows. `mandelbrot_gui`'s `set_app_mode` uses the same idiom, `set(uicontrol(show_x_center), 'Style', ...)`, but only once per mode switch, not on every move. I left it alone, for O2.1, and filed nothing.
+
+**Header.** `explore_mouse_move`'s header now says that it stores the coordinate in `location`, that the readout is optional, that an empty or no longer valid box global is skipped while the rectangle and `location` are still updated (B2.5), and that the boxes are written with `set`, which does not move the focus. The two box globals are now documented as a handle, or empty for none. The helper has its own short header. Every line of the edited files is 100 characters or fewer, with LF line endings.
+
+**Call sites, and why the list is exhaustive.** No signature changed: `explore_mouse_move` still takes no arguments, and `show_readout` is local to its file. I ran `git grep -n -I` over every tracked file except this plan, for `explore_mouse_move`, `show_x_center`, `show_y_center` and `uicontrol(`. `explore_mouse_move` is called in one place, `show_frame.m`, once directly and once as the installed `WindowButtonMotionFcn`, and named in the headers of `mandelbrot.m`, `mandelbrot_gui.m` and `show_frame.m`. The two globals are assigned only in `mandelbrot_gui.m` and in `tests/test_explore_click.m`, which builds real boxes, as the GUI does. They are read in `explore_mouse_move.m` and in `mandelbrot_gui.m`'s `set_app_mode`, which is not changed. `uicontrol` applied to an existing handle appears only in those two places. No ancestral or excluded directory remains (O1.1). The README names none of these identifiers.
+
+**Evidence, `mandelbrot.m`.** A scratch runner outside the repo `cd`s to the repo root, clears the globals, and runs `mandelbrot` inside `try`. The script's `clear variables` clears the runner's own variables, so the runner keeps its label in the root's application data. It then reports the open figure, its callbacks and images, and drives three mouse moves. Each sets the figure's `CurrentPoint`, in pixels, which is the script figure's unit, and calls the installed `WindowButtonMotionFcn` with `(fig, [])`. After each move it prints the axes point, the zoom rectangle's `Position` and `location`, and checks `location` against `pixel_to_complex` of the axes' `CurrentPoint`. Last it closes every figure and removes the root defaults `DefaultFigureWindowStyle`, `DefaultFigureMenu` and `DefaultFigureMenuBar` that the script set (B2.21). After the fix, MATLAB R2024a, verbatim:
+
+```
+mandelbrot.m returned normally
+1 figure(s) open
+WindowButtonMotionFcn installed: 1, WindowButtonDownFcn installed: 1
+  image 1: CData size [500  500    3]
+  image 2: CData size [500  500]
+show_x_center class double, isempty 1
+figure Units pixels, Position [100  100  500  500]
+new move 1: figure [120 380] -> axes [120.0 121.0]; zoom_rect [70.0  71.0 100.0 100.0]; location -0.840018751755207+0.224304941679875i; == pixel_to_complex: 1
+new move 2: figure [250 250] -> axes [250.0 251.0]; zoom_rect [200.0 201.0 100.0 100.0]; location -0.840018751752602+0.22430494167727i; == pixel_to_complex: 1
+new move 3: figure [400 90] -> axes [400.0 411.0]; zoom_rect [350.0 361.0 100.0 100.0]; location -0.840018751749596+0.224304941674264i; == pixel_to_complex: 1
+root defaults restored: WindowStyle=normal MenuBar=figure
+24.1.0.2537033 (R2024a)
+```
+
+The script now returns, with the first frame drawn and both callbacks installed. Each move centres the 100-by-100 rectangle on the pointer, `zoom_rect_frac` 0.2 of the 500-pixel frame, and sets `location`. A second runner launched the script the same way and then clicked through the installed `WindowButtonDownFcn` at the frame centre, an alt click and then a normal one. Verbatim: `alt click: width 1e-11 -> 5e-11` and `normal click: width 5e-11 -> 1e-11`. So explore mode in `mandelbrot.m` now works end to end, on the CPU, its hard-coded default. Its readout is simply absent, since the script has no boxes.
+
+**Evidence, `mandelbrot_gui`.** A third runner launches `mandelbrot_gui` with the root default `WindowStyle` set to `'normal'` for the run, because this user's default is `'docked'` (B2.12), and restores it at the end. It finds the app's figure as the one with a `WindowButtonMotionFcn`. It drives three moves in normalized units, since the GUI leaves its figure `Units` `'normalized'` (B2.2's log), and checks that each box shows `real(location)` and `imag(location)` to 6 significant digits. It then closes the GUI and runs `mandelbrot.m` in the same session, which is the deleted-handle case. I ran it once against a copy of HEAD's root `.m` files in a scratch directory, and once against the repo. Verbatim:
+
+```
+HEAD: 2 figure(s) open, 1 with a motion callback; boxes valid 1 1
+HEAD: after launch, boxes show "-3.34457" and "1.59249"
+HEAD move 1: figure [0.27 0.33] -> axes [298.0 402.0]; zoom_rect [243.0 372.0 110.0  60.0]; boxes "-1.98879" "0.235688"; match real/imag(location) to 6 digits: 1 1
+HEAD move 2: figure [0.64 0.75] -> axes [705.0 150.0]; zoom_rect [650.0 120.0 110.0  60.0]; boxes "-0.137107" "-1.6174"; match real/imag(location) to 6 digits: 1 1
+HEAD move 3: figure [0.50 0.50] -> axes [551.0 300.0]; zoom_rect [496.0 270.0 110.0  60.0]; boxes "-0.837744" "-0.916232"; match real/imag(location) to 6 digits: 1 1
+HEAD: GUI closed; boxes valid 0 0
+HEAD: mandelbrot.m after the GUI: ERROR MATLAB:hg:DeletedObject: Cannot set property to a deleted object. (at explore_mouse_move:35)
+HEAD: script figure has motion callback 0, button-down callback 0
+root defaults after: WindowStyle=docked MenuBar=figure Menu=figure
+```
+
+```
+new: 2 figure(s) open, 1 with a motion callback; boxes valid 1 1
+new: after launch, boxes show "-3.34457" and "1.59249"
+new move 1: figure [0.27 0.33] -> axes [298.0 402.0]; zoom_rect [243.0 372.0 110.0  60.0]; boxes "-1.98879" "0.235688"; match real/imag(location) to 6 digits: 1 1
+new move 2: figure [0.64 0.75] -> axes [705.0 150.0]; zoom_rect [650.0 120.0 110.0  60.0]; boxes "-0.137107" "-1.6174"; match real/imag(location) to 6 digits: 1 1
+new move 3: figure [0.50 0.50] -> axes [551.0 300.0]; zoom_rect [496.0 270.0 110.0  60.0]; boxes "-0.837744" "-0.916232"; match real/imag(location) to 6 digits: 1 1
+new: GUI closed; boxes valid 0 0
+new: mandelbrot.m after the GUI returned normally
+new: script figure has motion callback 1, button-down callback 1
+root defaults after: WindowStyle=docked MenuBar=figure Menu=figure
+```
+
+The GUI's readout still updates on every move, and its launch strings, rectangle positions and box strings are identical, character for character, before and after the fix. The imaginary readouts are B2.22's wrong values on both, as expected. After the GUI is closed, the script now launches with its callbacks installed, where HEAD failed. The last line of each run shows the root defaults back at this user's own `'docked'` style, with the script's menu settings removed.
+
+**The test.** I added `tests/test_explore_mouse_move.m`, 126 lines, on the pattern of `test_explore_click`. It builds the explore state at 60 by 40 pixels: the globals, a hidden figure with `WindowStyle` `'normal'` and axes filling it, and a first frame drawn by `show_frame` in `'explore'` mode. `show_frame` itself calls `explore_mouse_move`, so the launch path is covered. It has one test, `move_follows_pointer`, run with three values of the parameter `readout`: `none`, with both box globals empty, as in `mandelbrot.m`; `deleted`, with boxes created and then deleted, as after a closed GUI; and `live`, with two text boxes, as in `mandelbrot_gui`. Each makes three moves through the installed `WindowButtonMotionFcn`. Each move must centre the rectangle on the axes point and set `location` to a scalar, whose real part must equal that of `complex_at_pixel` at the axes point. The imaginary part is not checked, since it is B2.22's. With live boxes, they must show `real(location)` and `imag(location)` to a relative `1e-5`, which will still hold when B2.11 adds digits. Every global the callbacks touch is saved and restored at teardown, and the figure is closed. With HEAD's `explore_mouse_move.m` swapped in, from a scratch copy that was copied back afterwards, `none` failed with `First argument must be a valid parent, such as a Figure or Panel object.`, `deleted` with `Cannot set property to a deleted object.`, and `live` passed. With the fix all three pass. I also added `TEST_EXPLORE_MOUSE_MOVE` to `mandelbrot_test_case`'s `See also`. The `test` task's description in `buildfile.m` now reads "Unit tests in tests/: the compute core and the explore callbacks", in place of "... and click-to-zoom".
+
+**Golden reference and tests.** The harness does not call `explore_mouse_move`, so replay was expected to pass unchanged, and it did, verbatim: `golden_harness replay: all 12 entries identical`, R2024a (24.1.0.2537033). `checkcode` gives `explore_mouse_move.m` the same one message as before, on its `global` statement, and the new test three, one per `global` statement, as `test_explore_click` has. `buildtool` from the repo root, R2024a, exit status 0, verbatim:
+
+```
+** Starting check
+Analysis Summary:
+    Total Files: 21
+         Errors: 0 (Threshold: 0)
+       Warnings: 56 (Threshold: Inf)
+** Finished check
+
+** Starting test
+.......... .......... .......... .......... ..........
+.......... .......... ......
+
+Test Summary:
+    Total Tests: 76
+         Passed: 76
+         Failed: 0
+     Incomplete: 0
+       Duration: 7.7977 seconds testing time.
+
+** Finished test
+```
+
+That is B2.4's 73 tests plus the three new ones, all passing. `check` has one more file and three more warnings, all three the new test's `global` statements.
+
+**What else this closes.** Nothing else. B2.22 is now reachable in `mandelbrot.m` too, as its text anticipated, but only through `location`, since the script shows no readout. Section 2's entry-point table now says that `mandelbrot.m`'s explore mode works and its movie mode fails on B2.8. The 0.4 Status line said every launch path was broken. That no longer holds, so it now says that explore mode works on the CPU from both entry points, while the movie in `mandelbrot.m` and several GUI controls still fail. The 0.4 heading stays ☑️, since no 🔴 item is open.
+
+**New findings.** None. The deleted-handle case is the same bug, reached another way, and is fixed with it. No new bug, organizational item or optimization was found.
 
 </div>
 
