@@ -12,7 +12,7 @@
 Work continues around each of these; the item each one blocks stays open until it's answered. Where a reasonable default existed, it was taken and is listed here so you can overrule it.
 
 - **Q1 — move the clone off Google Drive?** Drive sync can corrupt `.git`. Work is proceeding in place on branch `cleanup`; nothing is pushed.
-- **Q2 — defaults taken without sign-off** (overrule any): the scope exclusions in section 2; the file-rename map in section 3.1.1; the global renames, applied repo-wide in step 0.1.2: `mode` → `app_mode`, `D` → `depth_map`, `magrect` → `zoom_rect`, `magrect_frac` → `zoom_rect_frac`, `magrect_size` → `zoom_rect_size` (and the locals `magrect_width` / `magrect_height` → `zoom_rect_width` / `zoom_rect_height`); the other 18 globals keep their names, `cmap` included; and the hard cap `max_search_depth = 1e4` in `generate_frame` (B1.2, and the cap B2.3 is to use), the deepest step index searched for a frame's shallowest escape. Since B2.3 the CPU path stops there too, and a 600-by-400 frame wholly inside the set then takes 8.5 s on the CPU (0.53 s on the GPU); a lower cap would make such frames faster, but would leave every frame whose first escape lies past it all NaN. Since B2.13 the GUI's max-depth box can lower it per figure, for that trade-off. B2.13's GUI choices: the colormap menu keeps the author's 13 maps, with Hot selected at launch, and gray and copper, which start at black, lose that first row; the zoom-level and movie-time boxes started at 15 and 60 s, the values behind GO!'s hard-coded step, which B2.16 changed (below); and the four new settings (colormap, max depth, zoom level, movie time) live on the app's figure as application data rather than as new globals, so that they cannot leak into `mandelbrot.m`. B2.14's choices: `resolution` stays `[width height]` and the menu's labels read `WxH`; the launch 1100x600 joins the menu, between 1280x720 and 858x480, rather than the launch changing; a frame narrower than the 1029-pixel control row is centred, on black, in a figure that wide, and the two button groups keep their launch pixel size once the menu is used; a frame the screen's work area cannot hold (1920x1080 here) is still computed at full size, but shown scaled down, with a warning; and the window keeps its top-left corner where the screen allows. B2.23's choice: the `10^` label counts as a movie control, so it is hidden in Explore mode, at launch as well as after Movie. B2.15's choice: switching back to Explore keeps the view, its width and centre, rather than going back to `initial_width`. B2.16's choices: GO! starts the movie at the view's width, makes `round(seconds × 30)` frames whose widths shrink by one factor from the first to the last, `10^zoom` narrower, and refuses a movie time under 0.05 s (fewer than 2 frames); the boxes start at 0.5 and 2 s, 60 frames at about the old 50-frame movie's zoom speed, rather than 15 and 60 s, 1800 frames that would take minutes and about 3.6 GB of memory.
+- **Q2 — defaults taken without sign-off** (overrule any): the scope exclusions in section 2; the file-rename map in section 3.1.1; the global renames, applied repo-wide in step 0.1.2: `mode` → `app_mode`, `D` → `depth_map`, `magrect` → `zoom_rect`, `magrect_frac` → `zoom_rect_frac`, `magrect_size` → `zoom_rect_size` (and the locals `magrect_width` / `magrect_height` → `zoom_rect_width` / `zoom_rect_height`); the other 18 globals keep their names, `cmap` included; and the hard cap `max_search_depth = 1e4` in `generate_frame` (B1.2, and the cap B2.3 is to use), the deepest step index searched for a frame's shallowest escape. Since B2.3 the CPU path stops there too, and a 600-by-400 frame wholly inside the set then takes 8.5 s on the CPU (0.53 s on the GPU); a lower cap would make such frames faster, but would leave every frame whose first escape lies past it all NaN. Since B2.13 the GUI's max-depth box can lower it per figure, for that trade-off. B2.13's GUI choices: the colormap menu keeps the author's 13 maps, with Hot selected at launch, and gray and copper, which start at black, lose that first row; the zoom-level and movie-time boxes started at 15 and 60 s, the values behind GO!'s hard-coded step, which B2.16 changed (below); and the four new settings (colormap, max depth, zoom level, movie time) live on the app's figure as application data rather than as new globals, so that they cannot leak into `mandelbrot.m`. B2.14's choices: `resolution` stays `[width height]` and the menu's labels read `WxH`; the launch 1100x600 joins the menu, between 1280x720 and 858x480, rather than the launch changing; a frame narrower than the 1029-pixel control row is centred, on black, in a figure that wide, and the two button groups keep their launch pixel size once the menu is used; a frame the screen's work area cannot hold (1920x1080 here) is still computed at full size, but shown scaled down, with a warning; and the window keeps its top-left corner where the screen allows. B2.24's choice: the zoom-level and movie-time boxes take the default colours, black on white like every other edit box, rather than white text on black. B2.23's choice: the `10^` label counts as a movie control, so it is hidden in Explore mode, at launch as well as after Movie. B2.15's choice: switching back to Explore keeps the view, its width and centre, rather than going back to `initial_width`. B2.16's choices: GO! starts the movie at the view's width, makes `round(seconds × 30)` frames whose widths shrink by one factor from the first to the last, `10^zoom` narrower, and refuses a movie time under 0.05 s (fewer than 2 frames); the boxes start at 0.5 and 2 s, 60 frames at about the old 50-frame movie's zoom speed, rather than 15 and 60 s, 1800 frames that would take minutes and about 3.6 GB of memory.
 - **Q3 — which GUI survives (O2.1)?** (a) keep the classic `figure`/`uicontrol` app in `mandelbrot_gui.m` and fix it in place — the default being worked toward, since Stage 4's bug fixes land there; or (b) port it to a `uifigure` / App Designer app. Either way `mandelbrot.m` (the script) would then be deleted and `mandelbrot_gui` becomes the single entry point. Blocks: O2.1, O2.2 (removing the globals), O2.4 (config as inputs), O3.1 (package layout).
 - **Q4 — which licence (O1.3)?** e.g. MIT, BSD-3-Clause, GPL-3.0, or none. The rest of O1.3 (replacing `mat2im`, rewriting the MathWorks-derived kernel) goes ahead without it; only the `LICENSE` file waits.
 - **Q5 — which remote is canonical (O3.3)?** `origin` (abhranildas/mandelbrot-explorer) or `upstream` (adownard/Mandelbrot), for the README. Also blocks the GitHub Actions workflow (`matlab-actions/run-build`) that O2.6 left out.
@@ -92,6 +92,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [ ] 🟡 **O3.5.** [`-mechanical`] `mandelbrot_gui.m` assigns 15 `uicontrol` handles it never reads (`checkcode` NASGU at lines 99, 104, 114, 119, 153, 163, 178, 184, 193, 198, 204, 209, 215, 220, 226). Either drop the unused left-hand side so each is a bare `uicontrol(...)` call, or leave them as documentation of what each control is; several are named by the commented-out block T11. Not a Stage 2 deletion, since the right-hand side must still run. Marginal, and best done with O2.1 once the surviving GUI is known. Found in step 0.2.3.
 - [ ] 🟡 **O3.6.** [`stage3`] Make the frame's pixels exactly square. `frame_grid` spaces its columns `width / (resolution(1) - 1)` apart but its rows `height / (resolution(2) - 1)`, with `height = width * resolution(2) / resolution(1)`, so unless the resolution is square a pixel is very slightly taller than wide or wider than tall (a factor of about 1.00076 at 1100 by 600), and the image is stretched by under one pixel across the whole frame. Square pixels would mean redefining the height as `width * (resolution(2) - 1) / (resolution(1) - 1)`, or spacing both directions alike. That changes every frame, so it needs a golden recapture, and it changes the row endpoints and spacing that `test_frame_grid/endpoints_on_frame_edges` and `test_frame_grid/even_spacing` pin; `complex_at_pixel`, the inverse since B1.3, must change with it in the same item. Marginal: the distortion is invisible at the app's resolutions. Found in B1.3, from O2.3's note on it.
 - [ ] 🟡 **O3.7.** [`-mechanical`] The Explore case of `set_app_mode` in `mandelbrot_gui` writes the real-part readout, `show_x_center.String = format_coordinate(real(location), ...)`, just before `draw_current_frame`, which overwrites it: `show_frame` in explore mode calls `explore_mouse_move`, which rewrites both readouts from the pointer. So the line has no visible effect. Delete it, or keep it only if a later change stops the redraw from refreshing the readouts. Marginal. Found in B2.15, by running it.
+- [ ] 🟡 **O3.8.** [`-mechanical`] The `figure` call near the top of `mandelbrot_gui` passes `'Color', 'k'` twice, once before `'Position'` and once after it. The second has no effect beyond the first. Delete one. Marginal. Found in B2.24, from reading.
 
 </div>
 
@@ -135,7 +136,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [x] 🟠 **B2.21.** `mandelbrot.m:2-3` changes root graphics defaults (`DefaultFigureWindowStyle`, `DefaultFigureMenu`), which affect every figure for the rest of the MATLAB session (verified: the `MenuBar` default becomes `'none'`). Set these on the app's own figure instead. **Fixed** (work log 3.4): the two `set(0, ...)` calls are gone, and the script's `figure` call passes `'WindowStyle', 'normal'` and `'MenuBar', 'none'` ahead of its `Position`, so under this user's `'docked'` root default the figure is undocked, menu-less and 500 by 500 pixels in both modes, and `get(0, 'Default')` is the same after a run as before. New test `tests/test_mandelbrot.m` runs the script and checks all of it. Its `clear variables` is filed separately as B2.30.
 - [x] 🟠 **B2.22.** The coordinate readout's imaginary part is computed from the wrong number. `explore_mouse_move.m` passes the whole 2-by-3 `CurrentPoint` matrix to `pixel_to_complex`, which reads `pixel_coords(1)` and `pixel_coords(2)` by linear index: that is `coords(1,1)` (x, right) and `coords(2,1)` (the x of the back point), not `coords(1,2)` (y). So `imag(location)` is derived from x, and the readout and the global `location` are wrong; `explore_click.m` passes `pixel_coords(1,[1,2])` correctly, so zooming is unaffected. Display only, hence 🟠 (and only reachable once B2.5 is fixed, in `mandelbrot.m`). Found in step 0.1.3, from reading. **Fixed** (work log 3.4): `explore_mouse_move` passes `coords(1, 1:2)`, the pointer's x and y, so `location` and the imaginary readout follow the pointer's y. `complex_at_pixel` now refuses any `pixel_coords` without exactly two elements with the error `complex_at_pixel:not_two_elements`, before any conversion, so a whole `CurrentPoint` matrix can no longer be read silently as x twice; every caller already passes two. `test_explore_mouse_move` now checks the imaginary part of `location` too, and `test_pixel_coordinates/only_two_elements_are_taken` pins the refusal.
 - [x] 🟠 **B2.23.** Switching back from Movie to Explore in `mandelbrot_gui` leaves the movie controls on screen. The Movie case of `set_app_mode` makes the zoom-level and movie-time edit boxes visible, but the Explore case only hides `go_button` and `set_center_text`, never `zoom_level` or `movie_time`. Display only. Found in step 0.1.4, from reading. **Fixed** (work log 3.4): both cases of `set_app_mode` now go through one nested helper, `set_movie_controls(in_movie)`, which shows or hides the movie-only controls together, the `Set Center:` label, GO!, the `10^` label and the two boxes, swaps `Position:` the other way, and sets the centre boxes' `Style` and `Callback`, to `edit` and the enter callbacks or back to `text` and `''`. The Explore case had also left the enter callbacks on the readouts. The `10^` label, a movie control that labels a hidden box, was visible from launch in Explore; it now starts hidden. Through the real GUI, all 22 controls' `Visible`, `Style`, `Callback` and `String` after Movie and back to Explore equal those at launch, readout text included, where HEAD differed in four. New GUI test `explore_after_movie_restores_the_launch_controls`.
-- [ ] 🟠 **B2.24.** The zoom-level and movie-time edit boxes in `mandelbrot_gui` are black on black: both set `'BackgroundColor', 'black'` and leave `ForegroundColor` at its default, which is black, so typed text cannot be seen. Display only; their callbacks do not exist anyway (B2.13). Found in step 0.1.4, from reading. Since B2.13 their callbacks exist and the boxes start with `15` and `60` in them, which this item still hides. Since B2.16 they start with `0.5` and `2`, which GO! uses, so hiding them now hides what GO! will do.
+- [x] 🟠 **B2.24.** The zoom-level and movie-time edit boxes in `mandelbrot_gui` are black on black: both set `'BackgroundColor', 'black'` and leave `ForegroundColor` at its default, which is black, so typed text cannot be seen. Display only; their callbacks do not exist anyway (B2.13). Found in step 0.1.4, from reading. Since B2.13 their callbacks exist and the boxes start with `15` and `60` in them, which this item still hides. Since B2.16 they start with `0.5` and `2`, which GO! uses, so hiding them now hides what GO! will do. **Fixed** (work log 3.4): both boxes now keep the default colours, black text on a box the system draws white, like the colour-levels, max-depth and centre boxes. Their text now shows. Measured with the WCAG contrast ratio, every visible control in both modes is at 18.38:1 or more, where HEAD's two boxes were 1:1. No other control had the problem.
 - [ ] 🟠 **B2.25.** Adjacent escape depths can share a colour on screen while colormap rows go unused. `show_frame` gives the colormap one row per distinct escape depth, but `imagesc` bins the range from the smallest depth to the largest linearly, so the bins only line up with the depths when the distinct values are evenly spaced. With gaps in the integer depths, or with log colour, where the values are never evenly spaced, some rows hold two depths and others none. On the 60-by-40 harness frame at width 3, the 38 distinct depths run from 0 to 48: 7 rows hold two depths each, including depths 0 and 1, and 7 rows are unused. `depth_to_rgb`, which rounds into `n` rows over the same range, has the same mismatch. Display only. Either size the colormap from the range (`max - min + 1` rows for integer depths), or map distinct values to rows directly. Found in B1.4, by running it.
 - [ ] 🟠 **B2.26.** The coordinate readout overflows its boxes at deep zoom. Since B2.11 the readout carries one decimal more for each tenfold zoom, up to 16 decimals. In `mandelbrot_gui` the two boxes are 70 pixels wide, `[288 10 70 15]` and `[400 10 70 15]`, in the default 8-point font. At width 5 the strings need 35 pixels and fit. At width 1e-9 they have 16 characters, such as `"-0.8400187519823"`, and need 95 and 91 pixels (`Extent`). At the 17-digit cap they need about 120. I could not observe headlessly whether the text is then clipped or wrapped onto a hidden second line. Either way the digits that matter most at that depth are the ones lost. Widening the boxes means re-laying out the bottom row: the `+  i` label sits at 367 to 397, the imaginary box ends at 470, the colour buttons start at 480 (B2.13), and the resolution menu at 560. A smaller font, or a second line, are the alternatives. Display only. Found in B2.11, by running it. Since B2.13 the colour buttons sit inside their group, at 172 to 317 across and 57 to 72 up, so nothing sits between 470 and 540 any more; the real-part box, from 288, still runs under the right edge of the `Colours` group at 330 (B2.27).
 - [ ] 🟠 **B2.27.** Parts of `mandelbrot_gui`'s bottom row are hidden. Three labels are 80 pixels wide, too narrow for their text, so each shows only its first words: `Set Resolution:` shows `Set`, `Set Color Levels:` shows `Set Color` and `Set Max Depth:` shows `Set Max` (seen in a `getframe` capture of the launched GUI, R2024a); `Set Colormap:` fits. Separately, the `Colours` button group spans 166 to 330 across and 1 to 90 up, and four figure-level controls lie inside that area and are drawn over the group: the `10^` label (170 to 190), the zoom-level and movie-time boxes (195 to 265, movie mode), the `Position:` and `Set Center:` labels (280 to 360, 35 to 50 up) and the real-part readout (288 to 358). B2.13 placed the colour buttons in the group's top half, clear of all of them. Display only. Fix with B2.26's re-layout of the row. Found in B2.13, by running it. Note from B2.14: the figure is now at least as wide and tall as the controls reach, measured from the controls themselves, so a narrower row would let narrow frames fill their figure; and at 352x240 the row covers the bottom 90 of the frame's 240 rows. Note from B2.23: the `10^` label is now hidden in Explore mode, at launch too, so in Explore only the `Position:` label and the real-part readout are still drawn over the group.
@@ -280,7 +281,7 @@ Every number in this section was measured on the repo as it stands, with MATLAB 
 | File | Status |
 |---|---|
 | `mandelbrot.m` | Original script with globals. **Explore mode works** on the CPU, its default, and since B2.10 on the GPU: since B2.5 it launches, draws the first frame, follows the pointer with the zoom rectangle and zooms on click, with no coordinate readout, since it has no boxes. **Movie mode works** since B2.8: it writes `movie.mp4` to the current folder, each frame coloured as explore mode would draw it; every frame after the first is narrower than 1e-11, so without Advanpix it is computed in `double` and pixelates (B2.4). Since B2.21 the script's figure sets its own window style and menu bar, so it opens undocked and `resolution` pixels in size under a docked root default, and the root graphics defaults are left as they were; its `clear variables` still clears the caller's workspace (B2.30). |
-| `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**, since B2.12 in one undocked figure of its own size, whatever the root default `WindowStyle`, with no stray empty figure. Since B2.2 and B2.10, click-to-zoom works in CPU mode, its default, and in GPU mode, which since B2.13 the GPU checkbox switches to, when `canUseGPU()` allows. Since B2.6 and B2.13, the colour buttons are visible inside their group and set the colour mode and redraw. Since B2.7, GO! renders the movie towards the view's centre, or towards a typed one, and refuses a typed centre that is not a finite real number. Since B2.11, the coordinate readout resolves the pixel under the pointer at any zoom, though at deep zoom it no longer fits its boxes (B2.26), and since B2.22 its imaginary part is the pointer's, taken from its y. Since B2.13, the colormap menu recolours the escapes, the colour-levels and max-depth boxes set `depth_levels` and the hard search cap and redraw, and the zoom-level and movie-time boxes store their values; every box refuses an invalid entry with a warning. Since B2.14, the resolution menu sets `resolution` in `[width height]` order from entries labelled `WxH`, shows the launch `1100x600` at launch, and refits the figure and redraws the same view, one screen pixel per frame pixel, or scaled down with a warning where the screen cannot hold the frame. Since B2.15, switching to Movie and back keeps the view, and a click in Movie mode no longer zooms. Since B2.23, switching back to Explore hides every control Movie shows and leaves the controls as they were at launch. Since B2.16, GO! reads those two boxes: it zooms from the view's width by the zoom-level box's power of ten over the movie-time box's seconds, at 30 frames per second, 60 frames at their launch values, 0.5 and 2 s, though the boxes' text is still black on black (B2.24) and a long movie is held in memory whole (B2.29). Three control labels are cut short (B2.27). |
+| `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**, since B2.12 in one undocked figure of its own size, whatever the root default `WindowStyle`, with no stray empty figure. Since B2.2 and B2.10, click-to-zoom works in CPU mode, its default, and in GPU mode, which since B2.13 the GPU checkbox switches to, when `canUseGPU()` allows. Since B2.6 and B2.13, the colour buttons are visible inside their group and set the colour mode and redraw. Since B2.7, GO! renders the movie towards the view's centre, or towards a typed one, and refuses a typed centre that is not a finite real number. Since B2.11, the coordinate readout resolves the pixel under the pointer at any zoom, though at deep zoom it no longer fits its boxes (B2.26), and since B2.22 its imaginary part is the pointer's, taken from its y. Since B2.13, the colormap menu recolours the escapes, the colour-levels and max-depth boxes set `depth_levels` and the hard search cap and redraw, and the zoom-level and movie-time boxes store their values; every box refuses an invalid entry with a warning. Since B2.14, the resolution menu sets `resolution` in `[width height]` order from entries labelled `WxH`, shows the launch `1100x600` at launch, and refits the figure and redraws the same view, one screen pixel per frame pixel, or scaled down with a warning where the screen cannot hold the frame. Since B2.15, switching to Movie and back keeps the view, and a click in Movie mode no longer zooms. Since B2.23, switching back to Explore hides every control Movie shows and leaves the controls as they were at launch. Since B2.16, GO! reads those two boxes: it zooms from the view's width by the zoom-level box's power of ten over the movie-time box's seconds, at 30 frames per second, 60 frames at their launch values, 0.5 and 2 s, and since B2.24 the boxes' text shows, black on white like every edit box, though a long movie is held in memory whole (B2.29). Three control labels are cut short (B2.27). |
 | `mandelApp.m` / `mandelbrotApp.m` (+ `.fig`) | GUIDE prototypes. **Both error on launch** (B2.17, B2.18). |
 
 **Scope, precisely** — proposed, needs sign-off before tranche 0. The repo has 15 `.m` files, 1368 lines. **Excluded** (7 files, 823 lines), each slated for deletion or replacement in O1.1 / O1.3, so polishing them first would be wasted work: `simple_gui/` (2 files, 248 lines — an unrelated MathWorks tutorial); `mandelApp.m` (204) and `mandelbrotApp.m` (143) — broken GUIDE prototypes, and their `.fig` files store callback names as strings inside a binary MAT file, so a Stage 1 rename would break them invisibly to `check_stage1`; `createColormapDropdown.m` (58) and `mandelbrot_parallel_test.m` (76) — standalone snippets; `mat2im.m` (94) — vendored File Exchange code. That leaves **8 files, 545 lines** in scope, all at the repo root: `preliminaryApp.m` 347, `generate_frame.m` 58, `mandelbrot.m` 53, `pctdemo_processMandelbrotElement.m` 28, `explore_click.m` 23, `show_frame.m` 15, `show_magrect_and_location.m` 14, `convert_pixel_to_complex_coords.m` 7. `preliminaryApp.m` alone is 64% of the scope. The six excluded files other than `mat2im.m` (nine with the `.fig` files) were deleted in O1.1. `mat2im.m` was deleted in O1.3 and replaced by the project's own `depth_to_rgb.m` (30 lines, root), so no vendored code remains. O2.6 added `buildfile.m` (35 lines, root) and `tests/` (6 files, 452 lines: five test classes and their base class).
@@ -3622,6 +3623,160 @@ That is B2.22's 116 tests and the new one.
 **What else this closes.** Nothing else. B2.24 (the boxes' black-on-black text), B2.26 (the readout too narrow for deep zoom) and B2.27 (the cut-short labels and the controls drawn over the `Colours` group) are untouched; nothing was moved or restyled. B2.27 now notes that the `10^` label is hidden in Explore mode, so in Explore it no longer covers the group. Section 2's entry-point table says that switching back to Explore restores the launch controls. Q2 lists the `10^` choice. The 0.4 heading stays ☑️, since no 🔴 item is open.
 
 **New findings.** None filed. No new organizational item or optimization was found.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">B2.24 — control colours</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What was wrong.** I found it by name, not by line, and it was still there as recorded. In `mandelbrot_gui`, the zoom-level box (`set_zoom_level`) and the movie-time box (`set_movie_time`) were created with `'BackgroundColor', 'black'` and no `ForegroundColor`, so their text took the default, black. Since B2.16 they start with `0.5` and `2`, the values GO! uses, and those could not be seen. The `getframe` capture below shows two empty black boxes after the `10^` label.
+
+**The fix.** I removed `'BackgroundColor', 'black'` from both boxes, so they keep the default colours: black text on a background that reads `[0.94 0.94 0.94]` and that Windows draws white for an edit box. The other four edit boxes in the app already look that way, with no colours set: the colour-levels box, the max-depth box, and the two centre boxes, which become edit boxes in Movie mode. So does every other input, the two menus and GO!. Only the labels, radio buttons and GPU checkbox are white on black, and those are not edit boxes. So black on white was the choice consistent with the rest of the app; white text on black would have made these two the only dark edit boxes. A two-line comment above the boxes says why they carry no colours. Q2 lists the choice. Nothing was moved or resized, and no other property changed.
+
+**Other controls, and why the check is exhaustive.** No signature changed. I ran `grep -rn -I` over the whole working tree, leaving out `.git/`, for `uicontrol`, `BackgroundColor` and `ForegroundColor`. Outside `mandelbrot_gui.m`, the only hits are three tests that make bare text readouts and a comment in `explore_mouse_move.m`; nothing else in the repo makes or recolours a control. In `mandelbrot_gui.m`, colours are set only where controls are created. No callback sets them later, and `set_movie_controls` changes only `Visible`, `Style` and `Callback`. So the colours at launch are the colours in each mode. No ancestral or excluded directory remains (O1.1). The runner below then reads every visible `uicontrol`'s colours in both modes, including the centre boxes after they turn into edit boxes. It found no other low-contrast control, so only these two boxes were changed. Two cases fall outside a check on properties. The first is the mode group: its `ForegroundColor` is `'none'`, but its title is empty, so it draws no text. The second is the GPU checkbox when `canUseGPU()` is false: the system then greys out its text, and this machine has a usable GPU, so I did not see that state.
+
+**Evidence, colours.** A scratch runner outside the repo launches `mandelbrot_gui`, reads every visible `uicontrol` in Explore mode, then selects Movie through the group's `SelectionChangedFcn` with a synthetic event, as the tests do, and reads them again. For each control it prints the WCAG 2 contrast ratio of `ForegroundColor` against `BackgroundColor`, from relative luminance, between 1 (the same) and 21 (black against white). WCAG asks for 4.5:1 for body text, and that is the threshold here. MATLAB R2024a output follows, verbatim except for one path warning from this user's `startup`. HEAD and the fix print the same Explore table, because neither box is shown in Explore mode:
+
+```
+Explore mode, visible uicontrols:
+position   style        string               foreground         background         contrast
+[   5  10] radiobutton  Explore              [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[  80  10] radiobutton  Movie                [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[   5  55] radiobutton  bright               [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[  80  55] radiobutton  smooth               [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 288  10] text         -3.345               [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 400  10] text         -1.144               [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 280  35] text         Position:            [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 367  10] text         +  i                 [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 560  10] popupmenu    {6 entries}          [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 540  30] text         Set Resolution:      [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 640  10] popupmenu    {13 entries}         [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 620  30] text         Set Colormap:        [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 770  10] edit         50                   [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 760  30] text         Set Color Levels:    [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 850  10] edit         enter_max_depth      [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 840  30] text         Set Max Depth:       [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 980  10] checkbox     GPU                  [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+```
+
+The empty max-depth box is listed by its callback's name. Movie mode on HEAD:
+
+```
+Movie mode, visible uicontrols:
+position   style        string               foreground         background         contrast
+[   5  10] radiobutton  Explore              [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[  80  10] radiobutton  Movie                [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[   5  55] radiobutton  bright               [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[  80  55] radiobutton  smooth               [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 288  10] edit         -0.84001875175259    [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 400  10] edit         0.224304941677271    [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 367  10] text         +  i                 [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 280  35] text         Set Center:          [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 170  10] text         10^                  [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 195  10] edit         0.5                  [0.00 0.00 0.00] [0.00 0.00 0.00]   1.00
+[ 235  10] edit         2                    [0.00 0.00 0.00] [0.00 0.00 0.00]   1.00
+[ 560  10] popupmenu    {6 entries}          [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 540  30] text         Set Resolution:      [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 640  10] popupmenu    {13 entries}         [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 620  30] text         Set Colormap:        [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 770  10] edit         50                   [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 760  30] text         Set Color Levels:    [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 850  10] edit         enter_max_depth      [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 840  30] text         Set Max Depth:       [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 980  10] checkbox     GPU                  [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 930  10] pushbutton   GO!                  [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+```
+
+Movie mode with the fix. Only the two rows at `[195 10]` and `[235 10]` differ:
+
+```
+Movie mode, visible uicontrols:
+position   style        string               foreground         background         contrast
+[   5  10] radiobutton  Explore              [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[  80  10] radiobutton  Movie                [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[   5  55] radiobutton  bright               [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[  80  55] radiobutton  smooth               [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 288  10] edit         -0.84001875175259    [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 400  10] edit         0.224304941677271    [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 367  10] text         +  i                 [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 280  35] text         Set Center:          [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 170  10] text         10^                  [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 195  10] edit         0.5                  [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 235  10] edit         2                    [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 560  10] popupmenu    {6 entries}          [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 540  30] text         Set Resolution:      [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 640  10] popupmenu    {13 entries}         [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 620  30] text         Set Colormap:        [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 770  10] edit         50                   [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 760  30] text         Set Color Levels:    [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 850  10] edit         enter_max_depth      [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+[ 840  30] text         Set Max Depth:       [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 980  10] checkbox     GPU                  [1.00 1.00 1.00] [0.00 0.00 0.00]  21.00
+[ 930  10] pushbutton   GO!                  [0.00 0.00 0.00] [0.94 0.94 0.94]  18.38
+```
+
+On HEAD the two movie boxes were at 1:1, the lowest ratio there is. With the fix, every visible control in both modes is at 18.38:1 or more.
+
+**Evidence, pixels.** The same runner then makes the figure visible in Movie mode and takes a `getframe`. For each edit box, it takes the pixels inside the border, 3 pixels in from each edge, and finds the colour most of them share, which is the background as drawn. It then counts the pixels that differ from that colour by more than 0.25 in any channel, which is the text. The empty max-depth box is the control case and should count 0. Verbatim, HEAD:
+
+```
+edit enter_max_depth      [850 10] String ""                 rendered bg [1.00 1.00 1.00],   0 of 576 interior pixels differ from it by >0.25
+edit enter_color_levels   [770 10] String "50"               rendered bg [1.00 1.00 1.00],  57 of 576 interior pixels differ from it by >0.25
+edit set_movie_time       [235 10] String "2"                rendered bg [0.00 0.00 0.00],   0 of 216 interior pixels differ from it by >0.25
+edit set_zoom_level       [195 10] String "0.5"              rendered bg [0.00 0.00 0.00],   0 of 216 interior pixels differ from it by >0.25
+edit enter_y_callback     [400 10] String "0.224304941677271" rendered bg [1.00 1.00 1.00], 248 of 576 interior pixels differ from it by >0.25
+edit enter_x_callback     [288 10] String "-0.84001875175259" rendered bg [1.00 1.00 1.00], 252 of 576 interior pixels differ from it by >0.25
+```
+
+With the fix:
+
+```
+edit enter_max_depth      [850 10] String ""                 rendered bg [1.00 1.00 1.00],   0 of 576 interior pixels differ from it by >0.25
+edit enter_color_levels   [770 10] String "50"               rendered bg [1.00 1.00 1.00],  57 of 576 interior pixels differ from it by >0.25
+edit set_movie_time       [235 10] String "2"                rendered bg [1.00 1.00 1.00],  25 of 216 interior pixels differ from it by >0.25
+edit set_zoom_level       [195 10] String "0.5"              rendered bg [1.00 1.00 1.00],  58 of 216 interior pixels differ from it by >0.25
+edit enter_y_callback     [400 10] String "0.224304941677271" rendered bg [1.00 1.00 1.00], 248 of 576 interior pixels differ from it by >0.25
+edit enter_x_callback     [288 10] String "-0.84001875175259" rendered bg [1.00 1.00 1.00], 252 of 576 interior pixels differ from it by >0.25
+```
+
+On HEAD, the two movie boxes held `0.5` and `2` but drew no pixel that differs from their black background, the same as the empty box. With the fix they are drawn white, like the other edit boxes, and their text covers 58 and 25 pixels. I also looked at the bottom 96 rows of both captures, enlarged three times. On HEAD the boxes after `10^` are empty black rectangles; with the fix they read `0.5` and `2`. The four other edit boxes are drawn the same in both captures.
+
+**The test.** A new test in `tests/test_mandelbrot_gui.m`, `every_visible_control_is_readable`, launches the GUI with `start_gui`. It selects Explore mode and then Movie mode with `select_button`, each followed by a `drawnow`. In each mode it checks every visible `uicontrol`: the contrast of `ForegroundColor` against `BackgroundColor` must be at least 4.5:1, one verification per control. Two new local functions compute the ratio from the WCAG 2 formulas, `contrast_ratio` and `relative_luminance`. To show that it catches the bug, I put HEAD's `mandelbrot_gui.m` in the repo for one run, then restored the fixed copy and confirmed with `cmp` that it was byte-identical. On HEAD's copy the test failed with exactly two verification failures, `Movie: the edit at [235 10]` and `Movie: the edit at [195 10]`. With the fix it passes.
+
+**Golden reference and checks.** The harness does not use the GUI, so replay was expected to pass unchanged, and it did, verbatim: `golden_harness replay: all 12 entries identical`, R2024a (24.1.0.2537033). `checkcode` before → after: `mandelbrot_gui.m` 45 → 45 and `tests/test_mandelbrot_gui.m` 15 → 15. Every line of the two touched code files is 100 characters or fewer, with LF line endings. `buildtool` from the repo root, R2024a, finished both tasks with no error, verbatim:
+
+```
+** Starting check
+Analysis Summary:
+    Total Files: 28
+         Errors: 0 (Threshold: 0)
+       Warnings: 85 (Threshold: Inf)
+** Finished check
+
+** Starting test
+.......... .......... .......... .......... ..........
+.......... .......... .......... .......... ..........
+.......... ........
+
+Test Summary:
+    Total Tests: 118
+         Passed: 118
+         Failed: 0
+     Incomplete: 0
+       Duration: 36.8547 seconds testing time.
+                 
+** Finished test
+```
+
+That is B2.23's 117 tests and the new one.
+
+**What else this closes.** Nothing else. B2.26 (the readout too narrow for deep zoom) and B2.27 (the cut-short labels and the controls drawn over the `Colours` group) are untouched; nothing was moved or resized. Both captures still show them: `Set Resolution:`, `Set Color Levels:` and `Set Max Depth:` read `Set`, `Set Color` and `Set Max`, and both centre boxes cut off their text. Section 2's entry-point table now says that the boxes' text shows. Q2 lists the colour choice. The 0.4 heading stays ☑️, since no 🔴 item is open.
+
+**New findings.** One, filed as 🟡 O3.8: the `figure` call in `mandelbrot_gui` passes `'Color', 'k'` twice. It is harmless, and a cleanup rather than a bug, so I left it. No new bug or optimization was found.
 
 </div>
 

@@ -348,6 +348,27 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             end
         end
 
+        function every_visible_control_is_readable(test_case)
+            % In both modes, every control on screen must draw its text at a WCAG contrast
+            % of at least 4.5:1 against its own background (B2.24), the Movie mode centre
+            % boxes included once they are edit boxes.
+            fig = start_gui(test_case);
+            group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
+            for app_mode = {'Explore', 'Movie'}
+                select_button(fig, group, app_mode{1});
+                drawnow
+                controls = findall(fig, 'Type', 'uicontrol', 'Visible', 'on');
+                test_case.assertNotEmpty(controls, 'controls on screen');
+                for k = 1:numel(controls)
+                    control = controls(k);
+                    test_case.verifyGreaterThanOrEqual( ...
+                        contrast_ratio(control.ForegroundColor, control.BackgroundColor), ...
+                        4.5, sprintf('%s: the %s at [%g %g], text against background', ...
+                        app_mode{1}, control.Style, control.Position(1:2)));
+                end
+            end
+        end
+
         function gpu_checkbox_switches_computation_mode(test_case)
             % ticked: 'gpu', the same frame as on the CPU; cleared: 'cpu' (B2.13)
             global computation_mode
@@ -557,6 +578,22 @@ function states = control_states(controls, skip_string)
         states(k, 1) = struct('Visible', char(control.Visible), 'Style', control.Style, ...
             'Callback', callback, 'String', {text});
     end
+end
+
+function ratio = contrast_ratio(colour_a, colour_b)
+% CONTRAST_RATIO  WCAG 2 contrast ratio of two sRGB colours, RGB triplets in [0, 1]: from 1
+%   (the same luminance) to 21 (black against white).
+    luminances = sort([relative_luminance(colour_a), relative_luminance(colour_b)], ...
+        'descend');
+    ratio = (luminances(1) + 0.05) / (luminances(2) + 0.05);
+end
+
+function luminance = relative_luminance(colour)
+% RELATIVE_LUMINANCE  WCAG 2 relative luminance of an sRGB colour, an RGB triplet in [0, 1].
+    linear = colour / 12.92;
+    bright = colour > 0.04045;
+    linear(bright) = ((colour(bright) + 0.055) / 1.055).^2.4;
+    luminance = [0.2126, 0.7152, 0.0722] * linear(:);
 end
 
 function frame = drawn_frame(test_case, fig)
