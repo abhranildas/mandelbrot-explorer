@@ -13,10 +13,8 @@
 %   end, and opens a waitbar that is never advanced. Without the Parallel Computing
 %   Toolbox the parfor loop still runs, one frame after another in the client.
 %
-%   As written, both modes pass max_depth to generate_frame where it expects log_colour,
-%   so every later argument lands one slot late (computation_mode receives log_colour)
-%   and the call fails. In 'movie' mode cmap is never set either, since only show_frame
-%   sets it. The script changes two root graphics defaults (DefaultFigureWindowStyle,
+%   In 'movie' mode cmap is never set, since only show_frame sets it, so the movie
+%   fails (B2.8). The script changes two root graphics defaults (DefaultFigureWindowStyle,
 %   DefaultFigureMenu) for the rest of the MATLAB session, and its clear variables does
 %   not clear globals.
 %
@@ -24,7 +22,8 @@
 %   resolution        figure and frame size [width height], pixels
 %   center            initial frame centre, complex scalar, complex-plane units
 %   depth_levels      how far past the shallowest escape to keep iterating, iterations
-%   max_depth         iteration cap, iterations; generate_frame takes no such argument
+%   max_depth         iteration cap, iterations; unused, since generate_frame takes no
+%                     such argument and caps its own search at max_search_depth (B2.3)
 %   log_colour        logical; if true, depths are coloured on a log scale
 %   initial_width     initial frame width, complex-plane units
 %   app_mode          'explore' or 'movie'
@@ -57,7 +56,7 @@ resolution = [500, 500];  % in pixels
 center = -0.840018751752592 + 0.224304941677260i;  % physical location of frame center
 location = center;
 depth_levels = 50;  % adaptive number of depth levels
-max_depth = 1000;  % max # of iterations
+max_depth = 1000;  % max # of iterations; unused, generate_frame has its own cap (B2.3)
 log_colour = 1;  % logarithmic colour map
 initial_width = 1e-11;  % initial frame width on complex plane
 app_mode = 'explore';  % 'explore' or 'movie'
@@ -70,7 +69,7 @@ set(gca, 'position', [0, 0, 1, 1]);
 if strcmp(app_mode, 'explore')
     zoom_rect_size = zoom_rect_frac * resolution;
     width = initial_width;
-    show_frame(generate_frame(width, center, resolution, depth_levels, max_depth, log_colour, ...
+    show_frame(generate_frame(width, center, resolution, depth_levels, log_colour, ...
         computation_mode))
 
 elseif strcmp(app_mode, 'movie')
@@ -87,7 +86,7 @@ elseif strcmp(app_mode, 'movie')
     parfor zoom_iter = 1:n_zooms
         frames(zoom_iter) = im2frame(depth_to_rgb(generate_frame( ...
             zoom_frac^(zoom_iter - 1) * initial_width, center, resolution, depth_levels, ...
-            max_depth, log_colour, computation_mode), cmap));
+            log_colour, computation_mode), cmap));
         %disp(frames_written)
         %waitbar(frames_written/n_zooms)
     end

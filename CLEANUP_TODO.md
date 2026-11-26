@@ -111,14 +111,14 @@ Work continues around each of these; the item each one blocks stays open until i
 - [x] 🔴 **B1.2.** The GPU path ignores adaptive depth on the first frame (verified: the depth cap was exactly 50). Its limit is `min_depth + depth_levels`, and `min_depth` is 0 at that point. Pending test: `test_generate_frame/cpu_and_gpu_agree` (B1.1 is fixed; its log-colour cases also need B3.6). Note for the fix, found in B1.1: the two caps are off by one. The CPU loop stops once `depth` reaches the shallowest escape plus `depth_levels`, so the last step index it records is `min + depth_levels - 1`, while the kernel's cap `max_depth = min_depth + depth_levels` records up to index `min_depth + depth_levels`. With `min_depth` set to the CPU frame's minimum minus 1, the non-log maps were bit-identical on all seven frames tried. **Fixed** (work log 3.4): the GPU path now finds the frame's shallowest escape `m` itself, running the kernel with a cap that doubles until some pixel escapes, and then caps the frame at the CPU path's last step index, `m + depth_levels - 1`; it takes the log on the CPU after `gather`. Over 1200 combinations of frame, `depth_levels`, log colour and `min_depth`, the GPU map is `isequaln` to the CPU map. `min_depth` is now optional and only sets the first cap tried. `cpu_and_gpu_agree` is enabled and passes.
 - [x] 🔴 **B1.3.** Pixel → complex mapping is off by about half a pixel. `convert_pixel_to_complex_coords.m:7` uses spacing `width/N` and centre `N/2`, but `linspace(left,right,N)` puts pixel 1 at `left` and pixel N at `right`, so the spacing is `width/(N-1)` and the centre `(N+1)/2`. Every click zooms slightly off target. Cleanest fixed via O2.3's shared grid helper. Since O2.3, the grid is defined once in `frame_grid.m` and the inverse lives in `complex_at_pixel.m` (which `pixel_to_complex` now wraps); both headers state the difference, and the fix is the single `offset` statement in `complex_at_pixel`. One decision comes with it: the grid's row spacing is `height/(resolution(2)-1)` with `height = width*resolution(2)/resolution(1)`, not `width/(resolution(1)-1)`, so its pixels are not quite square unless the resolution is (a factor of about 1.00076 at 1100×600). An exact inverse must use the row spacing for the imaginary part; making the pixels square instead means redefining `frame_grid`, which changes every frame and needs a golden recapture. Pending test: `test_pixel_coordinates/core_inverts_frame_grid` (all three frames; it holds under either choice). The square-pixel choice would also change, deliberately, the row endpoints and spacing that `test_frame_grid/endpoints_on_frame_edges` and `test_frame_grid/even_spacing` pin today. **Fixed** (work log 3.4): `complex_at_pixel` is now the inverse of `frame_grid` as it stands, centre at pixel `(resolution + 1) / 2`, spacing `width / (resolution(1) - 1)` across and the grid's own `height / (resolution(2) - 1)` down; `frame_grid` is unchanged, and the square-pixel option is filed as 🟡 O3.6. At every grid point of 330 frames the two agree to within 6 rounding steps of the coordinates, and the centre pixel of an odd-sized frame returns the centre exactly. Before the fix a click landed up to one pixel right of and below the pixel clicked, half a pixel at the centre, none at the bottom-right corner. The three `core_inverts_frame_grid` cases are enabled and pass, with new tests for the centre pixel and for one-pixel-wide or -tall frames; only `pixel_to_complex` moved in the golden reference, which was recaptured.
 - [x] 🔴 **B1.4.** Interior points share a colour with the shallowest escaped points. `generate_frame.m:58` assigns NaN (interior) pixels the minimum depth, so both get colour index 1 (black). Keep NaN and render the interior explicitly (`AlphaData` or a separate mask colour). Pending test: `test_generate_frame/interior_pixels_stay_nan`. **Fixed** (work log 3.4): `generate_frame` no longer fills the interior, so its pixels stay NaN on both paths. The interior is drawn black, and the escapes now use `hot(n)`, which has no black row, in place of black followed by `hot(n - 1)`. `show_frame` sizes its colormap from the distinct escape depths and paints the NaN pixels black with a truecolor overlay image, opaque only on them. `depth_to_rgb` takes an optional interior colour, black by default; on NaN-free input it is bit-identical to before. `explore_click`'s `min_depth` hint uses `'omitnan'`, and `generate_frame` treats an empty `min_depth` as omitted. On 88 maps the escaped pixels are unchanged and every new NaN held the old fill. `interior_pixels_stay_nan` is enabled, with a GPU twin and four new `depth_to_rgb` tests. The golden reference was recaptured: only the six `cpu_frame*` and three `gpu_frame*` entries moved, by exactly the fill.
-- [ ] 🟠 **B2.1.** `mandelbrot.m` calls `generate_frame` with the wrong arguments (verified). It passes `(width, center, resolution, depth_levels, max_depth, log_colour, computation_mode)`; the signature is `(width, center, resolution, depth_levels, log_colour, computation_mode, min_depth)`. So `computation_mode` receives `1`, neither branch runs, and line 58 fails with `Unrecognized function or variable 'D'`. At `mandelbrot.m:29`, `:45`.
+- [x] 🟠 **B2.1.** `mandelbrot.m` calls `generate_frame` with the wrong arguments (verified). It passes `(width, center, resolution, depth_levels, max_depth, log_colour, computation_mode)`; the signature is `(width, center, resolution, depth_levels, log_colour, computation_mode, min_depth)`. So `computation_mode` receives `1`, neither branch runs, and line 58 fails with `Unrecognized function or variable 'D'`. At `mandelbrot.m:29`, `:45`. **Fixed** (work log 3.4): both calls, the explore draw and the movie loop, now pass `(width, center, resolution, depth_levels, log_colour, computation_mode)` and leave out the optional `min_depth`. The script's `max_depth` stays, documented as unused, for B2.3 to wire in or delete. Explore mode now draws its first frame, `isequaln` to a direct `generate_frame` call, and then stops on B2.5; movie mode stops on B2.4 and B2.8.
 - [ ] 🟠 **B2.2.** Click-to-zoom crashes in CPU mode (verified). `explore_click.m:21` always passes `min_depth`, which is only assigned inside the `if gpu` block (`explore_click.m:5-14`). Explore mode can't zoom at all. Since B1.2, `generate_frame`'s `min_depth` is optional and only a speed hint for the GPU path, so the fix can leave it out of the call in CPU mode (or compute it in both modes); the frame is the same either way.
 - [ ] 🟠 **B2.3.** Infinite loop when the whole frame is inside the set (verified: never finishes for a 40×40 frame inside the main cardioid). The loop at `generate_frame.m:33` only stops once at least one pixel has escaped. `max_depth` is defined in `mandelbrot.m` but never passed or used. Add a hard iteration cap. Pending test: `test_generate_frame/frame_inside_set_returns`; its `pending_bug` line must stay first until the fix lands, since the call below it never returns today. Note for the fix, from B1.2: the hard cap already exists, as `max_search_depth = 1e4` at the top of `generate_frame`, and only the GPU path uses it so far. It caps the search for the frame's shallowest escape: a frame with no escape by step index `max_search_depth` comes back all NaN, while a frame whose first escape is found still runs on to `m + depth_levels - 1`, even past the cap. For the two paths to stay identical, the CPU loop should stop the same way: keep its `isnan(...)` branch true only while `depth <= max_search_depth`. A 600-by-400 frame wholly inside the set takes 0.53 s on the GPU with this cap; the CPU will be far slower, so the value may want revisiting here, in that one place. The GPU twin of the pending test, `frame_inside_set_returns_on_gpu`, already passes.
 - [ ] 🟠 **B2.4.** Deep zoom crashes without the Advanpix toolbox (verified: `Unable to resolve the name 'mp.Digits'`). Below a width of 1e-11, `generate_frame.m:3-11` and `convert_pixel_to_complex_coords.m:4-6` call `mp`, the commercial Advanpix Multiprecision toolbox, which isn't installed or documented. Options: detect it with `exist('mp','class')` and fall back to `double` with a pixelation warning; or fall back to `vpa` (Symbolic Math, very slow); long term, perturbation theory (see section 4). Pending test: `test_generate_frame/deep_zoom_without_advanpix`.
-- [ ] 🟠 **B2.5.** The mouse-move readout errors in `mandelbrot.m` (verified for `uicontrol([])`). `show_magrect_and_location.m:13-14` uses the globals `show_x_center` / `show_y_center`, which only `preliminaryApp` creates; in `mandelbrot.m` they're empty, so it errors on every mouse move.
+- [ ] 🟠 **B2.5.** The mouse-move readout errors in `mandelbrot.m` (verified for `uicontrol([])`). `show_magrect_and_location.m:13-14` uses the globals `show_x_center` / `show_y_center`, which only `preliminaryApp` creates; in `mandelbrot.m` they're empty, so it errors on every mouse move. Since B2.1 was fixed, this is also where `mandelbrot.m` stops on launch (verified): `show_frame` calls `explore_mouse_move` once itself, right after drawing the first frame, and `uicontrol([])` fails with `First argument must be a valid parent`, so the mouse callbacks are never installed.
 - [ ] 🟠 **B2.6.** The colour-mode toggle crashes (verified). `preliminaryApp.m:300` calls `get(hObject,'String')` on the *button group*, which has no `String` property — use `eventdata.NewValue.String`. The comparisons are also wrong: `'Bright'`/`'Smooth'` vs the labels `'bright'`/`'smooth'`.
 - [ ] 🟠 **B2.7.** GO! (movie) crashes if no centre was typed (verified: `linspace: Inputs must be scalars`). `x_center`/`y_center` start empty (`preliminaryApp.m:271`). Default them to the current centre and validate with `isfinite`.
-- [ ] 🟠 **B2.8.** The movie in `mandelbrot.m` would also fail on `cmap`, which is only set in `show_frame` — never called in movie mode (`mandelbrot.m:45`) — so `mat2im` receives an empty colormap.
+- [ ] 🟠 **B2.8.** The movie in `mandelbrot.m` would also fail on `cmap`, which is only set in `show_frame` — never called in movie mode (`mandelbrot.m:45`) — so `mat2im` receives an empty colormap. Verified once B2.1 was fixed, on a scratch copy with `n_zooms = 1`: `depth_to_rgb` (which replaced `mat2im`) fails with `Index in position 1 is invalid`, since an empty colormap gives indices of 0 and below. With the script's own settings the movie also hits B2.4, first or alongside: `initial_width` is `1e-11` and each frame is narrower, so every frame after the first is below the `mp` threshold, and a 3-frame run failed on `mp.Digits`.
 - [x] 🟠 **B2.9.** `mat2im` divides by zero on a constant image (verified), `max - min = 0` at `mat2im.m:84`. Dissolved by O1.3. **Closed by O1.3:** `mat2im.m` is deleted, and its replacement `depth_to_rgb` colours a frame with no range (every value equal, or every value NaN) with the first colormap row instead of erroring.
 - [ ] 🟠 **B2.10.** The GPU zoom logic indexes a stale or empty `D`. `explore_click.m:2` reads `global D`, but nothing stores the first frame there, so the first GPU click indexes an empty array; and the sub-window `top_left` / `bottom_right` (`explore_click.m:6-8`) isn't clamped, so clicking near an edge goes out of bounds.
 - [ ] 🟠 **B2.11.** The coordinate readout shows only about 6 significant digits (verified: `"-3.34004"`), useless at deep zoom. `show_magrect_and_location.m:13-14` and `preliminaryApp.m:248` assign a number to `String`, which formats it with `num2str` defaults. Use `sprintf('%.17g', ...)` or a digit count derived from `width`.
@@ -268,7 +268,7 @@ Every number in this section was measured on the repo as it stands, with MATLAB 
 
 | File | Status |
 |---|---|
-| `mandelbrot.m` | Original script with globals. **Errors on launch** (B2.1). |
+| `mandelbrot.m` | Original script with globals. **Errors on launch**: since B2.1, it draws the first frame, then fails in `explore_mouse_move` (B2.5). |
 | `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**, but click-to-zoom, colour mode, colormap, GO! and several other controls error or do nothing (B2.2, B2.6, B2.7, B2.13). |
 | `mandelApp.m` / `mandelbrotApp.m` (+ `.fig`) | GUIDE prototypes. **Both error on launch** (B2.17, B2.18). |
 
@@ -1608,6 +1608,99 @@ golden_harness replay: all 12 entries identical
 **What else this closes.** This was the last open 🔴 item in 0.4, so the 0.4 heading is now ☑️. The 🟠 and 🟡 bugs remain open.
 
 **New findings.** 🟠 B2.25, filed in 0.4: on screen, `show_frame` sizes its colormap by the number of distinct escape depths, while `imagesc` bins their range linearly. So unless the distinct depths are evenly spaced, some adjacent depths share a row while other rows go unused: on the harness frame, 7 of 38 rows hold two depths and 7 hold none. `depth_to_rgb` behaves the same way. No organizational or speed item was found.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">B2.1 — mandelbrot.m arguments</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What was wrong.** I re-located this by name, not by line. Both `generate_frame` calls in `mandelbrot.m`, the explore draw (now line 72) and the movie loop's call inside `parfor` (now lines 87-89), passed `max_depth` in the fifth slot, where the signature takes `log_colour`. Every later argument landed one slot late: `log_colour` got `1000`, and `computation_mode` got `1`. `generate_frame` has an `if strcmp(computation_mode, 'cpu')` / `elseif strcmp(computation_mode, 'gpu')` with no `else`, so neither branch ran. The symptom has moved since the bug was recorded. It used to be `Unrecognized function or variable 'D'` at the interior fill statement, which B1.4 deleted. Now the function returns without assigning its output. Reproduced on HEAD, headlessly, verbatim: `ERROR: MATLAB:unassignedOutputs`, `Output argument "depth_map" (and possibly others) not assigned a value in the execution with "generate_frame" function.`, `at mandelbrot:73`.
+
+**The fix.** Both calls now pass `(width, center, resolution, depth_levels, log_colour, computation_mode)`. `min_depth`, the seventh argument, is left out. Since B1.2 it is optional, defaults to 0, and only sets the first cap the GPU path tries, so it changes how long a frame takes, never the map. That matches the six-argument calls in `mandelbrot_gui.m`. No argument was added to `generate_frame`.
+
+**`max_depth`.** `generate_frame` takes no such argument, and nothing else reads the script's `max_depth`. The only other `max_depth` in the repo is `escape_depth`'s parameter of that name, which is not a global, and the GUI's `max_depth_input` control. I kept the variable and its `global` declaration rather than deleting them. B2.3 owns the hard iteration cap, and since B1.2 that cap already exists as `max_search_depth` inside `generate_frame`. Whether the script's `1000` becomes an input to it, or the variable goes, is B2.3's decision. Deleting the variable here would pre-empt that decision. The variable's inline comment and its line in the header's parameter block now say that it is unused and point to B2.3.
+
+**Header.** The paragraph that described the misplaced argument is gone. Its last sentence, about `cmap` never being set in movie mode, stays, now citing B2.8. The header's other quirks are unchanged: the root graphics defaults (B2.21), the waitbar that never advances, and `clear variables` not clearing globals.
+
+**Call sites, and why the list is exhaustive.** `generate_frame`'s signature did not change, so only the two broken calls needed editing. I ran `git grep -n -I` over every tracked file except this plan, for `generate_frame(` and `max_depth`. `generate_frame` is called by:
+
+- `mandelbrot.m`: the two calls fixed here.
+- `mandelbrot_gui.m`: four calls, six arguments each, already in the right order.
+- `explore_click.m`: seven arguments, in the right order.
+- `tools/golden_harness.m`, `tests/test_generate_frame.m` and `tests/test_depth_to_rgb.m`.
+
+No ancestral or excluded directory remains (O1.1). The README names neither identifier.
+
+**Evidence, explore mode.** A scratch runner outside the repo `cd`s to the repo root and runs `mandelbrot` inside `try`. It then reports every image in the open figure and compares the 2-D one with a direct `generate_frame(1e-11, center, [500, 500], 50, 1, 'cpu')` call, using the script's own settings. Finally it closes every figure and restores the root defaults the script set (B2.21) with `'remove'` for `DefaultFigureWindowStyle`, `DefaultFigureMenu` and `DefaultFigureMenuBar`. Removing `DefaultFigureMenu` alone left `DefaultFigureMenuBar` at `'none'`, so the third call is needed. The width `1e-11` sits exactly on the `mp` threshold: `log10(1e-11) < -11` is false, so the frame is computed in `double`. Output after the fix, MATLAB R2024a, verbatim:
+
+```
+ERROR: MATLAB:hgbuiltins:object_creation:InvalidConvenienceArgHandle
+  First argument must be a valid parent, such as a Figure or Panel object.
+  at explore_mouse_move:35
+  at show_frame:52
+  at mandelbrot:72
+  at run_script_explore:5
+1 figure(s) open
+  image 1: CData size [500 500 3], class double, NaN count 0
+  image 2: CData size [500 500], class double, NaN count 6572
+  drawn map isequaln direct generate_frame call: 1; escaped 243428, interior 6572, range [5.22575, 5.45959]
+  colormap rows: 50
+root defaults restored: WindowStyle=normal MenuBar=figure
+```
+
+The first frame is computed and drawn: `generate_frame` returns, and `show_frame` draws the map, its interior overlay and a 50-row colormap. The map is `isequaln` to the direct call. The script still stops right after, on a bug already recorded. `show_frame` calls `explore_mouse_move` once itself, to place the zoom rectangle. That function then calls `uicontrol(show_x_center)` on a global that only `mandelbrot_gui` sets, which is B2.5. So the mouse callbacks are never installed. I added this launch-time effect to B2.5's text, since that item only mentioned mouse moves.
+
+**Evidence, movie mode.** This is recorded, not fixed. I copied the root `.m` files to a scratch directory outside the repo, so that `movie.mp4` and the parallel pool's work stay out of the tree. In the copy only, I set `app_mode = 'movie'` and a small `n_zooms`, and ran it the same way. With `n_zooms = 3`, verbatim:
+
+```
+Starting parallel pool (parpool) using the 'Processes' profile ...
+Connected to parallel pool with 10 workers.
+ERROR: MATLAB:undefinedVarOrClass
+  Unable to resolve the name 'mp.Digits'.
+  at generate_frame:55
+  at mandelbrot:86
+```
+
+This is B2.4. `initial_width` is `1e-11`, exactly at the threshold, and every later frame is narrower, so frames 2 onward need Advanpix `mp`. With `n_zooms = 1`, only the frame at `1e-11` is computed, verbatim:
+
+```
+ERROR: MATLAB:badsubscript
+  Index in position 1 is invalid. Array indices must be positive integers or logical values.
+  at depth_to_rgb:46
+  at mandelbrot:86
+```
+
+This is B2.8. `generate_frame` returned on the worker, and `depth_to_rgb` then received the never-set, empty `cmap`. With zero colormap rows, its index formula gives 0 and below. No `movie.mp4` was written in either run. `VideoWriter` warned `No video frames were written to this file` when it was cleared. Both failures are recorded in B2.8's text. Neither is fixed here.
+
+**Golden reference and tests.** This fix touches only the script, which the harness does not call, so replay was expected to pass unchanged, and it did, verbatim: `golden_harness replay: all 12 entries identical`. `buildtool` from the repo root, R2024a, exit status 0, with the "was filtered" blocks cut. `check` reported 18 files, 0 errors (threshold 0) and 49 warnings (threshold Inf), one fewer than the 50 after B1.4. `test` then printed:
+
+```
+Failure Summary:
+
+     Name                                            Failed  Incomplete  Reason(s)
+    =============================================================================================
+     test_generate_frame/frame_inside_set_returns                X       Filtered by assumption.
+    ---------------------------------------------------------------------------------------------
+     test_generate_frame/deep_zoom_without_advanpix              X       Filtered by assumption.
+
+
+Test Summary:
+    Total Tests: 67
+         Passed: 65
+         Failed: 0
+     Incomplete: 2
+       Duration: 1.8698 seconds testing time.
+```
+
+That is the same as after B1.4. `checkcode` on `mandelbrot.m` went from 8 messages to 7. The one that went is `Avoid using GLOBAL variable 'max_depth' in a PARFOR loop`, since the movie loop no longer reads it. The other 7 are unchanged: the `global` statement, and six globals used in `parfor`, `cmap` among them. Every line of `mandelbrot.m` is 100 characters or fewer, with LF line endings. No test covers the script, since it has no callable entry point (section 1), so the headless runs above are the evidence.
+
+**What else this closes.** Nothing else. `mandelbrot.m` still fails on launch, now on B2.5 in explore mode and on B2.4 and B2.8 in movie mode, so the 0.4 Status line ("every launch path is broken") still holds. The 0.4 heading stays ☑️, since no 🔴 item is open. Section 2's entry-point table now gives the new failure point.
+
+**New findings.** None. Both new failure points are existing items, B2.4/B2.5/B2.8, and their texts were extended rather than re-filed. No organizational or speed item was found.
 
 </div>
 
