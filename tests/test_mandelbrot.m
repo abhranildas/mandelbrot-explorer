@@ -2,16 +2,17 @@ classdef test_mandelbrot < mandelbrot_test_case
 % TEST_MANDELBROT  Tests for MANDELBROT, the script version, run as it stands in explore mode.
 %   results = runtests('tests/test_mandelbrot.m')
 %
-%   The test runs the script through a local function, since the script's clear
-%   variables would otherwise clear the test's own workspace. Before the run it sets the
-%   root default WindowStyle to 'docked', so that the test checks the same thing on every
-%   machine. The script must open exactly one figure, undocked, with no menu bar and
-%   resolution pixels in size, draw the first frame GENERATE_FRAME gives for its
-%   settings, install the explore callbacks, and leave every root graphics default as it
-%   found it (B2.21). Every global the script writes is restored, every figure it opened
-%   is closed, and the root defaults are put back, when the test ends. Movie mode is not
-%   run: it would open a parallel pool for its parfor loop and write movie.mp4 to the
-%   current folder.
+%   The test runs the script through a local function, so that the script's globals and
+%   its other variables land in that function's workspace, not the test's. That function
+%   is the script's caller, and it sets a variable of its own first, which the script
+%   must leave alone (B2.30). Before the run the test sets the root default WindowStyle
+%   to 'docked', so that it checks the same thing on every machine. The script must open
+%   exactly one figure, undocked, with no menu bar and resolution pixels in size, draw
+%   the first frame GENERATE_FRAME gives for its settings, install the explore callbacks,
+%   and leave every root graphics default as it found it (B2.21). Every global the script
+%   writes is restored, every figure it opened is closed, and the root defaults are put
+%   back, when the test ends. Movie mode is not run: it would open a parallel pool for
+%   its parfor loop and write movie.mp4 to the current folder.
 %
 % See also MANDELBROT, GENERATE_FRAME, SHOW_FRAME, MANDELBROT_TEST_CASE
 
@@ -25,8 +26,10 @@ classdef test_mandelbrot < mandelbrot_test_case
             old_figures = findall(groot, 'Type', 'figure');
             test_case.addTeardown(@close_new_figures, old_figures);
 
-            run_script();
+            caller_variable = run_script();
 
+            test_case.verifyEqual(caller_variable, {'set by the caller', 42}, ...
+                'the caller''s own variable survives the script (B2.30)');
             test_case.verifyEqual(get(groot, 'Default'), defaults, ...
                 'the root graphics defaults are as the script found them (B2.21)');
             new_figures = findall(groot, 'Type', 'figure');
@@ -52,9 +55,16 @@ classdef test_mandelbrot < mandelbrot_test_case
     end
 end
 
-function run_script()
-% RUN_SCRIPT  Run mandelbrot.m; its clear variables then clears only this workspace.
+function caller_variable = run_script()
+% RUN_SCRIPT  Run mandelbrot.m in this workspace, after setting a variable of its own;
+%   return that variable as the script left it, or 'cleared' if the script removed it.
+    sentinel = {'set by the caller', 42};
     mandelbrot
+    if exist('sentinel', 'var') == 1
+        caller_variable = sentinel;
+    else
+        caller_variable = 'cleared';
+    end
 end
 
 function save_globals(test_case)

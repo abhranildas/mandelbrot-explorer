@@ -20,7 +20,17 @@
 %
 %   The figure sets its own window style, undocked, and turns off its own menu bar, so
 %   it keeps its size under a docked default and the root graphics defaults are left
-%   alone. The script's clear variables does not clear globals.
+%   alone.
+%
+%   The script runs in the caller's workspace, the base workspace when it is run from the
+%   prompt, and leaves the variables it finds there alone (B2.30). Its ten globals are
+%   declared there, so a caller's variable with one of their names is taken over, with
+%   MATLAB's warning that its value may have changed, and the globals keep their values
+%   from one run to the next. Its other variables, initial_width and, in movie mode,
+%   zoom_frac, n_zooms, progress_bar, colour_frame and render_frame, stay in the caller's
+%   workspace afterwards; each is assigned before it is read, so no run uses an earlier
+%   run's values. As in any script, a caller's variable named like a function the script
+%   calls, such as figure or hot, would shadow that function.
 %
 % Parameters, set at the top of the script
 %   resolution        figure and frame size [width height], pixels
@@ -47,8 +57,6 @@
 %
 % See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
 %          WRITE_MOVIE
-
-clear variables
 
 global center location width resolution depth_levels log_colour app_mode ...
     computation_mode zoom_rect_frac zoom_rect_size
