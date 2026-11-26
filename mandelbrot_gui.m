@@ -67,11 +67,12 @@ function mandelbrot_gui
 %     colormap menu      set_color_map sets the escapes' colormap, the figure's 'cmap_name'
 %                        (below), to the chosen entry, lower-cased, and redraws the frame on
 %                        screen from depth_map without recomputing it. Every draw then
-%                        colours the escapes with ESCAPE_COLORMAP(cmap_name, n), and the
-%                        movie with the cmap that draw installs. The interior stays black
-%                        whatever the map: gray and copper, which start at black, lose that
-%                        first row, and no offered map has a black row anywhere else. Hot,
-%                        the colouring before the menu worked, is selected at launch.
+%                        colours the escapes with ESCAPE_COLORMAP(cmap_name, n), n from
+%                        COLOUR_SCALE, and the movie with the cmap that draw installs. The
+%                        interior stays black whatever the map: gray and copper, which
+%                        start at black, lose that first row, and no offered map has a
+%                        black row anywhere else. Hot, the colouring before the menu
+%                        worked, is selected at launch.
 %     colour levels      enter_color_levels sets depth_levels, how many steps past the
 %                        frame's shallowest escape to keep iterating, to the number typed,
 %                        a positive integer, and redraws the current view.
@@ -151,7 +152,7 @@ function mandelbrot_gui
 %   movie_seconds     the movie's length, seconds, 2 at start; read by GO!
 %
 % See also MANDELBROT, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
-%          FORMAT_COORDINATE, ESCAPE_COLORMAP, MOVIE_WIDTHS
+%          FORMAT_COORDINATE, ESCAPE_COLORMAP, COLOUR_SCALE, MOVIE_WIDTHS
 
     %%% Turn off default figure menu properties %%%
     % Mandelbrot set explorer

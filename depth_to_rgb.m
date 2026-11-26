@@ -11,6 +11,13 @@ function rgb = depth_to_rgb(depth_map, cmap, interior_colour)
 %   none), they take the first row. On a depth_map with no NaN this is exactly the
 %   colouring of the File Exchange mat2im it replaced (work log 3.3, O1.3).
 %
+%   How many rows cmap needs is the caller's choice. With COLOUR_SCALE(depth_map) rows,
+%   as SHOW_FRAME and the movie loops use, no two distinct escape depths share a row,
+%   and the result agrees pixel for pixel with SHOW_FRAME's on-screen colouring, which
+%   sets the axes' CLim to COLOUR_SCALE's colour limits so that its bins are centred on
+%   these rows. With fewer rows than that, as when the length was the number of
+%   distinct depths (B2.25), some neighbouring depths round to the same row.
+%
 %   The interior is told apart from the shallowest escapes only if cmap does not
 %   contain interior_colour itself. The app's escape colormaps come from
 %   ESCAPE_COLORMAP, hot(n) unless another is chosen, which never has a black row, so
@@ -27,7 +34,7 @@ function rgb = depth_to_rgb(depth_map, cmap, interior_colour)
 %   rgb  size(depth_map, 1)-by-size(depth_map, 2)-by-3 truecolor image, in the class
 %        of cmap, ready for IMAGE or IM2FRAME
 %
-% See also GENERATE_FRAME, SHOW_FRAME, ESCAPE_COLORMAP, IND2RGB
+% See also GENERATE_FRAME, SHOW_FRAME, ESCAPE_COLORMAP, COLOUR_SCALE, IND2RGB
 
     if nargin < 3
         interior_colour = [0, 0, 0];

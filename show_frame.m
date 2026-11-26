@@ -3,8 +3,10 @@ function show_frame(frame)
 %   show_frame(frame)
 %
 %   Draws frame with imagesc and installs escape_colormap(cmap_name, n) as the colormap,
-%   n being the number of distinct escape depths in frame (its non-NaN values), so the
-%   escapes are stretched over the whole colormap. cmap_name is the current figure's
+%   with n rows and the axes' CLim both from COLOUR_SCALE, so the escapes (the non-NaN
+%   values) are stretched over the whole colormap, each distinct escape depth has a row
+%   of its own, and every pixel takes the row DEPTH_TO_RGB gives it with the same
+%   colormap, as in a movie frame (B2.25). cmap_name is the current figure's
 %   application data 'cmap_name', which MANDELBROT_GUI sets on its own figure ('hot' at
 %   launch, then from its colormap menu); a figure without it, such as MANDELBROT's,
 %   gets 'hot', and so hot(n). The NaN
@@ -42,12 +44,13 @@ function show_frame(frame)
 %   app_mode   read: 'explore' or 'movie'
 %   zoom_rect  written: handle of the zoom rectangle, a rectangle object, explore mode only
 %   cmap       written: the colormap installed for the escapes,
-%              escape_colormap(cmap_name, n), n-by-3 RGB
+%              escape_colormap(cmap_name, n), n-by-3 RGB, n from COLOUR_SCALE
 %   depth_map  written: frame
 % Figure application data (getappdata(gcf, name))
 %   cmap_name  read: name of the escapes' colormap function, char; 'hot' if not set
 %
-% See also EXPLORE_CLICK, EXPLORE_MOUSE_MOVE, GENERATE_FRAME, ESCAPE_COLORMAP
+% See also EXPLORE_CLICK, EXPLORE_MOUSE_MOVE, GENERATE_FRAME, ESCAPE_COLORMAP,
+%          COLOUR_SCALE
 
     global app_mode zoom_rect cmap depth_map
 
@@ -60,8 +63,10 @@ function show_frame(frame)
     end
 
     imagesc(frame);
-    % one row per distinct escape depth; unique would count every NaN as distinct
-    cmap = colormap(escape_colormap(cmap_name, max(numel(unique(frame(~interior))), 1)));
+    % a row of its own for each escape depth, centred on it, as depth_to_rgb colours it
+    [n_colours, colour_limits] = colour_scale(frame);
+    cmap = colormap(escape_colormap(cmap_name, n_colours));
+    set(gca, 'CLim', colour_limits);
     image('CData', repmat(reshape(interior_colour, 1, 1, 3), size(frame)), ...
         'AlphaData', double(interior));
     axis off;

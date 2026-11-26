@@ -6,9 +6,10 @@ classdef test_depth_to_rgb < mandelbrot_test_case
 %   in between; escapes with no range take the first row; NaN (interior) pixels take the
 %   interior colour, black by default, and do not count towards the range; on a real
 %   frame coloured with hot(n), as the app colours it, the interior and the shallowest
-%   escapes differ; the image is rows-by-columns-by-3 in the colormap's class.
+%   escapes differ; the image is rows-by-columns-by-3 in the colormap's class. How many
+%   rows the app's colormap has is tested in TEST_COLOUR_SCALE.
 %
-% See also DEPTH_TO_RGB, TEST_GENERATE_FRAME, MANDELBROT_TEST_CASE
+% See also DEPTH_TO_RGB, TEST_COLOUR_SCALE, TEST_GENERATE_FRAME, MANDELBROT_TEST_CASE
 
     properties (Constant)
         % 5 distinct colours, so every row index is recoverable from its colour
@@ -67,12 +68,12 @@ classdef test_depth_to_rgb < mandelbrot_test_case
 
         function interior_differs_from_shallowest_escape(test_case)
             % A real frame with interior pixels (c = -1 and c = 0, row 3, columns 3 and
-            % 5), coloured as the app colours it: hot(n), one row per distinct escape.
+            % 5), coloured as the app colours it: hot(n), n from colour_scale.
             depth_map = generate_frame(3, -0.5, [7, 5], 50, false, 'cpu');
             interior = isnan(depth_map);
             test_case.assertTrue(any(interior(:)) && ~all(interior(:)));
             escapes = depth_map(~interior);
-            rgb = depth_to_rgb(depth_map, hot(numel(unique(escapes))));
+            rgb = depth_to_rgb(depth_map, hot(colour_scale(depth_map)));
             [row, col] = find(depth_map == min(escapes), 1);
             shallowest = squeeze(rgb(row, col, :))';
             test_case.verifyEqual(squeeze(rgb(3, 3, :))', [0, 0, 0]);

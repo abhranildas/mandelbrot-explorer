@@ -10,8 +10,8 @@
 %   loop, each zoom_frac times the width of the one before, starting from initial_width,
 %   and writes them to movie.mp4 in the current folder at 30 frames per second. Each
 %   frame is coloured on its own, as show_frame would draw it in explore mode: with
-%   depth_to_rgb through hot(n), n being that frame's number of distinct escape depths,
-%   and the interior black. It prints the elapsed time at the end, and opens a waitbar
+%   depth_to_rgb through hot(n), n from COLOUR_SCALE, one row per escape depth, and the
+%   interior black. It prints the elapsed time at the end, and opens a waitbar
 %   that is never advanced. Without the Parallel Computing Toolbox the parfor loop still
 %   runs, one frame after another in the client. Every frame after the first is
 %   narrower than 1e-11, so without the Advanpix toolbox it is computed in double and
@@ -87,10 +87,9 @@ elseif strcmp(app_mode, 'movie')
     parfor zoom_iter = 1:n_zooms
         frame = generate_frame(zoom_frac^(zoom_iter - 1) * initial_width, center, ...
             resolution, depth_levels, log_colour, computation_mode);
-        % coloured as show_frame colours it in explore mode: hot(n), one row per distinct
-        % escape depth, and the interior black (depth_to_rgb's default)
-        n_escape_depths = max(numel(unique(frame(~isnan(frame)))), 1);
-        frames(zoom_iter) = im2frame(depth_to_rgb(frame, hot(n_escape_depths)));
+        % coloured as show_frame colours it in explore mode: hot(n), n from colour_scale,
+        % one row per escape depth, and the interior black (depth_to_rgb's default)
+        frames(zoom_iter) = im2frame(depth_to_rgb(frame, hot(colour_scale(frame))));
         %disp(frames_written)
         %waitbar(frames_written/n_zooms)
     end

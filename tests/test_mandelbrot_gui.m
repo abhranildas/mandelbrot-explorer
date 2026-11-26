@@ -107,13 +107,14 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(names{menu.Value}, 'Hot', 'Hot is selected at launch');
             test_case.verifyEqual(getappdata(fig, 'cmap_name'), 'hot', 'cmap_name at launch');
             frame = depth_map;
-            n_escapes = numel(unique(frame(~isnan(frame))));
+            [n_colours, colour_limits] = colour_scale(frame);  % one row per escape (B2.25)
             for k = 1:numel(names)
                 menu.Value = k;
                 fire(test_case, fig, menu, '');
                 name = lower(names{k});
                 test_case.verifyEqual(getappdata(fig, 'cmap_name'), name);
-                test_case.verifyEqual(cmap, escape_colormap(name, n_escapes), name);
+                test_case.verifyEqual(cmap, escape_colormap(name, n_colours), name);
+                test_case.verifyEqual(fig.CurrentAxes.CLim, colour_limits, [name, ': CLim']);
                 test_case.verifyFalse(any(all(cmap == 0, 2)), [name, ': a black row']);
                 test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), frame), ...
                     [name, ': the frame is recoloured, not recomputed']);
