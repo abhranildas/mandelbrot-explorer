@@ -22,9 +22,9 @@ function mandelbrot_gui
 %                        loop, and writes them to movie.mp4 in the current folder at 30
 %                        frames per second. Without the Parallel Computing Toolbox the
 %                        parfor loop still runs, one frame after another in the client.
-%     Colours            set_color_mode is meant to set log_colour from the bright/smooth
-%                        buttons, but reads a String property the button group does not
-%                        have; both buttons sit at one position outside the group.
+%     Colours            set_color_mode sets log_colour from the selected button, 1 (log
+%                        scale) for bright and 0 for smooth, and redraws the current
+%                        frame; both buttons sit at one position outside the group.
 %     resolution menu    set_resolution sets resolution, in [height width] order;
 %                        nothing is resized or redrawn.
 %     GPU checkbox       no callback.
@@ -340,14 +340,16 @@ function mandelbrot_gui
         y_center = str2double(get(src, 'String'));
     end
 
-    % Colours buttons: meant to set log_colour from the selected button's label.
+    % Colours buttons: set log_colour from the selected button's label, and redraw.
     function set_color_mode(src, event, handles)
-        get_color_mode = get(src, 'String');
-        if strcmp(get_color_mode, 'Bright')
+        get_color_mode = get(event.NewValue, 'String');
+        if strcmp(get_color_mode, 'bright')
             log_colour = 1;
-        elseif strcmp(get_color_mode, 'Smooth')
+        elseif strcmp(get_color_mode, 'smooth')
             log_colour = 0;
         end
+        show_frame(generate_frame(width, center, resolution, depth_levels, log_colour, ...
+            computation_mode))
     end
 
 %     function @set_zoom_level

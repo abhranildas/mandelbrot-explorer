@@ -30,6 +30,6 @@ function plan = buildfile
     plan("check") = CodeIssuesTask(["*.m", "tests"]);
     plan("check").Description = "Code Analyzer over the root .m files and tests/";
     plan("test") = TestTask("tests");
-    plan("test").Description = "Unit tests in tests/: the compute core and the explore callbacks";
+    plan("test").Description = "Unit tests in tests/: compute core, explore callbacks, GUI controls";
     plan.DefaultTasks = ["check", "test"];
 end
