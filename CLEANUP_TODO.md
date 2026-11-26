@@ -31,7 +31,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [x] **0.1.0.** Tooling: `canon`/`check_stage1`/`assert_rename_bijection`, golden-output harness (entry points in section 1), and the scope sign-off in section 2.
 - [x] **0.1.1.** Function and file renames, repo-wide — the map in section 3.1.1, verified over every file.
 - [x] **0.1.2.** Compute core: `generate_frame.m`, `escape_depth.m`, `pixel_to_complex.m` (93 lines) — sets in-file naming conventions, including the global-variable vocabulary.
-- [ ] **0.1.3.** Explore-mode callbacks: `explore_click.m`, `explore_mouse_move.m`, `show_frame.m` (52 lines).
+- [x] **0.1.3.** Explore-mode callbacks: `explore_click.m`, `explore_mouse_move.m`, `show_frame.m` (52 lines).
 - [ ] **0.1.4.** User-facing drivers: `mandelbrot.m`, `mandelbrot_gui.m` (400 lines).
 
 </div>
@@ -125,6 +125,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [ ] 🟠 **B2.19.** `createColormapDropdown.m` calls `rgbconv`, which doesn't exist (verified). Moot if O1.1 deletes the file.
 - [ ] 🟠 **B2.20.** `mandelbrot_parallel_test.m` calls the GPU kernel with 3 arguments where 4 are required (verified crash), and shadows `xlim`/`ylim`. Moot if O1.1 deletes the file.
 - [ ] 🟠 **B2.21.** `mandelbrot.m:2-3` changes root graphics defaults (`DefaultFigureWindowStyle`, `DefaultFigureMenu`), which affect every figure for the rest of the MATLAB session (verified: the `MenuBar` default becomes `'none'`). Set these on the app's own figure instead.
+- [ ] 🟠 **B2.22.** The coordinate readout's imaginary part is computed from the wrong number. `explore_mouse_move.m` passes the whole 2-by-3 `CurrentPoint` matrix to `pixel_to_complex`, which reads `pixel_coords(1)` and `pixel_coords(2)` by linear index: that is `coords(1,1)` (x, right) and `coords(2,1)` (the x of the back point), not `coords(1,2)` (y). So `imag(location)` is derived from x, and the readout and the global `location` are wrong; `explore_click.m` passes `pixel_coords(1,[1,2])` correctly, so zooming is unaffected. Display only, hence 🟠 (and only reachable once B2.5 is fixed, in `mandelbrot.m`). Found in step 0.1.3, from reading.
 - [ ] 🟡 **B3.1.** `convert_pixel_to_complex_coords.m:5` overwrites the global `center` with an `mp` value as a hidden side effect, so `center` stays `mp` even after zooming back out past 1e-11. Latent: unreachable while `mp` isn't installed (B2.4). Dissolved by O2.2.
 - [ ] 🟡 **B3.2.** `VideoWriter('…','MPEG-4')` is not available on Linux. Fall back to `'Motion JPEG AVI'` when the profile isn't available.
 - [ ] 🟡 **B3.3.** HTML strings in `uicontrol` popups (`createColormapDropdown.m`) rely on Java rendering, which the web-based figures of R2025a+ don't support. Moot if O1.1 deletes the file.
@@ -497,6 +498,48 @@ Negative controls, to show the check is live: `check_stage1` with an empty renam
 
 </details>
 
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">Step 3 — explore-mode callbacks</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Tranche 0.1.3: `explore_click.m`, `explore_mouse_move.m` and `show_frame.m` got the full Stage 1 treatment, applying the conventions settled in step 2 without changing any of them: headers in the `generate_frame.m` shape (summary, signature, prose, `Inputs` / `Output` saying `none`, a `Globals` block, `See also`), formatting per skill step 2b, file-local renames, and triage of the one commented-out block.
+
+**Renames applied.** `explore_click.m`: `D_sub` → `depth_sub`, as step 2 announced. `show_frame.m`: the anonymous-function parameter `obj` → `src` in both callbacks, to match the GUI convention; `event` was already right. `explore_mouse_move.m` needed none (`coords`, `left`, `top`, `zoom_rect_width`, `zoom_rect_height` are clear and snake_case). No global was renamed. `pixel_coords`, `top_left` and `bottom_right` were kept. The `frame` argument of `show_frame` was kept too: it is a generic one-word name that says what it is, and `depth_map` is a global in the neighbouring files, so reusing it for an argument would blur the two.
+
+**Formatting.** Spacing, 4-space indent and `[0, 0, 0]`-style bracket commas as in step 2; trailing whitespace removed, blank lines kept as block separators. `explore_click.m` ended without a final newline and `explore_mouse_move.m` and `show_frame.m` without a closing `end` for the function; the `end` was added to those two, which step 2 showed to be canon-neutral, and every file now ends in exactly one newline. The long `global` line and the `generate_frame` call in `explore_click.m` were broken with `...` and a 4-space hanging indent. All parentheses were kept. The missing semicolons at the two `min_depth = ...` lines in `explore_click.m` and the one on `explore_mouse_move()` in `show_frame.m` are left as found; they are Stage 2 items. The commented-out line keeps its `%code` form and still says `D`, per the step 2 decision. Files stay LF.
+
+**Line-length exceptions.** None: no line in the three files is over 100 characters.
+
+**Header content, as found.** The headers state current behaviour, including three quirks: in gpu mode `min_depth` is echoed to the command window (the missing semicolons); in cpu mode `explore_click` never assigns `min_depth`, so the `generate_frame` call fails (already B2.2); and `explore_mouse_move` passes the whole 2-by-3 `CurrentPoint` matrix to `pixel_to_complex` (new B2.22). `show_frame` documents that movie mode clears only the mouse-move callback (already B2.15).
+
+**Commented-out code.** One block in these files, `explore_click.m:54`, triaged as **superseded** in section 3.1.4, row T2. `explore_mouse_move.m` and `show_frame.m` have none. Nothing was deleted or edited.
+
+**New findings, recorded and not acted on.** 🟠 B2.22: the mouse-move readout takes the imaginary part from the wrong element of `CurrentPoint`, because the whole matrix is passed to `pixel_to_complex` and indexed linearly (display only; `explore_click` passes the right two elements). No new Stage 2 candidate (the missing semicolons were already in 0.2.2), no optimization, no organizational item.
+
+**Baseline.** HEAD (`c7636e8`), tree clean before the tranche. The three files were copied out with `git show HEAD:<path>` into a scratch directory outside the repo and each checked against its own copy. Rename maps, as `{new, old}`: `explore_click.m` `{'depth_sub','D_sub'}`; `explore_mouse_move.m` empty; `show_frame.m` `{'src','obj'}`. No new name occurs in the old file of its map.
+
+Verbatim checker output, MATLAB R2024a (24.1.0.2537033), from a scratch driver that calls `check_stage1(old, new, renames)` per file (columns are the result, the file, the size of its rename map), then `checkcode` message counts before → after, a negative control, and the golden replay:
+
+```
+1     explore_click.m              1 renames
+1     explore_mouse_move.m         0 renames
+1     show_frame.m                 1 renames
+check_stage1: 3 of 3 files pass
+checkcode explore_click.m: 3 -> 3
+checkcode explore_mouse_move.m: 1 -> 1
+checkcode show_frame.m: 2 -> 2
+negative control (empty map, explore_click): 0
+golden_harness replay: all 12 entries identical
+24.1.0.2537033 (R2024a)
+```
+
+Stage 1 changes no code, so no `checkcode` message could go away. The negative control shows the check is live: with an empty map, the `D_sub` → `depth_sub` edit is caught.
+
+</div>
+
+</details>
+
 </div>
 
 </details>
@@ -511,6 +554,7 @@ One row per block, added as each stage 1 tranche reaches the file it's in. Fille
 | block | file:lines | tranche | what the surrounding code says it was for | verdict |
 |---|---|---|---|---|
 | T1 | `generate_frame.m:52` (was L22), 1 line: `%[X,Y]=meshgrid(linspace(mp(left),mp(right),resolution(1)),linspace(mp(top),mp(bottom),resolution(2)));` | 0.1.2 | The same CPU grid as the live `meshgrid` line directly above it, with every bound wrapped in `mp(...)`. The variable-precision block at the top of the function now converts `center` and `width` to `mp` whenever the width is below 1e-11, so at deep zoom `left`/`right`/`top`/`bottom` are already `mp` and the live line makes exactly the call this one would; above the threshold this line would force multiprecision where `double` suffices. It is the earlier always-`mp` form of the grid, replaced by the conditional conversion. | **superseded** — by the variable-precision block (`if log10(width) < -11 ... end`) at the top of `generate_frame` together with the live `meshgrid` line above it |
+| T2 | `explore_click.m:54`, 1 line: `%D=D*depth_levels/max(D(:))+1;` | 0.1.3 | `D` is the old name of `depth_map`. The line rescales the depths into the range 1 to depth_levels + 1 before drawing. The live code does not need that: `generate_frame` already limits iteration to `depth_levels` past the shallowest escape, and `show_frame` builds a colormap with one row per distinct value in the frame (black first, then `hot`), so the colour index follows the data and no normalisation step is wanted. The line is the earlier, fixed-range way of mapping depths to colours. | **superseded** — by the per-distinct-value colormap in `show_frame` (`colormap([0, 0, 0; colormap(hot(numel(unique(frame(:))) - 1))])`) together with the adaptive cap in `generate_frame` |
 
 </div>
 
