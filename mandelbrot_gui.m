@@ -39,10 +39,11 @@ function mandelbrot_gui
 %                        round(movie_seconds * 30) frames, the first width wide, each one
 %                        after it the same fraction of the one before, the last
 %                        10^zoom_exponent times narrower than the first (MOVIE_WIDTHS).
-%                        It renders them in a parfor loop and writes them to movie.mp4
-%                        in the current folder at 30 frames per second. Without the
-%                        Parallel Computing Toolbox the parfor loop still runs, one frame
-%                        after another in the client.
+%                        WRITE_MOVIE renders them in parfor loops and writes them to
+%                        movie.mp4 in the current folder at 30 frames per second, a block
+%                        of frames at a time, so a long movie never has to fit in memory
+%                        whole (B2.29). Without the Parallel Computing Toolbox the parfor
+%                        loops still run, one frame after another in the client.
 %     Colours            set_color_mode sets log_colour from the selected button, 1 (log
 %                        scale) for bright and 0 for smooth, and redraws the current
 %                        frame.
@@ -93,8 +94,8 @@ function mandelbrot_gui
 %                        of the one before, a zoom of about a quarter of a decade a
 %                        second. A movie time must give GO! at least 2 frames, so it must
 %                        be 0.05 s or more. Each frame costs about as much as a redraw,
-%                        and GO! holds every frame in memory until it writes the movie,
-%                        so a long movie is slow and can run out of memory (B2.29).
+%                        so a long movie is slow; it is written a block of frames at a
+%                        time, so its length does not limit it by memory (B2.29).
 %     GPU checkbox       set_gpu_mode sets computation_mode to 'gpu' when ticked and to
 %                        'cpu' when cleared, and redraws the current view if the mode
 %                        changed. Both modes draw the same frame. Ticked while canUseGPU()
@@ -173,7 +174,7 @@ function mandelbrot_gui
 %   movie_seconds     the movie's length, seconds, 2 at start; read by GO!
 %
 % See also MANDELBROT, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
-%          FORMAT_COORDINATE, ESCAPE_COLORMAP, COLOUR_SCALE, MOVIE_WIDTHS
+%          FORMAT_COORDINATE, ESCAPE_COLORMAP, COLOUR_SCALE, MOVIE_WIDTHS, WRITE_MOVIE
 
     %%% Turn off default figure menu properties %%%
     % Mandelbrot set explorer
@@ -486,20 +487,13 @@ function mandelbrot_gui
         widths = movie_widths(width, getappdata(fig, 'zoom_exponent'), ...
             getappdata(fig, 'movie_seconds'), movie_frame_rate);
 
-        search_cap = getappdata(fig, 'max_search_depth');  % read once, outside parfor
+        render_frame = movie_frame_renderer(widths, movie_center, resolution, ...
+            depth_levels, log_colour, computation_mode, ...
+            getappdata(fig, 'max_search_depth'), cmap);
 
-        video = VideoWriter('movie', 'MPEG-4');
-        video.FrameRate = movie_frame_rate;
-        open(video);
         tic
-        parfor zoom_iter = 1:numel(widths)
-            frames(zoom_iter) = im2frame(depth_to_rgb(generate_frame( ...
-                widths(zoom_iter), movie_center, resolution, depth_levels, ...
-                log_colour, computation_mode, [], search_cap), cmap));
-        end
+        write_movie('movie', movie_frame_rate, numel(widths), render_frame);  % B2.29
         toc;
-        writeVideo(video, frames)
-        close(video);
     end
 
     % Centre real-part box, movie mode: store the typed value in x_center, if it is valid.
@@ -683,6 +677,36 @@ function mandelbrot_gui
             extent = max(extent, box(1:2) + box(3:4) - 1);
         end
     end
+end
+
+function render_frame = movie_frame_renderer(widths, movie_center, resolution, ...
+    depth_levels, log_colour, computation_mode, search_cap, cmap)
+% MOVIE_FRAME_RENDERER  GO!'s frame k, as a function of k, for WRITE_MOVIE's parfor loops.
+%   render_frame = movie_frame_renderer(widths, movie_center, resolution, depth_levels, ...
+%       log_colour, computation_mode, search_cap, cmap)
+%
+%   Frame k is GENERATE_FRAME's frame of width widths(k) at movie_center, coloured by
+%   DEPTH_TO_RGB with cmap, one colormap for the whole movie. The handle is made here,
+%   in a local function rather than in GO!'s nested callback, so that it holds only
+%   these values, copied when it is made, and not the GUI's workspace, which would
+%   otherwise go to every parfor worker with it.
+%
+% Inputs
+%   widths            1-by-n_frames frame widths, complex-plane units (MOVIE_WIDTHS)
+%   movie_center      the movie's centre, complex scalar, complex-plane units
+%   resolution        frame size [width height], pixels
+%   depth_levels      how far past the shallowest escape to keep iterating, iterations
+%   log_colour        logical; if true, depths are coloured on a log scale
+%   computation_mode  'cpu' or 'gpu'
+%   search_cap        hard cap on the search for the shallowest escape, step index, or
+%                     empty for GENERATE_FRAME's default
+%   cmap              n-by-3 RGB colormap for the escapes
+% Output
+%   render_frame      function handle, k -> the RGB image of frame k, resolution(2) by
+%                     resolution(1) by 3
+
+    render_frame = @(k) depth_to_rgb(generate_frame(widths(k), movie_center, resolution, ...
+        depth_levels, log_colour, computation_mode, [], search_cap), cmap);
 end
 
 function value = read_center_part(box, previous, part_name)

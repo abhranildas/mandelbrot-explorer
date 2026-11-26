@@ -6,14 +6,15 @@
 %   interactive exploring or renders a zoom movie. In 'explore' mode it draws the frame
 %   at initial_width with show_frame, which installs explore_click (left click zooms in
 %   by zoom_rect_frac, right click zooms out) and explore_mouse_move as the figure's mouse
-%   callbacks. In 'movie' mode it hides the figure, renders n_zooms frames in a parfor
-%   loop, each zoom_frac times the width of the one before, starting from initial_width,
-%   and writes them to movie.mp4 in the current folder at 30 frames per second. Each
-%   frame is coloured on its own, as show_frame would draw it in explore mode: with
-%   depth_to_rgb through hot(n), n from COLOUR_SCALE, one row per escape depth, and the
-%   interior black. It prints the elapsed time at the end, and opens a waitbar
-%   that is never advanced. Without the Parallel Computing Toolbox the parfor loop still
-%   runs, one frame after another in the client. Every frame after the first is
+%   callbacks. In 'movie' mode it hides the figure and, with WRITE_MOVIE, renders n_zooms
+%   frames in parfor loops, each zoom_frac times the width of the one before, starting
+%   from initial_width, and writes them to movie.mp4 in the current folder at 30 frames
+%   per second, a block of frames at a time, so the movie is never in memory whole
+%   (B2.29). Each frame is coloured on its own, as show_frame would draw it in explore
+%   mode: with depth_to_rgb through hot(n), n from COLOUR_SCALE, one row per escape
+%   depth, and the interior black. It prints the elapsed time at the end, and opens a
+%   waitbar that is never advanced. Without the Parallel Computing Toolbox the parfor
+%   loops still run, one frame after another in the client. Every frame after the first is
 %   narrower than 1e-11, so without the Advanpix toolbox it is computed in double and
 %   pixelates, with one warning per parfor worker (USE_MULTIPRECISION).
 %
@@ -44,7 +45,8 @@
 %   (show_frame also writes the globals cmap and depth_map in explore mode; the script
 %   reads neither, and explore_click reads depth_map)
 %
-% See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE
+% See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
+%          WRITE_MOVIE
 
 clear variables
 
@@ -79,22 +81,20 @@ elseif strcmp(app_mode, 'movie')
     zoom_frac = 10^(-15 / 1800);
     n_zooms = 50;
 
-    video = VideoWriter('movie', 'MPEG-4');
-    video.FrameRate = 30;
-    open(video);
     progress_bar = waitbar(0, 'Creating movie...');
+    % frame zoom_iter, coloured as show_frame colours it in explore mode: hot(n), n from
+    % colour_scale, one row per escape depth, and the interior black (depth_to_rgb's
+    % default)
+    colour_frame = @(frame) depth_to_rgb(frame, hot(colour_scale(frame)));
+    render_frame = @(zoom_iter) colour_frame(generate_frame( ...
+        zoom_frac^(zoom_iter - 1) * initial_width, center, resolution, depth_levels, ...
+        log_colour, computation_mode));
+    % T5, left for O2.7: the progress lines that sat in the frame loop, which is now in
+    % write_movie (B2.29)
+    %disp(frames_written)
+    %waitbar(frames_written/n_zooms)
     tic
-    parfor zoom_iter = 1:n_zooms
-        frame = generate_frame(zoom_frac^(zoom_iter - 1) * initial_width, center, ...
-            resolution, depth_levels, log_colour, computation_mode);
-        % coloured as show_frame colours it in explore mode: hot(n), n from colour_scale,
-        % one row per escape depth, and the interior black (depth_to_rgb's default)
-        frames(zoom_iter) = im2frame(depth_to_rgb(frame, hot(colour_scale(frame))));
-        %disp(frames_written)
-        %waitbar(frames_written/n_zooms)
-    end
+    write_movie('movie', 30, n_zooms, render_frame);  % rendered and written in blocks
     toc  % no semicolon on purpose: prints the elapsed time
-    writeVideo(video, frames)
-    close(video);
     close(progress_bar)
 end

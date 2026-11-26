@@ -15,7 +15,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   writes movie.mp4 there; its parfor loop opens a parallel pool if there is none, and
 %   the test closes that pool again. That test checks that GO! leaves the view alone
 %   and that the movie is centred on the typed centre; the frame widths GO! takes from
-%   the zoom level and movie time are tested by TEST_MOVIE_WIDTHS. The
+%   the zoom level and movie time are tested by TEST_MOVIE_WIDTHS, and its writing in
+%   blocks by TEST_WRITE_MOVIE. The
 %   GPU checkbox's tick is tested only where canUseGPU() is true; its disabled state is
 %   tested everywhere, by putting a temporary canUseGPU that returns false first on the
 %   path. Whether the screen can hold a resolution menu entry's frame one pixel per pixel
@@ -23,7 +24,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   warning or a scaled-down one with mandelbrot_gui:frame_exceeds_screen, and checks
 %   the layout either way.
 %
-% See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS, MANDELBROT_TEST_CASE
+% See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS, TEST_WRITE_MOVIE,
+%          MANDELBROT_TEST_CASE
 
     methods (Test)
         function colour_buttons_set_log_colour_and_redraw(test_case)

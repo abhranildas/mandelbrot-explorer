@@ -1,0 +1,102 @@
+classdef test_write_movie < mandelbrot_test_case
+% TEST_WRITE_MOVIE  Tests for WRITE_MOVIE and MOVIE_CHUNKS, the movie written in blocks.
+%   results = runtests('tests/test_write_movie.m')
+%
+%   MOVIE_CHUNKS must cut frames 1 to n_frames into consecutive blocks of at most
+%   chunk_size frames, every frame in exactly one block, in order. WRITE_MOVIE must write
+%   every frame once, in order, across blocks, whatever the block size, including a short
+%   last block, and give the same movie for any block size; and it must close the file
+%   when a frame fails, leaving the blocks written before it (B2.29). Its movies are
+%   small synthetic ones, 64 by 48 pixels, made of builtins only, so the frames need no
+%   repo function on the parfor workers; they are written in a temporary folder. Their
+%   parfor loops open a parallel pool if there is none, and the class closes that pool
+%   again when it ends.
+%
+% See also WRITE_MOVIE, MOVIE_CHUNKS, TEST_MANDELBROT_GUI, MANDELBROT_TEST_CASE
+
+    methods (TestClassSetup)
+        function close_any_pool_this_class_opens(test_case)
+            if ~isempty(ver('parallel')) && isempty(gcp('nocreate'))
+                test_case.addTeardown(@() delete(gcp('nocreate')));
+            end
+        end
+    end
+
+    methods (Test)
+        function chunks_cover_every_frame_once_in_order(test_case)
+            % {n_frames, chunk_size, expected bounds}
+            cases = {10, 3, [1, 3; 4, 6; 7, 9; 10, 10]; 9, 3, [1, 3; 4, 6; 7, 9]; ...
+                1, 40, [1, 1]; 40, 40, [1, 40]; 41, 40, [1, 40; 41, 41]; ...
+                5, 1, [(1:5)', (1:5)']; 0, 4, zeros(0, 2)};
+            for k = 1:size(cases, 1)
+                [n_frames, chunk_size, expected] = cases{k, :};
+                label = sprintf('%d frames in blocks of %d', n_frames, chunk_size);
+                bounds = movie_chunks(n_frames, chunk_size);
+                test_case.verifyEqual(bounds, expected, label);
+                covered = arrayfun(@(row) bounds(row, 1):bounds(row, 2), ...
+                    1:size(bounds, 1), 'UniformOutput', false);
+                test_case.verifyEqual([zeros(1, 0), covered{:}], 1:n_frames, label);
+            end
+        end
+
+        function chunks_refuse_bad_counts(test_case)
+            for setting = {-1, 3; 2.5, 3; 10, 0; 10, 1.5; 10, Inf; NaN, 3; [1, 2], 3}'
+                [n_frames, chunk_size] = setting{:};
+                test_case.verifyError(@() movie_chunks(n_frames, chunk_size), ...
+                    'movie_chunks:invalid_input', ...
+                    sprintf('%s frames in blocks of %s', mat2str(n_frames), ...
+                    mat2str(chunk_size)));
+            end
+        end
+
+        function frames_are_written_in_order_across_blocks(test_case)
+            needs_mpeg4(test_case);
+            % frame k is flat grey, level 20 * k, so its decoded mean names it
+            render_frame = @(k) repmat(uint8(20 * k), 48, 64, 3);
+            for chunk_size = {3, []}  % blocks of 3, 3, 3 and 1; and the default
+                write_movie('ordered', 30, 10, render_frame, chunk_size{1});
+                movie = read(VideoReader('ordered.mp4'));
+                label = sprintf('chunk size %s', mat2str(chunk_size{1}));
+                test_case.assertSize(movie, [48, 64, 3, 10], label);
+                levels = squeeze(mean(double(movie), [1, 2, 3]))' / 20;
+                test_case.verifyEqual(round(levels), 1:10, label);
+                test_case.verifyLessThan(abs(levels - (1:10)), 0.1, label);
+                delete('ordered.mp4');
+            end
+        end
+
+        function block_size_does_not_change_the_movie(test_case)
+            needs_mpeg4(test_case);
+            % a pattern that moves from frame to frame, so the encoder has work to do
+            render_frame = @(k) repmat(uint8(mod((1:48)' + 2 * (1:64) + 7 * k, 256)), ...
+                1, 1, 3);
+            write_movie('blocks', 30, 10, render_frame, 3);
+            write_movie('whole', 30, 10, render_frame, 10);
+            in_blocks = read(VideoReader('blocks.mp4'));
+            whole = read(VideoReader('whole.mp4'));
+            test_case.verifySize(in_blocks, [48, 64, 3, 10], 'frames written in blocks');
+            test_case.verifyEqual(in_blocks, whole, ...
+                'blocks of 3 decode exactly as one block of all 10');
+        end
+
+        function a_failed_frame_closes_the_file(test_case)
+            needs_mpeg4(test_case);
+            % frame 5 has 4 colour planes, which IM2FRAME refuses
+            render_frame = @(k) repmat(uint8(20 * k), 48, 64, 3 + (k == 5));
+            test_case.verifyError(@() write_movie('failed', 30, 10, render_frame, 3), ...
+                ?MException, 'a bad frame 5 stops the movie');
+            test_case.verifyEqual(VideoReader('failed.mp4').NumFrames, 3, ...
+                'the file is closed, with the first block, frames 1 to 3');
+            delete('failed.mp4');
+            test_case.verifyFalse(isfile('failed.mp4'), 'the closed file can be deleted');
+        end
+    end
+end
+
+function needs_mpeg4(test_case)
+% NEEDS_MPEG4  Skip the test where VideoWriter has no MPEG-4 profile, and write its movies
+%   in a temporary folder that is deleted afterwards.
+    test_case.assumeTrue(any(strcmp({VideoWriter.getProfiles().Name}, 'MPEG-4')), ...
+        'no MPEG-4 profile for VideoWriter here (B3.2)');
+    test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+end
