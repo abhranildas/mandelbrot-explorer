@@ -632,9 +632,16 @@ function mandelbrot_gui
     % control row along its bottom stays in view. If the work area cannot hold the frame
     % and the row, the frame is shown scaled down to fit above the row, its aspect ratio
     % kept, and a warning says so.
+    % The axes are placed from the figure size asked for, never from a size read back
+    % after the resize (B2.33). The first figure MATLAB shows in a session is sized with
+    % assumed borders, and once the window system has drawn it, MATLAB keeps its outer
+    % edge and reads its inside up to 8 by 5 pixels smaller for a moment before giving it
+    % the size asked for again. A size read back then would leave the frame that much too
+    % small, and warn that it does not fit.
     function fit_figure_to_frame()
         row = control_extent();  % width and height of the control row, pixels
 
+        drawnow  % a window just shown takes on its real borders before they are measured
         fig.Units = 'pixels';
         window = fig.Position;  % inside the window's borders and title bar
         outer = fig.OuterPosition;
@@ -643,22 +650,17 @@ function mandelbrot_gui
         screen = screen_work_area();
         % the largest frame that fits, above the row, inside the borders
         room = screen(3:4) - border_low - border_high - [0, row(2)];
-        scale = min([1, room ./ resolution]);
-        figure_size = [max(round(scale * resolution(1)), row(1)), ...
-            round(scale * resolution(2)) + row(2)];
+        shown = round(min([1, room ./ resolution]) * resolution);
+        figure_size = [max(shown(1), row(1)), shown(2) + row(2)];
         corner = [window(1), window(2) + window(4) - figure_size(2)];  % same top-left
         lowest = screen(1:2) + border_low;
         highest = screen(1:2) + screen(3:4) - border_high - figure_size;
         fig.Position = [max(min(corner, highest), lowest), figure_size];
-        drawnow
-        window = fig.Position;  % what the window system allowed
-        above_row = window(3:4) - [0, row(2)];  % the room for the frame
-        scale = min([scale, above_row ./ resolution]);
-        shown = min(round(scale * resolution), above_row);
 
-        frame_axes.Units = 'pixels';
-        frame_axes.Position = [floor((above_row - shown) / 2) + [1, row(2) + 1], shown];
+        % centred across, directly above the row, as fractions of the figure asked for
         frame_axes.Units = 'normalized';
+        frame_axes.Position = [floor((figure_size(1) - shown(1)) / 2), row(2), shown] ...
+            ./ [figure_size, figure_size];
         fig.Units = 'normalized';
         if any(shown < resolution)
             warning('mandelbrot_gui:frame_exceeds_screen', ...

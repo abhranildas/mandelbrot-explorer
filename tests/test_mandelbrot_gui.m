@@ -3,7 +3,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   results = runtests('tests/test_mandelbrot_gui.m')
 %
 %   Each test launches mandelbrot_gui itself, since its callbacks are nested functions
-%   that only the GUI can reach, and hides its figure straight away. The launch must open
+%   that only the GUI can reach, and hides its figure straight away, except the one that
+%   needs a SizeChangedFcn called, which shows it again (B2.33). The launch must open
 %   exactly one figure, undocked whatever the root default WindowStyle (B2.12), and
 %   sized to hold the frame, resolution pixels, above the control row (B2.27). The
 %   row's layout is checked by each control's text Extent and by overlaps in figure
@@ -259,6 +260,34 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(menu.Value, launch_entry, 'the menu reverted');
             test_case.verifyEqual(resolution, sscanf(labels{launch_entry}, '%dx%d')', ...
                 'resolution kept');
+        end
+
+        function resolution_entry_survives_a_window_still_settling(test_case)
+            % The first figure MATLAB shows in a session, once the window system has
+            % drawn it, reads up to 8 by 5 pixels smaller than asked for a moment, its
+            % outer edge kept, and then takes the size asked for again. A resolution
+            % entry chosen then must lay the figure out exactly as at any other time, with
+            % no warning it would not otherwise give (B2.33). A test session has already
+            % shown figures, so the moment is made here, by a one-shot SizeChangedFcn,
+            % which MATLAB calls only for a visible figure, so this test shows its own.
+            fig = start_gui(test_case);
+            fig.Visible = 'on';
+            drawnow
+            menu = find_control(fig, 'set_resolution');
+            launch_entry = menu.Value;
+            for k = 1:numel(menu.String)
+                label = menu.String{k};
+                [plain_warning, plain_axes] = choose_entry(fig, menu, launch_entry, k, false);
+                [settling_warning, settling_axes, asked] = choose_entry(fig, menu, ...
+                    launch_entry, k, true);
+                if k ~= launch_entry
+                    test_case.verifyNotEmpty(asked, [label, ': the window read smaller']);
+                end
+                test_case.verifyEqual(settling_warning, plain_warning, ...
+                    [label, ': the same warning, or none, while the window settles']);
+                test_case.verifyEqual(settling_axes, plain_axes, 'AbsTol', 1e-6, ...
+                    [label, ': the same axes, pixels, once the window has settled']);
+            end
         end
 
         function mode_switch_keeps_the_view_and_movie_clicks_do_not_zoom(test_case)
@@ -613,6 +642,52 @@ function warning_id = fire_capturing_warning(fig, control)
     lastwarn('', '');
     evalc('callback(control, [])');
     [~, warning_id] = lastwarn;
+end
+
+function [warning_id, shown, asked] = choose_entry(fig, menu, launch_entry, entry, settling)
+% CHOOSE_ENTRY  Go back to the launch entry, then choose entry from the resolution menu,
+%   and return the warning it gave ('' if none) and the axes' pixel position once the
+%   window has settled. If settling is true, the window reads 8 by 5 pixels smaller than
+%   asked as soon as it is resized, as the first figure of a session does (B2.33), and
+%   is given back the position asked after the callback has returned; asked returns that
+%   position, and is empty if the figure was not resized. The figure must be visible,
+%   or MATLAB does not call its SizeChangedFcn.
+    menu.Value = launch_entry;
+    fire_capturing_warning(fig, menu);
+    drawnow
+    menu.Value = entry;
+    asked = [];
+    if settling
+        setappdata(fig, 'asked_position', []);
+        fig.SizeChangedFcn = @read_smaller_once;
+    end
+    warning_id = fire_capturing_warning(fig, menu);
+    drawnow  % the resize reaches the window, now if not before
+    if settling
+        fig.SizeChangedFcn = '';
+        asked = getappdata(fig, 'asked_position');
+        rmappdata(fig, 'asked_position');
+        if ~isempty(asked)
+            units = fig.Units;
+            fig.Units = 'pixels';
+            fig.Position = asked;  % the size asked for, again
+            fig.Units = units;
+            drawnow
+        end
+    end
+    shown = getpixelposition(fig.CurrentAxes);
+end
+
+function read_smaller_once(fig, ~)
+% READ_SMALLER_ONCE  SizeChangedFcn: keep the position the figure was asked for, and make
+%   it read 4 pixels in from its left and bottom edges and 8 by 5 pixels smaller, the
+%   inside of a window MATLAB had sized with borders 4 pixels too thin (B2.33). Once.
+    fig.SizeChangedFcn = '';
+    units = fig.Units;
+    fig.Units = 'pixels';
+    setappdata(fig, 'asked_position', fig.Position);
+    fig.Position = fig.Position + [4, 4, -8, -5];
+    fig.Units = units;
 end
 
 function verify_frame_fits_figure(test_case, fig, label, warning_id)
