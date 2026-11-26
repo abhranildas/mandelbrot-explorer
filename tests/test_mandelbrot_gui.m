@@ -244,6 +244,61 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'resolution kept');
         end
 
+        function mode_switch_keeps_the_view_and_movie_clicks_do_not_zoom(test_case)
+            % Movie mode takes away both mouse callbacks and the zoom rectangle, so a
+            % click cannot zoom; Explore comes back at the same view, with both (B2.15).
+            global center width zoom_rect zoom_rect_size
+            fig = start_gui(test_case);
+            group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
+            check_click_zooms(test_case, fig, 'first click');
+            check_click_zooms(test_case, fig, 'second click');
+            view_center = center;
+            view_width = width;
+            view_frame = drawn_frame(test_case, fig);
+
+            select_button(fig, group, 'Movie');
+            colours = findall(fig, 'Type', 'uibuttongroup', 'Title', 'Colours');
+            for step = {'Movie', 'smooth', 'bright'}
+                if ~strcmp(step{1}, 'Movie')
+                    select_button(fig, colours, step{1});  % a redraw in movie mode
+                end
+                label = ['Movie, after ', step{1}];
+                test_case.verifyEmpty(fig.WindowButtonDownFcn, [label, ': button-down callback']);
+                test_case.verifyEmpty(fig.WindowButtonMotionFcn, [label, ': motion callback']);
+                test_case.verifyEmpty(findall(fig.CurrentAxes, 'Type', 'rectangle'), ...
+                    [label, ': a zoom rectangle on the frame']);
+            end
+            test_case.verifyEqual(center, view_center, 'Movie: centre kept');
+            test_case.verifyEqual(width, view_width, 'Movie: width kept');
+            test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
+                'Movie: the same frame');
+
+            select_button(fig, group, 'Explore');
+            % let the centre boxes finish turning back into text, which Java does later;
+            % closing the figure before then prints a Java NullPointerException
+            drawnow
+            test_case.verifyEqual(center, view_center, 'Explore: centre kept');
+            test_case.verifyEqual(width, view_width, 'Explore: width kept');
+            test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
+                'Explore: the same frame');
+            test_case.verifyNotEmpty(fig.WindowButtonDownFcn, 'Explore: button-down callback');
+            test_case.verifyNotEmpty(fig.WindowButtonMotionFcn, 'Explore: motion callback');
+            test_case.verifyEqual(findall(fig.CurrentAxes, 'Type', 'rectangle'), zoom_rect, ...
+                'Explore: one zoom rectangle, the global zoom_rect');
+
+            % the rectangle follows a mouse move 70% across, 20% down the frame
+            window = getpixelposition(fig);
+            shown = getpixelposition(fig.CurrentAxes);
+            fig.CurrentPoint = (shown(1:2) - 1 + [0.7, 0.8] .* shown(3:4)) ./ window(3:4);
+            callback = fig.WindowButtonMotionFcn;
+            callback(fig, []);
+            pixel = fig.CurrentAxes.CurrentPoint(1, 1:2);
+            test_case.verifyEqual(zoom_rect.Position, ...
+                [pixel - zoom_rect_size / 2, zoom_rect_size], 'AbsTol', 1e-9, ...
+                'Explore: the rectangle follows the pointer');
+            check_click_zooms(test_case, fig, 'Explore again');
+        end
+
         function gpu_checkbox_switches_computation_mode(test_case)
             % ticked: 'gpu', the same frame as on the CPU; cleared: 'cpu' (B2.13)
             global computation_mode

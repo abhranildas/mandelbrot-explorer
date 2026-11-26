@@ -13,15 +13,19 @@ function mandelbrot_gui
 %
 %   The controls, and what their nested callbacks below do as written:
 %     Explore / Movie    set_app_mode switches app_mode. Explore turns the two centre
-%                        boxes back into readouts and redraws at initial_width. Movie
-%                        turns them into edit boxes, sets x_center and y_center to the
-%                        current centre and shows them in full in the boxes, shows GO!,
-%                        the zoom-level and movie-time boxes, and redraws the current
-%                        frame. A number typed in a box and entered is stored in x_center
-%                        or y_center by enter_x_callback or enter_y_callback if it is a
-%                        finite real number; anything else is refused with a warning
-%                        (mandelbrot_gui:invalid_center), and the box goes back to the
-%                        stored value.
+%                        boxes back into readouts and redraws the current view, at the
+%                        width and centre it had, so the zoom rectangle follows the
+%                        pointer and clicks zoom again from where they left off (B2.15);
+%                        if GO! was pressed, that centre is the movie's. Movie turns
+%                        them into edit boxes, sets x_center and y_center to the current
+%                        centre and shows them in full in the boxes, shows GO!, the
+%                        zoom-level and movie-time boxes, and redraws the current frame,
+%                        which leaves no zoom rectangle and no mouse callback, so a click
+%                        does not zoom (SHOW_FRAME). A number typed in a box and entered
+%                        is stored in x_center or y_center by enter_x_callback or
+%                        enter_y_callback if it is a finite real number; anything else is
+%                        refused with a warning (mandelbrot_gui:invalid_center), and the
+%                        box goes back to the stored value.
 %     GO!                go_button_callback renders 50 frames zooming in on
 %                        complex(x_center, y_center) from initial_width (a part that is
 %                        empty or not a finite real number is taken from center), each
@@ -100,8 +104,8 @@ function mandelbrot_gui
 %   center            written: frame centre, complex-plane units; GO! sets the movie centre
 %   location          written: equal to center at start; read on switching to explore mode,
 %                     for the real-part readout
-%   width             written: frame width, complex-plane units, initial_width at start
-%                     and on every switch to explore mode
+%   width             written: frame width, complex-plane units, initial_width at start;
+%                     kept on a switch of mode
 %   depth_levels      written: how far past the shallowest escape to keep iterating,
 %                     iterations, 50 at start; the colour-levels box writes it
 %   cmap              written: hot(depth_levels), n-by-3 RGB, the escapes' colormap
@@ -387,8 +391,7 @@ function mandelbrot_gui
                     width / max(resolution(1) - 1, 1));
                 %%%%%% mandelbrot.m code %%%%%%
                 zoom_rect_size = zoom_rect_frac * resolution;
-                width = initial_width;
-                draw_current_frame()
+                draw_current_frame()  % the same view: width and centre are kept (B2.15)
             case 'Movie'
                 app_mode = 'movie';
                 set_center_text.Visible = 'on';

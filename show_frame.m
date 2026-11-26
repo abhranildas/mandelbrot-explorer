@@ -21,8 +21,11 @@ function show_frame(frame)
 %
 %   In 'explore' mode it also creates a zero-size zoom rectangle, places it with
 %   explore_mouse_move, and sets explore_mouse_move and explore_click as the figure's
-%   mouse-move and mouse-button-down callbacks. In 'movie' mode it only clears the
-%   mouse-move callback, leaving any button-down callback in place.
+%   mouse-move and mouse-button-down callbacks. In 'movie' mode it clears both, so the
+%   rectangle no longer follows the pointer and a click no longer zooms (B2.15), and it
+%   draws no zoom rectangle: imagesc has already deleted the previous one, so none is
+%   left on the frame, and the global zoom_rect is left holding that deleted handle,
+%   which only the cleared callbacks would use.
 %
 %   The zoom rectangle is a plain rectangle object (base MATLAB), drawn in the colour of
 %   the imrect it replaces, which needed the Image Processing Toolbox. It is only an
@@ -72,5 +75,6 @@ function show_frame(frame)
 
     elseif strcmp(app_mode, 'movie')
         set(gcf, 'WindowButtonMotionFcn', '');
+        set(gcf, 'WindowButtonDownFcn', '');  % a click in movie mode must not zoom
     end
 end
