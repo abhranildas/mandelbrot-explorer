@@ -51,7 +51,7 @@ Work continues around each of these; the item each one blocks stays open until i
 
 - [x] **0.2.0.** Extend the golden harness to cover every tranche that has a callable entry point.
 - [x] **0.2.1.** Compute core (same files as 0.1.2). Known candidates: the two `mp.Digits(...)` calls in `generate_frame.m`'s variable-precision block carry no `;` (reachable only with Advanpix installed, B2.4).
-- [ ] **0.2.2.** Explore-mode callbacks (same files as 0.1.3). Known candidates: missing semicolons at `explore_click.m:10` and `:12`.
+- [x] **0.2.2.** Explore-mode callbacks (same files as 0.1.3). Known candidates: missing semicolons at `explore_click.m:10` and `:12`.
 - [ ] **0.2.3.** User-facing drivers (same files as 0.1.4). Known candidates: `frames_written = frames_written + 1` inside both `parfor` loops prints to the console and is never read (`mandelbrot.m:93`, `mandelbrot_gui.m:347`) — an unused assignment, and also the only reduction variable in either loop.
 
 </div>
@@ -669,6 +669,41 @@ golden_harness replay: all 12 entries identical
 ```
 
 **New findings.** None; no new bug, optimization or organizational item.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">Step 2 — explore-mode callbacks</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Tranche 0.2.2: `explore_click.m`, `explore_mouse_move.m`, `show_frame.m`. None has a callable entry point without a live figure, so this tranche is verified by pattern check and canonical diff only; the golden replay below is a regression guard on the unchanged compute core, not evidence about these files.
+
+**Pattern 1, missing suppressing semicolons: two hits, both fixed.** `explore_click.m:41` and `:43`, the two `min_depth = ...` lines, gained a `;`. `min_depth` is read later (passed to `generate_frame`), so the print was debug output, not the file's only way to show a value. Checked and not targets: `show_frame.m:32`, `explore_mouse_move()` with no `;`, calls a function with no output, so it displays nothing; every other statement in the three files already ends in `;`. Because the print is gone, the `explore_click.m` help block no longer says it "echoes it to the command window" and the sentence was removed (a comment-only edit, invisible to `canon`). **Pattern 2, `find` to logical indexing: none found.** No `find(` in the three files. **Pattern 3, unpreallocated growth in a loop: none found.** None of the files contains a loop. **Pattern 4, unused assignments flagged by `checkcode`: none found.** The messages are one `GVMIS` per file (`explore_click.m:32`, `explore_mouse_move.m:24`, `show_frame.m:24`) and `IMRECT` at `show_frame.m:31`; no `NASGU`, and the two `NOPRT` messages at `explore_click.m:41` and `:43` (3 messages before, 1 after) are exactly pattern 1.
+
+**Canonical-diff evidence.** Baseline: HEAD (`64d0a5d`, the previous tranche's commit), each file copied out with `git show HEAD:<path>` into a scratch directory outside the repo. `explore_mouse_move.m` and `show_frame.m` have identical canonical forms. `explore_click.m` differs in exactly two lines, each a `;` insertion:
+
+```
+10c10
+<             min_depth = min( exp( depth_sub( : ) ) - 1 )
+---
+>             min_depth = min( exp( depth_sub( : ) ) - 1 );
+12c12
+<             min_depth = min( depth_sub( : ) )
+---
+>             min_depth = min( depth_sub( : ) );
+```
+
+**Golden output.** Verbatim, MATLAB R2024a (24.1.0.2537033):
+
+```
+golden_harness replay: all 12 entries identical
+24.1.0.2537033 (R2024a)
+```
+
+**New findings.** None.
 
 </div>
 
