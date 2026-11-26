@@ -3,11 +3,12 @@ function depth = escape_depth(x, y, max_depth, log_colour)
 %   depth = escape_depth(x, y, max_depth, log_colour)
 %
 %   Counts the steps before the complex value c = x + i*y jumps outside the circle of
-%   radius two on the complex plane. Each step maps z = z^2 + c, starting from z = c.
-%   The CPU path in GENERATE_FRAME starts from z = 0 instead, so for most points this
-%   kernel reports one iteration fewer than the CPU path does (bug B1.1, still open).
-%   Scalar operations only, so that GENERATE_FRAME can run it per pixel as a GPU
-%   arrayfun kernel.
+%   radius two on the complex plane. Each step maps z = z^2 + c, starting from z = 0,
+%   so step 0 tests z = c, exactly as the CPU path in GENERATE_FRAME counts: the same
+%   point gets the same step index on both paths. Scalar operations only, so that
+%   GENERATE_FRAME can run it per pixel as a GPU arrayfun kernel. For that reason z
+%   starts as complex(0, 0) rather than 0: GPU arrayfun will not let a variable change
+%   from real to complex inside the kernel.
 %
 % Inputs
 %   x           real part of c, complex-plane units
@@ -25,7 +26,7 @@ function depth = escape_depth(x, y, max_depth, log_colour)
 %   GPU demo; all it still shares with that demo is the Mandelbrot iteration itself.
 
     c = complex(x, y);
-    z = c;  % not 0: see B1.1 above
+    z = complex(0, 0);  % complex from the start, for GPU arrayfun
     depth = nan;  % stays NaN if the point never escapes
     iter = 0;
     while iter <= max_depth

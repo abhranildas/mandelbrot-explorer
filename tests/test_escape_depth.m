@@ -3,9 +3,8 @@ classdef test_escape_depth < mandelbrot_test_case
 %   results = runtests('tests/test_escape_depth.m')
 %
 %   Known points of the Mandelbrot iteration, checked against the kernel called
-%   directly with scalar arguments. The CPU path of GENERATE_FRAME starts each orbit at
-%   z = 0 and the kernel at z = c (B1.1), so every check that depends on the start is
-%   either written loosely enough to hold under both, or is pending B1.1.
+%   directly with scalar arguments. The kernel starts each orbit at z = 0 and counts
+%   steps from 0, like the CPU path of GENERATE_FRAME, so its counts are that path's.
 %
 % See also ESCAPE_DEPTH, TEST_GENERATE_FRAME, MANDELBROT_TEST_CASE
 
@@ -62,10 +61,8 @@ classdef test_escape_depth < mandelbrot_test_case
         end
 
         function one_escapes_at_step_two(test_case)
-            pending_bug(test_case, 'B1.1', ...
-                'escape_depth starts at z = 0 like the CPU path, so c = 1 escapes at step 2');
             % From z = 0: z1 = 1, z2 = 2 (not > 2), z3 = 5, so step index 2 counting from
-            % 0, as GENERATE_FRAME's CPU path reports it. From z = c today it is 1.
+            % 0, as GENERATE_FRAME's CPU path reports it.
             test_case.verifyEqual(escape_depth(1, 0, 100, false), 2);
         end
     end
