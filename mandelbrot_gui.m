@@ -367,7 +367,6 @@ function mandelbrot_gui
         elseif strcmp(get_color_mode, 'Smooth')
             log_colour = 0;
         end
-        display(get_color_mode);
     end
 
 %     function @set_zoom_level

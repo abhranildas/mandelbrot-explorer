@@ -73,7 +73,7 @@ Work continues around each of these; the item each one blocks stays open until i
 **To-do.**
 
 - [x] 🔴 **O1.1.** [`-mechanical`] Delete the dead and prototype files excluded from scope in section 2 (or move them to `archive/` if their history should stay visible): `simple_gui/` (the MathWorks GUIDE tutorial from 2002/2003, unrelated to this project); `mandelApp.m` + `.fig` and `mandelbrotApp.m` + `.fig` (broken GUIDE prototypes); `createColormapDropdown.m` (a standalone `surf(peaks)` snippet — fold colormap selection into the main app instead); `mandelbrot_parallel_test.m` (a benchmark copied from a MathWorks blog post — delete, or fix and move to `benchmarks/`). Clear win, and it dissolves B2.17–B2.20 and B3.3 outright.
-- [ ] 🔴 **O1.2.** [`-mechanical`] Remove the leftover `display(get_color_mode)` debug output at `mandelbrot_gui.m:372`, in `set_color_mode`. It is live code rather than commented-out code, so it is not covered by the Stage 1 triage.
+- [x] 🔴 **O1.2.** [`-mechanical`] Remove the leftover `display(get_color_mode)` debug output at `mandelbrot_gui.m:372`, in `set_color_mode`. It is live code rather than commented-out code, so it is not covered by the Stage 1 triage.
 - [ ] 🔴 **O1.3.** [`-mechanical`] Add a `LICENSE` file for the project, and settle the two pieces of third-party code still in use: `mat2im.m` is from File Exchange (Rob Campbell, 2009) — replace it with built-ins, `ind2rgb(im2uint8(rescale(D)), cmap)` or similar, at its two call sites (`mandelbrot.m:90`, `mandelbrot_gui.m:344`), which also dissolves B2.9; `escape_depth.m` is a modified MathWorks example ("Copyright 2011 The MathWorks") — rewrite it as the project's own ~10-line kernel. Output-changing: recapture the golden reference deliberately.
 - [ ] 🔴 **O1.4.** [`-mechanical`] Write a README (currently just `# Mandelbrot`): what the explorer does with a screenshot, how to launch it, the controls (left/right click, modes), the minimum MATLAB release, and required vs optional toolboxes (Parallel Computing, Advanpix `mp`) with what degrades without each. Depends on O2.1 for "how to launch it".
 - [ ] 🔴 **O1.5.** [`-mechanical`] Delete the commented-out blocks whose Stage 1 verdict is *superseded* or *scaffolding*, citing each row of section 3.1.4: T1 (`generate_frame.m`, the `%[X,Y]=meshgrid(...mp...)` line), T2 (`explore_click.m`, `%D=D*depth_levels/...`), T3 and T4 (`mandelbrot.m`, `%global location` and `%zoom_iter`), T6, T8, T9, T10 and T12 (`mandelbrot_gui.m`: the old `% global ...` line, the `DefaultFigureMenu`/`clear variables` lines, the colour-mode popup, the `enter_x`/`enter_y` edit boxes, `%zoom_iter`). Comment-only, so `check_stage1` with an empty map must still pass on every touched file. Leave T5, T7, T11, T13 and T14 for O2.8.
@@ -778,6 +778,30 @@ Grep before deleting: `git grep -n -I` over every tracked file, excluding this p
 `checkcode` over the 13 remaining `.m` files (9 at the root, 4 in `tools/`) produced no undefined-function or unresolved-name message.
 
 Closed by the deletion with no code change: B2.17, B2.18, B2.19, B2.20, B3.3.
+
+Golden replay (MATLAB R2024a), verbatim:
+
+```
+golden_harness replay: all 12 entries identical
+```
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">O1.2 — remove debug display</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Item O1.2: deleted the single statement `display(get_color_mode);` from the nested callback `set_color_mode` in `mandelbrot_gui.m`. Nothing else in the callback was touched; its other bugs (B2.6) stay for Stage 4. The file had no help text mentioning the display, so there was nothing to trim.
+
+Canonical diff (`canon` of `git show HEAD:mandelbrot_gui.m` copied outside the repo, versus `canon` of the new file), MATLAB R2024a, verbatim `diff old new`:
+
+```
+105d104
+<         display( get_color_mode );
+```
 
 Golden replay (MATLAB R2024a), verbatim:
 
