@@ -30,9 +30,9 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
     % variable precision
     if log10(width) < -11
         if log10(width) > -33
-            mp.Digits(34)  % optimized quad precision
+            mp.Digits(34);  % optimized quad precision
         else
-            mp.Digits(ceil(abs(log10(width))) + 3)  % truly variable precision
+            mp.Digits(ceil(abs(log10(width))) + 3);  % truly variable precision
         end
         center = mp(center);
         width = mp(width);

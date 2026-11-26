@@ -39,7 +39,7 @@ Work continues around each of these; the item each one blocks stays open until i
 </details>
 
 <details style="margin:0.7em 0 0.7em 1.5em">
-<summary><h3 style="display:inline; margin:0; font-size:1.05em">⬜ 0.2 · Stage 2 · Hygiene</h3></summary>
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">🚧 0.2 · Stage 2 · Hygiene</h3></summary>
 
 <div style="margin-left:1.5em">
 
@@ -49,8 +49,8 @@ Work continues around each of these; the item each one blocks stays open until i
 
 **To-do.**
 
-- [ ] **0.2.0.** Extend the golden harness to cover every tranche that has a callable entry point.
-- [ ] **0.2.1.** Compute core (same files as 0.1.2). Known candidates: the two `mp.Digits(...)` calls in `generate_frame.m`'s variable-precision block carry no `;` (reachable only with Advanpix installed, B2.4).
+- [x] **0.2.0.** Extend the golden harness to cover every tranche that has a callable entry point.
+- [x] **0.2.1.** Compute core (same files as 0.1.2). Known candidates: the two `mp.Digits(...)` calls in `generate_frame.m`'s variable-precision block carry no `;` (reachable only with Advanpix installed, B2.4).
 - [ ] **0.2.2.** Explore-mode callbacks (same files as 0.1.3). Known candidates: missing semicolons at `explore_click.m:10` and `:12`.
 - [ ] **0.2.3.** User-facing drivers (same files as 0.1.4). Known candidates: `frames_written = frames_written + 1` inside both `parfor` loops prints to the console and is never read (`mandelbrot.m:93`, `mandelbrot_gui.m:347`) — an unused assignment, and also the only reduction variable in either loop.
 
@@ -638,6 +638,41 @@ One row per block, added as each stage 1 tranche reaches the file it's in. Fille
 - `mandelbrot.m`, `mandelbrot_gui.m`, and the explore callbacks have no entry point that runs without a live figure, and every launch path is broken until Stage 4: pattern-check only, no runtime golden check (section 1).
 
 **Per-tranche work log:**
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">Step 1 — compute core</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Tranche 0.2.1: `generate_frame.m`, `escape_depth.m`, `pixel_to_complex.m`. Item 0.2.0 (extend the golden harness to every tranche with a callable entry point) is satisfied by the existing harness, which already covers exactly these three files; the other five files have no entry point that runs without a live figure (section 1), so it needed no change and is ticked here.
+
+**Pattern 1, missing suppressing semicolons: two hits, both fixed.** `generate_frame.m:33` and `:35`, the two `mp.Digits(...)` calls, gained a `;` in front of their trailing comment. Nothing else displays: every other statement in the three files already ends in `;`, and there is no `tic` / `toc` / output-less call. **Pattern 2, `find` to logical indexing: none found.** `find(` occurs in none of the three files; the loop already uses the logical mask `escaped`. **Pattern 3, unpreallocated growth in a loop: none found.** The CPU loop in `generate_frame.m` only shrinks `pixel_idx`, `z` and `c` (`x(escaped) = []`) and writes into the preallocated `depth_map`; `escape_depth.m` is scalar; `pixel_to_complex.m` has no loop. **Pattern 4, unused assignments flagged by `checkcode`: none found.** The messages are the three `NANMIN` at `generate_frame.m:63` (twice) and `:88`, and the `GVMIS` at `pixel_to_complex.m:21`, none an unused-assignment message (`NASGU`); `escape_depth.m` is clean. The unread `min_depth` input on the CPU path is documented in the header and is a signature matter (Stage 3), not an assignment.
+
+**Canonical-diff evidence.** Baseline: HEAD (`a1e7d18`), each file copied out with `git show HEAD:<path>` into a scratch directory outside the repo; `canon(old)` and `canon(new)` were written to files and compared with `diff`. `escape_depth.m` and `pixel_to_complex.m` have identical canonical forms. `generate_frame.m` differs in exactly two lines, each a `;` insertion:
+
+```
+4c4
+<             mp.Digits( 34 )
+---
+>             mp.Digits( 34 );
+6c6
+<             mp.Digits( ceil( abs( log10( width ) ) ) + 3 )
+---
+>             mp.Digits( ceil( abs( log10( width ) ) ) + 3 );
+```
+
+**Golden output.** The harness's frames are all wider than 1e-11, so none reaches the multiprecision block; the two edited lines are verified by the canonical diff above, not by runtime. Everything around them is unchanged. Verbatim, MATLAB R2024a (24.1.0.2537033):
+
+```
+golden_harness replay: all 12 entries identical
+24.1.0.2537033 (R2024a)
+```
+
+**New findings.** None; no new bug, optimization or organizational item.
+
+</div>
+
+</details>
 
 </div>
 
