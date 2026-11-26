@@ -307,6 +307,47 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             check_click_zooms(test_case, fig, 'Explore again');
         end
 
+        function explore_after_movie_restores_the_launch_controls(test_case)
+            % Movie shows its controls and makes the centre boxes editable; Explore must
+            % undo all of it, leaving every control as it was at launch (B2.23). The two
+            % readouts' text follows the pointer, so it is left out of the comparison.
+            global show_x_center show_y_center
+            fig = start_gui(test_case);
+            group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
+            controls = findall(fig, 'Type', 'uicontrol');
+            readouts = ismember(controls, [show_x_center, show_y_center]);
+            at_launch = control_states(controls, readouts);
+            labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
+            movie_only = [labelled('Set Center:'), labelled('10^ '), ...
+                find_control(fig, 'go_button_callback'), find_control(fig, 'set_zoom_level'), ...
+                find_control(fig, 'set_movie_time')];
+            position_label = labelled('Position:');
+            test_case.assertSize(movie_only, [1, 5], 'the five movie-only controls');
+            test_case.assertSize(position_label, [1, 1], 'one "Position:" label');
+            visible = @(controls) arrayfun(@(h) char(h.Visible), controls, 'UniformOutput', false);
+            test_case.verifyEqual(visible(movie_only), repmat({'off'}, 1, 5), ...
+                'launch: the movie-only controls hidden');
+            test_case.verifyEqual(char(position_label.Visible), 'on', 'launch: "Position:" shown');
+
+            select_button(fig, group, 'Movie');
+            in_movie = control_states(controls, readouts);
+            test_case.verifyEqual(visible(movie_only), repmat({'on'}, 1, 5), ...
+                'Movie: the movie-only controls shown');
+            test_case.verifyEqual(char(position_label.Visible), 'off', 'Movie: "Position:" hidden');
+            test_case.verifyEqual({show_x_center.Style, show_y_center.Style}, ...
+                {'edit', 'edit'}, 'Movie: the centre boxes are editable');
+            test_case.verifyNotEqual(in_movie, at_launch, 'Movie changes the controls');
+
+            select_button(fig, group, 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
+            again = control_states(controls, readouts);
+            for k = 1:numel(controls)
+                test_case.verifyEqual(again(k), at_launch(k), sprintf( ...
+                    'Explore after Movie: the %s at [%g %g] as at launch', ...
+                    controls(k).Style, controls(k).Position(1:2)));
+            end
+        end
+
         function gpu_checkbox_switches_computation_mode(test_case)
             % ticked: 'gpu', the same frame as on the CPU; cleared: 'cpu' (B2.13)
             global computation_mode
@@ -498,6 +539,24 @@ function control = find_control(fig, callback_name)
     control = controls(arrayfun(@(h) isa(h.Callback, 'function_handle') && ...
         endsWith(func2str(h.Callback), callback_name), controls));
     assert(isscalar(control), 'no single control calls %s', callback_name);
+end
+
+function states = control_states(controls, skip_string)
+% CONTROL_STATES  Each control's Visible, Style, Callback (as text) and String, with the
+%   String left empty where skip_string is true.
+    for k = numel(controls):-1:1
+        control = controls(k);
+        callback = control.Callback;
+        if isa(callback, 'function_handle')
+            callback = func2str(callback);
+        end
+        text = control.String;
+        if skip_string(k)
+            text = '';
+        end
+        states(k, 1) = struct('Visible', char(control.Visible), 'Style', control.Style, ...
+            'Callback', callback, 'String', {text});
+    end
 end
 
 function frame = drawn_frame(test_case, fig)

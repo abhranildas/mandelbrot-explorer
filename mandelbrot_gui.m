@@ -13,19 +13,23 @@ function mandelbrot_gui
 %
 %   The controls, and what their nested callbacks below do as written:
 %     Explore / Movie    set_app_mode switches app_mode. Explore turns the two centre
-%                        boxes back into readouts and redraws the current view, at the
-%                        width and centre it had, so the zoom rectangle follows the
-%                        pointer and clicks zoom again from where they left off (B2.15);
-%                        if GO! was pressed, that centre is the movie's. Movie turns
-%                        them into edit boxes, sets x_center and y_center to the current
-%                        centre and shows them in full in the boxes, shows GO!, the
-%                        zoom-level and movie-time boxes, and redraws the current frame,
-%                        which leaves no zoom rectangle and no mouse callback, so a click
-%                        does not zoom (SHOW_FRAME). A number typed in a box and entered
-%                        is stored in x_center or y_center by enter_x_callback or
-%                        enter_y_callback if it is a finite real number; anything else is
-%                        refused with a warning (mandelbrot_gui:invalid_center), and the
-%                        box goes back to the stored value.
+%                        boxes back into readouts, hides every control Movie shows, so
+%                        the controls are as they were at launch (B2.23), and redraws
+%                        the current view, at the width and centre it had, so the zoom
+%                        rectangle follows the pointer and clicks zoom again from where
+%                        they left off (B2.15); if GO! was pressed, that centre is the
+%                        movie's. Movie turns them into edit boxes, sets x_center and
+%                        y_center to the current centre and shows them in full in the
+%                        boxes, swaps the 'Position:' label for 'Set Center:', shows GO!,
+%                        the '10^' label and the zoom-level and movie-time boxes, all
+%                        hidden in explore mode (set_movie_controls), and redraws the
+%                        current frame, which leaves no zoom rectangle and no mouse
+%                        callback, so a click does not zoom (SHOW_FRAME). A number typed
+%                        in a box and entered is stored in x_center or y_center by
+%                        enter_x_callback or enter_y_callback if it is a finite real
+%                        number; anything else is refused with a warning
+%                        (mandelbrot_gui:invalid_center), and the box goes back to the
+%                        stored value.
 %     GO!                go_button_callback renders a movie zooming in on
 %                        complex(x_center, y_center) (a part that is empty or not a
 %                        finite real number is taken from center), from the view's width
@@ -239,7 +243,7 @@ function mandelbrot_gui
         'ForegroundColor', 'white', 'String', 'Set Center:');
 
     zoom_level_text = uicontrol(fig, ...
-        'Style', 'text', 'BackgroundColor', 'black', ...
+        'Visible', 'off', 'Style', 'text', 'BackgroundColor', 'black', ...
         'Position', [170, 10, 20, 15], 'FontWeight', 'bold', ...
         'ForegroundColor', 'white', 'String', '10^ ');
 
@@ -391,11 +395,7 @@ function mandelbrot_gui
         switch get(event.NewValue, 'String')
             case 'Explore'
                 app_mode = 'explore';
-                current_center_text.Visible = 'on';
-                set(uicontrol(show_x_center), 'Style', 'text');
-                set(uicontrol(show_y_center), 'Style', 'text');
-                set_center_text.Visible = 'off';
-                go_button.Visible = 'off';
+                set_movie_controls(false)
                 show_x_center.String = format_coordinate(real(location), ...
                     width / max(resolution(1) - 1, 1));
                 %%%%%% mandelbrot.m code %%%%%%
@@ -403,22 +403,34 @@ function mandelbrot_gui
                 draw_current_frame()  % the same view: width and centre are kept (B2.15)
             case 'Movie'
                 app_mode = 'movie';
-                set_center_text.Visible = 'on';
-                set(uicontrol(show_x_center), 'Style', 'edit');
-                set(uicontrol(show_y_center), 'Style', 'edit');
-                set(uicontrol(show_x_center), 'Callback', @enter_x_callback);
-                set(uicontrol(show_y_center), 'Callback', @enter_y_callback);
+                set_movie_controls(true)
                 % the movie centre starts as the view's, shown in full in the boxes
                 x_center = real(center);
                 y_center = imag(center);
                 set(show_x_center, 'String', format_coordinate(x_center));
                 set(show_y_center, 'String', format_coordinate(y_center));
-                go_button.Visible = 'on';
-                zoom_level.Visible = 'on';
-                movie_time.Visible = 'on';
-                current_center_text.Visible = 'off';
                 %%%%%% mandelbrot.m code %%%%%%
                 draw_current_frame()
+        end
+    end
+
+    % Show the movie controls and make the centre boxes editable (in_movie true), or hide
+    % them and turn the boxes back into readouts (false), leaving the controls as they
+    % are at launch (B2.23). The movie-only controls are the 'Set Center:' label, GO!,
+    % the '10^' label and the zoom-level and movie-time boxes; 'Position:' is shown only
+    % in explore mode.
+    function set_movie_controls(in_movie)
+        movie_only = [set_center_text, go_button, zoom_level_text, zoom_level, movie_time];
+        if in_movie
+            set(movie_only, 'Visible', 'on');
+            current_center_text.Visible = 'off';
+            set(uicontrol(show_x_center), 'Style', 'edit', 'Callback', @enter_x_callback);
+            set(uicontrol(show_y_center), 'Style', 'edit', 'Callback', @enter_y_callback);
+        else
+            set(movie_only, 'Visible', 'off');
+            current_center_text.Visible = 'on';
+            set(uicontrol(show_x_center), 'Style', 'text', 'Callback', '');
+            set(uicontrol(show_y_center), 'Style', 'text', 'Callback', '');
         end
     end
 
