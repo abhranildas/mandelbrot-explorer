@@ -8,17 +8,17 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   WindowStyle (B2.12). A control is driven by calling its callback the way MATLAB
 %   would, with a synthetic event, rather than by clicking it. Every global the GUI
 %   writes is restored, and every figure the launch opened is closed, when each test
-%   ends. GO! is never pressed: it would render 50 full-size frames (B2.16), open a
-%   parallel pool for its parfor loop, and write movie.mp4 to the current folder, so the
-%   movie centre, zoom level and movie time are tested up to what GO! reads. The GPU
-%   checkbox's tick is tested only where canUseGPU() is true; its disabled state is
-%   tested everywhere, by putting a temporary canUseGPU that returns false first on the
-%   path. Whether the screen can hold a resolution menu entry's frame one pixel per
-%   pixel depends on the screen, so for each entry the test accepts either a 1:1 frame
-%   with no warning or a scaled-down one with mandelbrot_gui:frame_exceeds_screen, and
-%   checks the layout either way.
+%   ends. GO! is never pressed: it would render full-size frames, open a parallel pool
+%   for its parfor loop, and write movie.mp4 to the current folder, so the movie centre,
+%   zoom level and movie time are tested up to what GO! reads, and the frame widths GO!
+%   takes from them by TEST_MOVIE_WIDTHS. The GPU checkbox's tick is tested only where
+%   canUseGPU() is true; its disabled state is tested everywhere, by putting a temporary
+%   canUseGPU that returns false first on the path. Whether the screen can hold a
+%   resolution menu entry's frame one pixel per pixel depends on the screen, so for each
+%   entry the test accepts either a 1:1 frame with no warning or a scaled-down one with
+%   mandelbrot_gui:frame_exceeds_screen, and checks the layout either way.
 %
-% See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, MANDELBROT_TEST_CASE
+% See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS, MANDELBROT_TEST_CASE
 
     methods (Test)
         function colour_buttons_set_log_colour_and_redraw(test_case)
@@ -179,18 +179,22 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function zoom_level_and_movie_time_boxes_store_valid_values(test_case)
-            % positive numbers are stored for GO! (B2.16); anything else is refused
+            % positive numbers are stored for GO! (B2.16); anything else is refused, and so
+            % is a movie time that gives fewer than 2 frames at 30 per second
             fig = start_gui(test_case);
             select_button(fig, findall(fig, 'Type', 'uibuttongroup', 'Title', ''), 'Movie');
-            boxes = {'set_zoom_level', 'zoom_exponent', 15, 'mandelbrot_gui:invalid_zoom_level';
-                'set_movie_time', 'movie_seconds', 60, 'mandelbrot_gui:invalid_movie_time'};
+            refused = {'abc', '0', '-2', 'Inf', 'NaN', ''};
+            boxes = {'set_zoom_level', 'zoom_exponent', 0.5, ...
+                'mandelbrot_gui:invalid_zoom_level', refused;
+                'set_movie_time', 'movie_seconds', 2, ...
+                'mandelbrot_gui:invalid_movie_time', [refused, {'0.04', '0.01'}]};
             for row = boxes'
-                [callback_name, setting, start, warning_id] = row{:};
+                [callback_name, setting, start, warning_id, bad_entries] = row{:};
                 box = find_control(fig, callback_name);
                 test_case.verifyEqual(char(box.Visible), 'on', [setting, ': box visible']);
                 test_case.verifyEqual(getappdata(fig, setting), start, [setting, ' at launch']);
                 test_case.verifyEqual(box.String, num2str(start), [setting, ': the box']);
-                for typed = {'abc', '0', '-2', 'Inf', 'NaN', ''}
+                for typed = bad_entries
                     enter_text(test_case, box, typed{1}, warning_id);
                     test_case.verifyEqual(getappdata(fig, setting), start, ...
                         sprintf('%s kept after "%s"', setting, typed{1}));
@@ -200,6 +204,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 enter_text(test_case, box, '12.5', '');
                 test_case.verifyEqual(getappdata(fig, setting), 12.5, [setting, ' after "12.5"']);
             end
+            % the shortest movie time taken: 0.05 s, 2 frames
+            enter_text(test_case, find_control(fig, 'set_movie_time'), '0.05', '');
+            test_case.verifyEqual(getappdata(fig, 'movie_seconds'), 0.05, ...
+                'movie_seconds after "0.05"');
         end
 
         function resolution_menu_resizes_and_redraws(test_case)

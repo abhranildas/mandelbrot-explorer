@@ -8,7 +8,8 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
 %
 % See also TEST_ESCAPE_DEPTH, TEST_GENERATE_FRAME, TEST_FRAME_GRID,
 %          TEST_PIXEL_COORDINATES, TEST_DEPTH_TO_RGB, TEST_EXPLORE_CLICK,
-%          TEST_EXPLORE_MOUSE_MOVE, TEST_MANDELBROT_GUI, TEST_FORMAT_COORDINATE
+%          TEST_EXPLORE_MOUSE_MOVE, TEST_MANDELBROT_GUI, TEST_FORMAT_COORDINATE,
+%          TEST_MOVIE_WIDTHS
 
     methods (TestClassSetup)
         function add_repo_root_to_path(test_case)

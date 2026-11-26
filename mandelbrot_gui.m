@@ -26,13 +26,17 @@ function mandelbrot_gui
 %                        enter_y_callback if it is a finite real number; anything else is
 %                        refused with a warning (mandelbrot_gui:invalid_center), and the
 %                        box goes back to the stored value.
-%     GO!                go_button_callback renders 50 frames zooming in on
-%                        complex(x_center, y_center) from initial_width (a part that is
-%                        empty or not a finite real number is taken from center), each
-%                        10^(-15/1800) times the width of the one before, in a parfor
-%                        loop, and writes them to movie.mp4 in the current folder at 30
-%                        frames per second. Without the Parallel Computing Toolbox the
-%                        parfor loop still runs, one frame after another in the client.
+%     GO!                go_button_callback renders a movie zooming in on
+%                        complex(x_center, y_center) (a part that is empty or not a
+%                        finite real number is taken from center), from the view's width
+%                        down by the zoom-level and over the movie-time settings below:
+%                        round(movie_seconds * 30) frames, the first width wide, each one
+%                        after it the same fraction of the one before, the last
+%                        10^zoom_exponent times narrower than the first (MOVIE_WIDTHS).
+%                        It renders them in a parfor loop and writes them to movie.mp4
+%                        in the current folder at 30 frames per second. Without the
+%                        Parallel Computing Toolbox the parfor loop still runs, one frame
+%                        after another in the client.
 %     Colours            set_color_mode sets log_colour from the selected button, 1 (log
 %                        scale) for bright and 0 for smooth, and redraws the current
 %                        frame. The two buttons sit side by side in the top half of the
@@ -77,9 +81,13 @@ function mandelbrot_gui
 %                        set_zoom_level and set_movie_time store the number typed, a
 %                        positive number, in the figure's 'zoom_exponent' (the movie's
 %                        whole zoom, a power of ten: the box follows the label '10^') and
-%                        'movie_seconds' (its length, seconds). They start at 15 and 60,
-%                        the values behind GO!'s hard-coded step, 10^(-15/1800), at 30
-%                        frames per second. GO! does not read them yet (B2.16).
+%                        'movie_seconds' (its length, seconds), which GO! reads. They
+%                        start at 0.5 and 2: 60 frames, each about 0.981 times the width
+%                        of the one before, a zoom of about a quarter of a decade a
+%                        second. A movie time must give GO! at least 2 frames, so it must
+%                        be 0.05 s or more. Each frame costs about as much as a redraw,
+%                        and GO! holds every frame in memory until it writes the movie,
+%                        so a long movie is slow and can run out of memory (B2.29).
 %     GPU checkbox       set_gpu_mode sets computation_mode to 'gpu' when ticked and to
 %                        'cpu' when cleared, and redraws the current view if the mode
 %                        changed. Both modes draw the same frame. Ticked while canUseGPU()
@@ -105,7 +113,7 @@ function mandelbrot_gui
 %   location          written: equal to center at start; read on switching to explore mode,
 %                     for the real-part readout
 %   width             written: frame width, complex-plane units, initial_width at start;
-%                     kept on a switch of mode
+%                     kept on a switch of mode; read by GO!, as the movie's first width
 %   depth_levels      written: how far past the shallowest escape to keep iterating,
 %                     iterations, 50 at start; the colour-levels box writes it
 %   cmap              written: hot(depth_levels), n-by-3 RGB, the escapes' colormap
@@ -134,12 +142,12 @@ function mandelbrot_gui
 %   max_search_depth  hard cap on the search for a frame's shallowest escape, step index,
 %                     or empty for GENERATE_FRAME's default, empty at start; read by every
 %                     draw here, by GO! and by explore_click
-%   zoom_exponent     the movie's whole zoom, as a power of ten, 15 at start; for GO!
-%                     (B2.16)
-%   movie_seconds     the movie's length, seconds, 60 at start; for GO! (B2.16)
+%   zoom_exponent     the movie's whole zoom, as a power of ten, from its first frame to
+%                     its last, 0.5 at start; read by GO!
+%   movie_seconds     the movie's length, seconds, 2 at start; read by GO!
 %
 % See also MANDELBROT, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
-%          FORMAT_COORDINATE, ESCAPE_COLORMAP
+%          FORMAT_COORDINATE, ESCAPE_COLORMAP, MOVIE_WIDTHS
 
     %%% Turn off default figure menu properties %%%
     % Mandelbrot set explorer
@@ -160,6 +168,7 @@ function mandelbrot_gui
     app_mode = 'explore';  % 'explore' or 'movie'
     computation_mode = 'cpu';  % 'cpu' or 'gpu'
     zoom_rect_frac = .1;  % frame fraction occupied by magnifying rectangle
+    movie_frame_rate = 30;  % GO!'s movie, frames per second
 
     % WindowStyle must come before Position, which cannot be set on a docked figure
     fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Color', 'k', ...
@@ -170,8 +179,8 @@ function mandelbrot_gui
     % the settings that live on this figure (see the header)
     setappdata(fig, 'cmap_name', 'hot');
     setappdata(fig, 'max_search_depth', []);  % empty: generate_frame's default
-    setappdata(fig, 'zoom_exponent', 15);  % 10^15 in all
-    setappdata(fig, 'movie_seconds', 60);  % 1800 frames at 30 fps: GO!'s 10^(-15/1800) each
+    setappdata(fig, 'zoom_exponent', 0.5);  % 10^0.5 in all, first frame to last
+    setappdata(fig, 'movie_seconds', 2);  % 60 frames at 30 fps
 
     % Create radio buttons in the button group.
     mode_group = uibuttongroup(fig, ...
@@ -423,19 +432,19 @@ function mandelbrot_gui
             y_center = imag(center);
         end
         center = complex(x_center, y_center);
-        % zoom parameters:
-        zoom_frac = 10^(-15 / 1800);
-        n_zooms = 50;
+        % from the view's width, by the zoom-level and movie-time settings
+        widths = movie_widths(width, getappdata(fig, 'zoom_exponent'), ...
+            getappdata(fig, 'movie_seconds'), movie_frame_rate);
 
         search_cap = getappdata(fig, 'max_search_depth');  % read once, outside parfor
 
         video = VideoWriter('movie', 'MPEG-4');
-        video.FrameRate = 30;
+        video.FrameRate = movie_frame_rate;
         open(video);
         tic
-        parfor zoom_iter = 1:n_zooms
+        parfor zoom_iter = 1:numel(widths)
             frames(zoom_iter) = im2frame(depth_to_rgb(generate_frame( ...
-                zoom_frac^(zoom_iter - 1) * initial_width, center, resolution, depth_levels, ...
+                widths(zoom_iter), center, resolution, depth_levels, ...
                 log_colour, computation_mode, [], search_cap), cmap));
         end
         toc;
@@ -472,12 +481,16 @@ function mandelbrot_gui
             'the zoom level, a power of ten, must be a finite positive number'));
     end
 
-    % Movie-time box, movie mode: store the movie's length in seconds, if valid.
+    % Movie-time box, movie mode: store the movie's length in seconds, if valid: it must
+    % give GO! at least 2 frames.
     function set_movie_time(src, event, handles)
         setappdata(fig, 'movie_seconds', read_setting(src, ...
-            getappdata(fig, 'movie_seconds'), @is_positive_number, false, ...
-            'mandelbrot_gui:invalid_movie_time', ...
-            'the movie time, in seconds, must be a finite positive number'));
+            getappdata(fig, 'movie_seconds'), ...
+            @(value) is_positive_number(value) && round(value * movie_frame_rate) >= 2, ...
+            false, 'mandelbrot_gui:invalid_movie_time', ...
+            sprintf(['the movie time, in seconds, must be a finite number giving at ', ...
+            'least 2 frames at %d per second, %g s or more'], movie_frame_rate, ...
+            1.5 / movie_frame_rate)));
     end
 
     % Colormap menu: set the escapes' colormap from the chosen entry, and recolour.
