@@ -4,8 +4,10 @@ classdef test_pixel_coordinates < mandelbrot_test_case
 %
 %   The wrapper must give exactly what the pure core gives for the frame held in the
 %   globals center, width and resolution. Each test that sets those globals restores
-%   their previous values when it ends. That the core inverts FRAME_GRID at its grid
-%   points is pending B1.3, the half-pixel offset.
+%   their previous values when it ends. The core must invert FRAME_GRID: at every grid
+%   point it returns that point, to within a few rounding steps, and at the centre pixel
+%   of an odd-sized frame it returns the frame centre exactly (B1.3). A frame one pixel
+%   wide or tall maps every position in that direction to its one grid point.
 %
 % See also COMPLEX_AT_PIXEL, PIXEL_TO_COMPLEX, FRAME_GRID, MANDELBROT_TEST_CASE
 
@@ -15,6 +17,15 @@ classdef test_pixel_coordinates < mandelbrot_test_case
             'whole_set', {{-0.5, 3, [60, 40]}}, ...
             'deep', {{-0.840018751752592 + 0.224304941677260i, 1e-6, [40, 30]}}, ...
             'tall', {{0.3 - 0.2i, 0.123456789, [33, 57]}})
+        % {center, width, resolution}, odd in both directions, so one pixel is the centre
+        odd_frame = struct( ...
+            'small', {{-1.25, 0.5, [7, 5]}}, ...
+            'tall', {{0.3 - 0.2i, 0.123456789, [33, 57]}}, ...
+            'wide', {{-0.743643887037151 + 0.131825904205330i, 2e-9, [1101, 601]}})
+        % {center, width, resolution}, one pixel wide or tall
+        thin_frame = struct( ...
+            'one_column', {{-0.5 + 0.25i, 3, [1, 5]}}, ...
+            'one_row', {{-0.5 + 0.25i, 3, [7, 1]}})
     end
 
     methods (Test)
@@ -42,8 +53,6 @@ classdef test_pixel_coordinates < mandelbrot_test_case
         end
 
         function core_inverts_frame_grid(test_case, frame)
-            pending_bug(test_case, 'B1.3', ...
-                'complex_at_pixel at pixel (k, j) is the frame_grid point of column k, row j');
             [center, width, resolution] = frame{:};
             [x, y] = frame_grid(center, width, resolution);
             % a few rounding steps at the size of the coordinates, not of the spacing
@@ -55,6 +64,38 @@ classdef test_pixel_coordinates < mandelbrot_test_case
                         complex(x(col), y(row)), 'AbsTol', tolerance, ...
                         sprintf('column %d, row %d', col, row));
                 end
+            end
+        end
+
+        function centre_pixel_is_frame_centre(test_case, odd_frame)
+            % a click on the middle pixel of an odd-sized frame recentres on the same point
+            [center, width, resolution] = odd_frame{:};
+            z = complex_at_pixel((resolution + 1) / 2, center, width, resolution);
+            test_case.verifyEqual(real(z), real(center));
+            test_case.verifyEqual(imag(z), imag(center));
+        end
+
+        function thin_frame_maps_to_its_grid(test_case, thin_frame)
+            % a single column or row has no spacing: every position maps to its grid point
+            [center, width, resolution] = thin_frame{:};
+            [x, y] = frame_grid(center, width, resolution);
+            tolerance = 8 * eps(abs(center) + width);
+            for col = unique([1, resolution(1)])
+                for row = unique([1, resolution(2)])
+                    z = complex_at_pixel([col, row], center, width, resolution);
+                    test_case.verifyEqual(z, complex(x(col), y(row)), 'AbsTol', tolerance, ...
+                        sprintf('column %d, row %d', col, row));
+                    test_case.verifyTrue(isfinite(z));
+                end
+            end
+            % positions off the grid in the thin direction land on the same point
+            thin = resolution == 1;
+            for shift = [-0.4, 0.4, 3]
+                position = [1, 1];
+                position(thin) = 1 + shift;
+                z_on = complex_at_pixel([1, 1], center, width, resolution);
+                z_off = complex_at_pixel(position, center, width, resolution);
+                test_case.verifyEqual(z_off, z_on, sprintf('shift %g', shift));
             end
         end
     end

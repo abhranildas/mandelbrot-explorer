@@ -3,18 +3,26 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
 %   complex_coords = complex_at_pixel(pixel_coords, center, width, resolution)
 %
 %   The pure core of PIXEL_TO_COMPLEX: everything comes in as an argument and nothing
-%   global is read or written. The pixel is taken as an offset from pixel
-%   resolution / 2, scaled by width / resolution(1) complex-plane units per pixel in
-%   both directions, and added to center. This is not the exact inverse of FRAME_GRID,
-%   which GENERATE_FRAME draws from: there the frame centre falls at pixel
-%   (resolution + 1) / 2, half a pixel further right and down, and the spacing is
-%   width / (resolution(1) - 1) across and height / (resolution(2) - 1) down, with
-%   height = width * resolution(2) / resolution(1). Only the single statement that
-%   computes the offset below encodes this mapping. Only pixel_coords(1) and
-%   pixel_coords(2) are read, by linear index, so a 2-by-3 CurrentPoint matrix passed
-%   whole yields its first column, the x of both of its rows. Below a width of 1e-11,
-%   center is converted to Advanpix multiprecision (mp) locally, so the result is an mp
-%   value.
+%   global is read or written. It is the inverse of FRAME_GRID, which GENERATE_FRAME
+%   draws from: pixel (k, j) maps to the grid point of column k and row j. The frame
+%   centre is at pixel (resolution + 1) / 2, the spacing is width / (resolution(1) - 1)
+%   across and height / (resolution(2) - 1) down, with height = width * resolution(2)
+%   / resolution(1), and positions between pixels are interpolated linearly. Pixel
+%   positions are those of imagesc with its default XData and YData, [1 resolution(1)]
+%   and [1 resolution(2)]: pixel k is centred at k, the image spans 0.5 to
+%   resolution + 0.5, and y runs downward, which is what the axes' CurrentPoint gives
+%   for a click on the frame drawn by SHOW_FRAME. At the frame centre the result is
+%   center exactly; at the other grid points it agrees with FRAME_GRID to within a few
+%   rounding steps at the size of the coordinates, since linspace computes the same
+%   points in a different order (the tests allow 8 * eps(abs(center) + width)). A frame
+%   one pixel wide or tall has no spacing in that direction: FRAME_GRID puts its one
+%   column on the right edge, or its one row on the bottom edge, because linspace
+%   returns its end point when asked for one point, and every position in that
+%   direction maps there. Only pixel_coords(1) and pixel_coords(2) are read, by linear
+%   index, so a 2-by-3 CurrentPoint matrix passed whole yields its first column, the x
+%   of both of its rows. Below a width of 1e-11, center is converted to Advanpix
+%   multiprecision (mp) locally, so the result is an mp value; the offset from the
+%   centre stays double, which is ample for a distance of under one frame width.
 %
 % Inputs
 %   pixel_coords  [x y] position in the frame, pixels, as the axes' CurrentPoint gives
@@ -30,8 +38,20 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
     if log10(width) < -11
         center = mp(center);
     end
-    % offset from the centre, complex-plane units:
-    offset = [pixel_coords(1) - resolution(1) / 2, resolution(2) / 2 - pixel_coords(2)] ...
-        * width / resolution(1);
-    complex_coords = center + complex(offset(1), offset(2));
+    columns = resolution(1);
+    rows = resolution(2);
+    height = width * rows / columns;
+
+    % offset from the centre, complex-plane units, the inverse of frame_grid:
+    if columns > 1
+        real_offset = (pixel_coords(1) - (columns + 1) / 2) * width / (columns - 1);
+    else
+        real_offset = width / 2;  % linspace(left, right, 1) is right
+    end
+    if rows > 1
+        imag_offset = ((rows + 1) / 2 - pixel_coords(2)) * height / (rows - 1);
+    else
+        imag_offset = -height / 2;  % linspace(top, bottom, 1) is bottom
+    end
+    complex_coords = center + complex(real_offset, imag_offset);
 end

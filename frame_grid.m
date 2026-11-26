@@ -12,10 +12,10 @@ function [x, y] = frame_grid(center, width, resolution, computation_mode)
 %   at imag(center) - (j - (resolution(2) + 1) / 2) * height / (resolution(2) - 1), up
 %   to linspace's rounding: the frame centre falls at pixel (resolution + 1) / 2, and
 %   the spacing is width / (resolution(1) - 1) across but height / (resolution(2) - 1)
-%   down, which differ slightly unless resolution(1) == resolution(2). The inverse
-%   mapping in COMPLEX_AT_PIXEL does not follow this grid: it puts the frame centre at
-%   pixel resolution / 2 and uses a spacing of width / resolution(1) in both
-%   directions. Pixel positions here are those of imagesc, pixel k centred at k.
+%   down, which differ slightly unless resolution(1) == resolution(2). A single column
+%   or row lies on the right or bottom edge, since linspace returns its end point when
+%   asked for one point. COMPLEX_AT_PIXEL is the inverse of this grid. Pixel positions
+%   here are those of imagesc, pixel k centred at k.
 %
 % Inputs
 %   center            frame centre, complex scalar, complex-plane units (double, or mp)

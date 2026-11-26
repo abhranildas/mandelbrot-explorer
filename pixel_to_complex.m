@@ -3,9 +3,9 @@ function complex_coords = pixel_to_complex(pixel_coords)
 %   complex_coords = pixel_to_complex(pixel_coords)
 %
 %   Reads the current frame from the globals below and hands it to COMPLEX_AT_PIXEL,
-%   which does the conversion and documents how it differs from the grid in
-%   FRAME_GRID. Below a width of 1e-11 the global center is first converted in place
-%   to Advanpix multiprecision (mp), and stays mp afterwards.
+%   which does the conversion as the inverse of the grid in FRAME_GRID. Below a width
+%   of 1e-11 the global center is first converted in place to Advanpix multiprecision
+%   (mp), and stays mp afterwards.
 %
 % Inputs
 %   pixel_coords  [x y] position in the frame, pixels, as the axes' CurrentPoint

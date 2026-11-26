@@ -4,8 +4,8 @@ classdef test_frame_grid < mandelbrot_test_case
 %
 %   Size, orientation (column 1 at the left, row 1 at the top), endpoints, spacing,
 %   and equality of the CPU and GPU grids. The row endpoints pin the frame height to
-%   width * resolution(2) / resolution(1); one way of fixing B1.3, making the pixels
-%   square, would change that deliberately, and these expectations with it.
+%   width * resolution(2) / resolution(1); making the pixels exactly square (O3.6)
+%   would change that deliberately, and these expectations with it.
 %
 % See also FRAME_GRID, TEST_PIXEL_COORDINATES, TEST_GENERATE_FRAME, MANDELBROT_TEST_CASE
 
