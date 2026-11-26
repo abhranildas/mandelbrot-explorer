@@ -9,7 +9,8 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   CPU path keeps iterating until depth_levels iterations past the shallowest escape
 %   seen so far; the GPU path runs ESCAPE_DEPTH per pixel with a cap of
 %   min_depth + depth_levels. Below a width of 1e-11 the frame is computed in
-%   Advanpix multiprecision (mp), with more digits the deeper the zoom.
+%   Advanpix multiprecision (mp), with more digits the deeper the zoom. The point each
+%   pixel stands for is defined by FRAME_GRID.
 %
 % Inputs
 %   width             frame width, complex-plane units
@@ -25,7 +26,7 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %              log(depth + 1) if log_colour), row 1 at the top of the frame. Pixels
 %              that never escaped are set to the frame's minimum depth.
 %
-% See also ESCAPE_DEPTH, PIXEL_TO_COMPLEX, SHOW_FRAME
+% See also FRAME_GRID, ESCAPE_DEPTH, PIXEL_TO_COMPLEX, SHOW_FRAME
 
     % variable precision
     if log10(width) < -11
@@ -38,17 +39,10 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         width = mp(width);
     end
 
-    % get frame boundaries in complex plane:
-    height = width * resolution(2) / resolution(1);
-    left = real(center) - width / 2;
-    right = real(center) + width / 2;
-    top = imag(center) + height / 2;
-    bottom = imag(center) - height / 2;
-
     if strcmp(computation_mode, 'cpu')
         % generate complex grid within frame:
-        [x_grid, y_grid] = meshgrid(linspace(left, right, resolution(1)), ...
-            linspace(top, bottom, resolution(2)));
+        [x, y] = frame_grid(center, width, resolution);
+        [x_grid, y_grid] = meshgrid(x, y);
         c_grid = complex(x_grid, y_grid);
 
         % initiate arrays:
@@ -77,8 +71,7 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
             depth_map = log(depth_map + 1);
         end
     elseif strcmp(computation_mode, 'gpu')
-        x = gpuArray.linspace(left, right, resolution(1));
-        y = gpuArray.linspace(top, bottom, resolution(2));
+        [x, y] = frame_grid(center, width, resolution, 'gpu');
         [x_grid, y_grid] = meshgrid(x, y);
 
         depth_map = arrayfun(@escape_depth, x_grid, y_grid, min_depth + depth_levels, log_colour);
