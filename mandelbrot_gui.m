@@ -68,7 +68,8 @@ function mandelbrot_gui
 %   y_center          written on switching to movie mode, by enter_y_callback and by GO!;
 %                     read by GO!: imaginary part of the movie centre, complex-plane units
 %
-% See also MANDELBROT, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE
+% See also MANDELBROT, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
+%          FORMAT_COORDINATE
 
     %%% Turn off default figure menu properties %%%
     % Mandelbrot set explorer
@@ -292,7 +293,8 @@ function mandelbrot_gui
                 set(uicontrol(show_y_center), 'Style', 'text');
                 set_center_text.Visible = 'off';
                 go_button.Visible = 'off';
-                show_x_center.String = real(location);
+                show_x_center.String = format_coordinate(real(location), ...
+                    width / max(resolution(1) - 1, 1));
                 %%%%%% mandelbrot.m code %%%%%%
                 zoom_rect_size = zoom_rect_frac * resolution;
                 width = initial_width;
@@ -308,8 +310,8 @@ function mandelbrot_gui
                 % the movie centre starts as the view's, shown in full in the boxes
                 x_center = real(center);
                 y_center = imag(center);
-                set(show_x_center, 'String', sprintf('%.17g', x_center));
-                set(show_y_center, 'String', sprintf('%.17g', y_center));
+                set(show_x_center, 'String', format_coordinate(x_center));
+                set(show_y_center, 'String', format_coordinate(y_center));
                 go_button.Visible = 'on';
                 zoom_level.Visible = 'on';
                 movie_time.Visible = 'on';
@@ -414,8 +416,9 @@ function value = read_center_part(box, previous, part_name)
 %
 %   Reads the box's String with str2double. A finite real number is returned as it is.
 %   Anything else (text, an empty box, Inf, NaN, a complex number) is refused: the box
-%   is reset to previous, printed in full with '%.17g', a warning with the identifier
-%   mandelbrot_gui:invalid_center says what was ignored, and previous is returned.
+%   is reset to previous, written in full by FORMAT_COORDINATE ('%.17g'), a warning
+%   with the identifier mandelbrot_gui:invalid_center says what was ignored, and
+%   previous is returned.
 %
 % Inputs
 %   box        handle of the edit box that was typed in
@@ -428,10 +431,10 @@ function value = read_center_part(box, previous, part_name)
     value = str2double(typed);
     if ~is_center_part(value)
         value = previous;
-        set(box, 'String', sprintf('%.17g', value));
+        set(box, 'String', format_coordinate(value));
         warning('mandelbrot_gui:invalid_center', ...
-            'Ignored "%s": the centre''s %s part must be a finite real number; kept %.17g.', ...
-            typed, part_name, value);
+            'Ignored "%s": the centre''s %s part must be a finite real number; kept %s.', ...
+            typed, part_name, format_coordinate(value));
     end
 end
 

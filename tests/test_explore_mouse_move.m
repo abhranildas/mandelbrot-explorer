@@ -8,22 +8,28 @@ classdef test_explore_mouse_move < mandelbrot_test_case
 %   'explore' mode, which itself calls explore_mouse_move once. It then sets the
 %   figure's CurrentPoint (which moves the axes' CurrentPoint) and calls the
 %   WindowButtonMotionFcn that show_frame installed. The zoom rectangle must be centred
-%   on the pointer and location set from it, with or without the boxes; with live boxes,
-%   they must show real(location) and imag(location) (B2.5). Only the real part of
+%   on the pointer and location set from it, with or without the boxes (B2.5). With live
+%   boxes, each must read back as its part of location to within half a pixel spacing
+%   in its direction, with a last digit that steps by less than a pixel but by no less
+%   than a tenth of one (B2.11), at a shallow and at a deep zoom. Only the real part of
 %   location is checked against COMPLEX_AT_PIXEL, since the imaginary part is taken from
 %   the wrong element of CurrentPoint (B2.22). Every global the callbacks touch is
 %   restored, and the figure closed, when each test ends.
 %
-% See also EXPLORE_MOUSE_MOVE, SHOW_FRAME, COMPLEX_AT_PIXEL, MANDELBROT_TEST_CASE
+% See also EXPLORE_MOUSE_MOVE, SHOW_FRAME, COMPLEX_AT_PIXEL, FORMAT_COORDINATE,
+%          MANDELBROT_TEST_CASE
 
     properties (TestParameter)
         % the coordinate boxes: none (mandelbrot.m), deleted (a closed GUI), or live (the GUI)
         readout = {'none', 'deleted', 'live'}
+        % the frame: {center, width}, at width 3 and at a depth where 6 digits show nothing
+        frame = struct('shallow', {{-0.5 + 0.1i, 3}}, ...
+            'deep', {{-0.840018751752590 + 0.224304941677271i, 1e-9}})
     end
 
     methods (Test)
-        function move_follows_pointer(test_case, readout)
-            fig = start_explorer(test_case, readout);
+        function move_follows_pointer(test_case, readout, frame)
+            fig = start_explorer(test_case, readout, frame);
             for figure_point = {[15, 30], [45, 10], [30, 20]}
                 check_move(test_case, fig, figure_point{1}, readout);
             end
@@ -31,7 +37,7 @@ classdef test_explore_mouse_move < mandelbrot_test_case
     end
 end
 
-function fig = start_explorer(test_case, readout)
+function fig = start_explorer(test_case, readout, frame)
 % START_EXPLORER  Explore-mode globals, a hidden figure, the boxes asked for, and a first frame.
     global center location width resolution depth_levels cmap log_colour computation_mode ...
         zoom_rect_frac zoom_rect_size app_mode show_x_center show_y_center depth_map zoom_rect
@@ -44,9 +50,9 @@ function fig = start_explorer(test_case, readout)
     test_case.addTeardown(@restore_globals, cell2struct(old_values, names, 2));
 
     resolution = [60, 40];
-    center = -0.5 + 0.1i;
+    center = frame{1};
     location = center;
-    width = 3;
+    width = frame{2};
     depth_levels = 50;
     log_colour = true;
     cmap = hot(depth_levels);
@@ -89,19 +95,29 @@ function check_move(test_case, fig, figure_point, readout)
     callback = fig.WindowButtonMotionFcn;
     callback(fig, []);
 
-    label = sprintf('%s readout, pointer at pixel [%g %g]', readout, pixel);
+    label = sprintf('%s readout, width %g, pointer at pixel [%g %g]', readout, width, pixel);
     test_case.verifyEqual(zoom_rect.Position, ...
         [pixel - zoom_rect_size / 2, zoom_rect_size], 'AbsTol', 1e-12, label);
     test_case.verifySize(location, [1, 1], label);
     expected = complex_at_pixel(pixel, center, width, resolution);
     test_case.verifyEqual(real(location), real(expected), label);
     if strcmp(readout, 'live')
-        % assigned as a number, so shown to about 6 significant digits (B2.11)
-        test_case.verifyEqual(str2double(show_x_center.String), real(location), ...
-            'RelTol', 1e-5, label);
-        test_case.verifyEqual(str2double(show_y_center.String), imag(location), ...
-            'RelTol', 1e-5, label);
+        % to the pixel, across and down, as FRAME_GRID spaces them (B2.11)
+        spacing = [width, width * resolution(2) / resolution(1)] ./ (resolution - 1);
+        verify_readout(test_case, show_x_center.String, real(location), spacing(1), label);
+        verify_readout(test_case, show_y_center.String, imag(location), spacing(2), label);
     end
+end
+
+function verify_readout(test_case, shown, value, spacing, label)
+% VERIFY_READOUT  shown must read back as value to half a pixel, and its last digit fit one.
+    label = sprintf('%s, box "%s"', label, shown);
+    test_case.verifyEqual(str2double(shown), value, 'AbsTol', spacing / 2, label);
+    point = strfind(shown, '.');
+    test_case.assertNotEmpty(point, label);
+    last_digit_step = 10^-(numel(shown) - point);
+    test_case.verifyLessThan(last_digit_step, spacing, label);
+    test_case.verifyGreaterThanOrEqual(last_digit_step, spacing / 10, label);
 end
 
 function restore_globals(old)
