@@ -4,10 +4,10 @@ classdef test_generate_frame < mandelbrot_test_case
 %
 %   The CPU path is checked against a plain per-pixel iteration written here, on
 %   frames whose every pixel escapes. interior_pixels_stay_nan and its GPU twin check
-%   that pixels that never escape come back NaN. Never call
-%   generate_frame's CPU path on a frame wholly inside the set until B2.3 is fixed: it
-%   does not return. GPU tests need canUseGPU() and are filtered without it. Frames
-%   are a few dozen pixels, so the class runs in seconds.
+%   that pixels that never escape come back NaN, and frame_inside_set_returns and its
+%   GPU twin that a frame wholly inside the set comes back all NaN once the search for
+%   an escape reaches its hard cap. GPU tests need canUseGPU() and are filtered without
+%   it. Frames are a few dozen pixels, so the class runs in seconds.
 %
 % See also GENERATE_FRAME, FRAME_GRID, TEST_ESCAPE_DEPTH, MANDELBROT_TEST_CASE
 
@@ -65,9 +65,12 @@ classdef test_generate_frame < mandelbrot_test_case
         end
 
         function cpu_and_gpu_agree(test_case)
+            % The last three frames have their first escape late, near step 310 and
+            % near step 9929 (just short of the hard cap of 10000), and none at all.
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
             frames = {-0.5, 3, [12, 8]; -0.75 + 0.1i, 0.05, [10, 10]; ...
-                -0.840018751752592 + 0.224304941677260i, 1e-6, [8, 6]};
+                -0.840018751752592 + 0.224304941677260i, 1e-6, [8, 6]; ...
+                0.25 + 1e-4, 2e-6, [5, 4]; 0.25 + 1e-7, 1e-10, [5, 4]; -0.1, 1e-3, [8, 8]};
             for k = 1:size(frames, 1)
                 [center, width, resolution] = frames{k, :};
                 for log_colour = [false, true]
@@ -93,7 +96,7 @@ classdef test_generate_frame < mandelbrot_test_case
         end
 
         function frame_inside_set_returns_on_gpu(test_case)
-            % the CPU twin of this test is frame_inside_set_returns, pending on B2.3
+            % the CPU twin of this test is frame_inside_set_returns
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
             depth_map = generate_frame(1e-3, -0.1, [8, 8], 20, false, 'gpu');
             test_case.verifyEqual(size(depth_map), [8, 8]);
@@ -102,7 +105,7 @@ classdef test_generate_frame < mandelbrot_test_case
 
         function interior_pixels_stay_nan(test_case)
             % This frame's grid passes exactly through c = -1 and c = 0 (row 3, columns
-            % 3 and 5), both in the set, and has escaping pixels, so it returns (B2.3).
+            % 3 and 5), both in the set, and has escaping pixels.
             [x, y] = frame_grid(-0.5, 3, [7, 5]);
             test_case.assertEqual([x(3), x(5), y(3)], [-1, 0, 0]);
             depth_map = generate_frame(3, -0.5, [7, 5], 50, false, 'cpu');
@@ -118,12 +121,11 @@ classdef test_generate_frame < mandelbrot_test_case
         end
 
         function frame_inside_set_returns(test_case)
-            % must stay the first statement: generate_frame never returns here until B2.3
-            pending_bug(test_case, 'B2.3', ...
-                'a frame wholly inside the set returns once a hard iteration cap is hit');
-            % 8-by-8 pixels around c = -0.1, well inside the main cardioid
+            % 8-by-8 pixels around c = -0.1, well inside the main cardioid: no pixel
+            % escapes, so the CPU loop stops at the hard cap and the frame is all NaN
             depth_map = generate_frame(1e-3, -0.1, [8, 8], 20, false, 'cpu');
             test_case.verifyEqual(size(depth_map), [8, 8]);
+            test_case.verifyTrue(all(isnan(depth_map(:))));
         end
 
         function deep_zoom_without_advanpix(test_case)

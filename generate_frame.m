@@ -11,10 +11,12 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   paths apply this same rule and return the same map. The CPU path iterates the
 %   whole frame until that step. The GPU path runs ESCAPE_DEPTH per pixel, first with
 %   a cap guessed from min_depth, doubling the cap until some pixel escapes, then once
-%   more with the cap the rule gives if the guess fell short. The search for the
-%   shallowest escape gives up after step index max_search_depth (10000), set at the
-%   top of the function, and the GPU path returns a frame with no escape by then all
-%   NaN; the CPU path does not use it yet, and never returns on such a frame (B2.3).
+%   more with the cap the rule gives if the guess fell short. On both paths the search
+%   for the shallowest escape gives up after step index max_search_depth (10000), set
+%   at the top of the function, the one place the cap is configured: a frame with no
+%   escape by then, such as one wholly inside the set, comes back all NaN, while a
+%   frame whose first escape is found still runs on to m + depth_levels - 1, even past
+%   the cap. A wholly interior frame pays for all 10001 steps on every pixel.
 %   Below a width of 1e-11 the frame is computed in Advanpix multiprecision
 %   (mp), with more digits the deeper the zoom. The point each pixel stands for is
 %   defined by FRAME_GRID.
@@ -46,7 +48,7 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
     if nargin < 7 || isempty(min_depth)
         min_depth = 0;
     end
-    % hard cap on the search for the frame's shallowest escape, step index
+    % hard cap on the search for the frame's shallowest escape, step index; both paths
     max_search_depth = 1e4;
 
     % variable precision
@@ -79,10 +81,11 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         z = zeros(size(c));  % (flattened) value array
         pixel_idx = 1:numel(z);  % (flattened) index array
 
-        % evolve values:
+        % evolve values; while no pixel has escaped, stop after step index
+        % max_search_depth, where the GPU path's search stops:
         depth = 0;
-        while (isnan(min(depth_map(:), [], 'omitnan')) || ...
-            (depth < min(depth_map(:), [], 'omitnan') + depth_levels))
+        while (isnan(min(depth_map(:), [], 'omitnan')) && depth <= max_search_depth) || ...
+            (depth < min(depth_map(:), [], 'omitnan') + depth_levels)
             z = z.^2 + c;  % iterate function
             escaped = abs(z) > 2;  % logically index escaped values
             depth_map(pixel_idx(escaped)) = depth;  % set depth of escaped values

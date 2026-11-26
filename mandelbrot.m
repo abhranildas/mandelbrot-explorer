@@ -22,8 +22,6 @@
 %   resolution        figure and frame size [width height], pixels
 %   center            initial frame centre, complex scalar, complex-plane units
 %   depth_levels      how far past the shallowest escape to keep iterating, iterations
-%   max_depth         iteration cap, iterations; unused, since generate_frame takes no
-%                     such argument and caps its own search at max_search_depth (B2.3)
 %   log_colour        logical; if true, depths are coloured on a log scale
 %   initial_width     initial frame width, complex-plane units
 %   app_mode          'explore' or 'movie'
@@ -48,7 +46,7 @@ set(0, 'DefaultFigureWindowStyle', 'normal');
 set(0, 'DefaultFigureMenu', 'none');
 clear variables
 
-global center location width resolution depth_levels max_depth cmap log_colour app_mode ...
+global center location width resolution depth_levels cmap log_colour app_mode ...
     computation_mode zoom_rect_frac zoom_rect_size
 
 % overall parameters:
@@ -56,7 +54,6 @@ resolution = [500, 500];  % in pixels
 center = -0.840018751752592 + 0.224304941677260i;  % physical location of frame center
 location = center;
 depth_levels = 50;  % adaptive number of depth levels
-max_depth = 1000;  % max # of iterations; unused, generate_frame has its own cap (B2.3)
 log_colour = 1;  % logarithmic colour map
 initial_width = 1e-11;  % initial frame width on complex plane
 app_mode = 'explore';  % 'explore' or 'movie'
