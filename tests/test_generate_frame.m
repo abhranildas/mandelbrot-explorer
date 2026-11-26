@@ -1,0 +1,129 @@
+classdef test_generate_frame < mandelbrot_test_case
+% TEST_GENERATE_FRAME  Unit tests for GENERATE_FRAME, on the CPU and GPU paths.
+%   results = runtests('tests/test_generate_frame.m')
+%
+%   The CPU path is checked against a plain per-pixel iteration written here, on
+%   frames whose every pixel escapes. A frame with interior pixels is used only where
+%   the test does not depend on what the interior is set to (B1.4). Never call
+%   generate_frame on a frame wholly inside the set until B2.3 is fixed: it does not
+%   return. GPU tests need canUseGPU() and are filtered without it. Frames are a few
+%   dozen pixels, so the class runs in seconds.
+%
+% See also GENERATE_FRAME, FRAME_GRID, TEST_ESCAPE_DEPTH, MANDELBROT_TEST_CASE
+
+    properties (Constant)
+        % a frame wholly outside the set, above the real axis, so every pixel escapes
+        % and the frame is not symmetric top to bottom: {center, width, resolution}
+        outside_frame = {1.5 + 1i, 1, [7, 5]}
+    end
+
+    methods (Test)
+        function cpu_matches_plain_iteration(test_case)
+            [center, width, resolution] = test_case.outside_frame{:};
+            depth_map = generate_frame(width, center, resolution, 100, false, 'cpu');
+            [x, y] = frame_grid(center, width, resolution);
+            expected = zeros(resolution(2), resolution(1));
+            for row = 1:resolution(2)
+                for col = 1:resolution(1)
+                    expected(row, col) = plain_depth(complex(x(col), y(row)), 100);
+                end
+            end
+            test_case.verifyFalse(any(isnan(expected(:))), 'frame should be all escaping');
+            test_case.verifyEqual(size(depth_map), [resolution(2), resolution(1)]);
+            test_case.verifyEqual(depth_map, expected);
+        end
+
+        function one_escapes_at_step_two_on_cpu(test_case)
+            % Column 1, row 2 of this frame is exactly c = 1: from z = 0, z1 = 1,
+            % z2 = 2 (not > 2), z3 = 5, so the CPU path records step index 2.
+            [x, y] = frame_grid(1.5, 1, [3, 3]);
+            test_case.assertEqual([x(1), y(2)], [1, 0]);
+            depth_map = generate_frame(1, 1.5, [3, 3], 50, false, 'cpu');
+            test_case.verifyEqual(depth_map(2, 1), 2);
+        end
+
+        function just_outside_cusp_escapes_late_on_cpu(test_case)
+            % Every pixel has real part above 1/4 + 1e-4 - 1e-6, just right of the main
+            % cardioid's cusp, so all escape, after about pi / sqrt(1e-4) = 314 steps.
+            depth_map = generate_frame(2e-6, 0.25 + 1e-4, [5, 4], 20, false, 'cpu');
+            test_case.verifyGreaterThan(min(depth_map(:)), 0.9 * 314);
+            test_case.verifyLessThan(max(depth_map(:)), 1.1 * 314);
+        end
+
+        function log_colour_is_log_of_depth(test_case)
+            [center, width, resolution] = test_case.outside_frame{:};
+            depth_map = generate_frame(width, center, resolution, 100, false, 'cpu');
+            log_map = generate_frame(width, center, resolution, 100, true, 'cpu');
+            test_case.verifyEqual(log_map, log(depth_map + 1));
+        end
+
+        function gpu_returns_gathered_frame(test_case)
+            test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
+            depth_map = generate_frame(3, -0.5, [12, 8], 50, false, 'gpu', 0);
+            test_case.verifyClass(depth_map, 'double');
+            test_case.verifyEqual(size(depth_map), [8, 12]);
+        end
+
+        function cpu_and_gpu_agree(test_case)
+            pending_bug(test_case, 'B1.1/B1.2', ...
+                'the CPU and GPU paths return identical depth maps');
+            test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
+            frames = {-0.5, 3, [12, 8]; -0.75 + 0.1i, 0.05, [10, 10]; ...
+                -0.840018751752592 + 0.224304941677260i, 1e-6, [8, 6]};
+            for k = 1:size(frames, 1)
+                [center, width, resolution] = frames{k, :};
+                for log_colour = [false, true]
+                    cpu_map = generate_frame(width, center, resolution, 50, log_colour, 'cpu');
+                    gpu_map = generate_frame(width, center, resolution, 50, log_colour, ...
+                        'gpu', 0);
+                    test_case.verifyEqual(gpu_map, cpu_map, sprintf('frame %d', k));
+                end
+            end
+        end
+
+        function interior_pixels_stay_nan(test_case)
+            pending_bug(test_case, 'B1.4', ...
+                'pixels that never escape stay NaN instead of taking the frame minimum');
+            % This frame's grid passes exactly through c = -1 and c = 0 (row 3, columns
+            % 3 and 5), both in the set, and has escaping pixels, so it returns (B2.3).
+            [x, y] = frame_grid(-0.5, 3, [7, 5]);
+            test_case.assertEqual([x(3), x(5), y(3)], [-1, 0, 0]);
+            depth_map = generate_frame(3, -0.5, [7, 5], 50, false, 'cpu');
+            test_case.verifyTrue(all(isnan(depth_map(3, [3, 5]))));
+            test_case.verifyFalse(any(isnan(depth_map(:, 7))));
+        end
+
+        function frame_inside_set_returns(test_case)
+            % must stay the first statement: generate_frame never returns here until B2.3
+            pending_bug(test_case, 'B2.3', ...
+                'a frame wholly inside the set returns once a hard iteration cap is hit');
+            % 8-by-8 pixels around c = -0.1, well inside the main cardioid
+            depth_map = generate_frame(1e-3, -0.1, [8, 8], 20, false, 'cpu');
+            test_case.verifyEqual(size(depth_map), [8, 8]);
+        end
+
+        function deep_zoom_without_advanpix(test_case)
+            pending_bug(test_case, 'B2.4', ...
+                'below a width of 1e-11, generate_frame falls back to double without mp');
+            test_case.assumeFalse(exist('mp', 'class') == 8, ...
+                'Advanpix mp is installed, so the fallback cannot be exercised.');
+            depth_map = generate_frame(1e-12, -0.75 + 0.1i, [6, 4], 50, false, 'cpu');
+            test_case.verifyClass(depth_map, 'double');
+            test_case.verifyEqual(size(depth_map), [4, 6]);
+        end
+    end
+end
+
+function depth = plain_depth(c, cap)
+% PLAIN_DEPTH  Escape depth of c from z = 0, as GENERATE_FRAME's CPU path counts it.
+%   Step index, from 0, of the first |z| > 2; NaN if none by step index cap.
+    z = 0;
+    depth = nan;
+    for step = 0:cap
+        z = z^2 + c;
+        if abs(z) > 2
+            depth = step;
+            return
+        end
+    end
+end
