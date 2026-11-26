@@ -8,7 +8,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   dock the GUI (B2.12). A control is driven by calling its callback the way MATLAB
 %   would, with a synthetic event, rather than by clicking it. Every global the GUI
 %   writes, and the root default, are restored, and every figure the launch opened
-%   (the GUI's and the stray one, B2.12) is closed, when each test ends.
+%   (the GUI's and the stray one, B2.12) is closed, when each test ends. GO! is never
+%   pressed: it would render 50 full-size frames (B2.16), open a parallel pool for its
+%   parfor loop, and write movie.mp4 to the current folder, so the movie centre is
+%   tested up to what GO! reads.
 %
 % See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, MANDELBROT_TEST_CASE
 
@@ -28,6 +31,39 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                     sprintf('log_colour after selecting %s', choice{1}));
                 verify_drawn_frame(test_case, fig, choice{1});
             end
+        end
+
+        function movie_centre_defaults_to_view_and_refuses_bad_input(test_case)
+            % Movie mode starts from the view's centre; a bad entry is refused (B2.7)
+            global center x_center y_center show_x_center show_y_center
+            fig = start_gui(test_case);
+            group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
+            test_case.assertSize(group, [1, 1], 'no Explore / Movie button group');
+            view_center = center;
+            select_button(fig, group, 'Movie');
+            test_case.verifyEqual(x_center, real(view_center), 'x_center on entering Movie');
+            test_case.verifyEqual(y_center, imag(view_center), 'y_center on entering Movie');
+            test_case.verifyEqual(str2double(show_x_center.String), real(view_center), ...
+                'real-part box shows x_center in full');
+            test_case.verifyEqual(str2double(show_y_center.String), imag(view_center), ...
+                'imaginary-part box shows y_center in full');
+
+            for typed = {'abc', '', 'Inf', 'NaN', '1+2i'}
+                enter_text(test_case, show_x_center, typed{1}, true);
+                test_case.verifyEqual(x_center, real(view_center), ...
+                    sprintf('x_center kept after "%s"', typed{1}));
+                test_case.verifyEqual(str2double(show_x_center.String), real(view_center), ...
+                    sprintf('real-part box reverted after "%s"', typed{1}));
+            end
+            enter_text(test_case, show_y_center, 'oops', true);
+            test_case.verifyEqual(y_center, imag(view_center), 'y_center kept after "oops"');
+            test_case.verifyEqual(str2double(show_y_center.String), imag(view_center), ...
+                'imaginary-part box reverted after "oops"');
+
+            enter_text(test_case, show_x_center, '-0.75', false);
+            enter_text(test_case, show_y_center, '0.1', false);
+            test_case.verifyEqual(x_center, -0.75, 'x_center after "-0.75"');
+            test_case.verifyEqual(y_center, 0.1, 'y_center after "0.1"');
         end
     end
 end
@@ -68,6 +104,18 @@ function select_button(fig, group, label)
     set(groot, 'CurrentFigure', fig);
     callback = group.SelectionChangedFcn;
     callback(group, event);
+end
+
+function enter_text(test_case, box, typed, refused)
+% ENTER_TEXT  Type typed into an edit box and fire its callback; refused means it warns.
+    set(box, 'String', typed);
+    callback = box.Callback;
+    if refused
+        test_case.verifyWarning(@() callback(box, []), 'mandelbrot_gui:invalid_center', ...
+            sprintf('warning for "%s"', typed));
+    else
+        test_case.verifyWarningFree(@() callback(box, []), sprintf('no warning for "%s"', typed));
+    end
 end
 
 function verify_drawn_frame(test_case, fig, label)

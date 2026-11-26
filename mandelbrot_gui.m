@@ -13,11 +13,17 @@ function mandelbrot_gui
 %   The controls, and what their nested callbacks below do as written:
 %     Explore / Movie    set_app_mode switches app_mode. Explore turns the two centre
 %                        boxes back into readouts and redraws at initial_width. Movie
-%                        turns them into edit boxes, whose callbacks enter_x_callback and
-%                        enter_y_callback store x_center and y_center, shows GO!, the
-%                        zoom-level and movie-time boxes, and redraws the current frame.
+%                        turns them into edit boxes, sets x_center and y_center to the
+%                        current centre and shows them in full in the boxes, shows GO!,
+%                        the zoom-level and movie-time boxes, and redraws the current
+%                        frame. A number typed in a box and entered is stored in x_center
+%                        or y_center by enter_x_callback or enter_y_callback if it is a
+%                        finite real number; anything else is refused with a warning
+%                        (mandelbrot_gui:invalid_center), and the box goes back to the
+%                        stored value.
 %     GO!                go_button_callback renders 50 frames zooming in on
-%                        complex(x_center, y_center) from initial_width, each
+%                        complex(x_center, y_center) from initial_width (a part that is
+%                        empty or not a finite real number is taken from center), each
 %                        10^(-15/1800) times the width of the one before, in a parfor
 %                        loop, and writes them to movie.mp4 in the current folder at 30
 %                        frames per second. Without the Parallel Computing Toolbox the
@@ -40,7 +46,7 @@ function mandelbrot_gui
 % Globals
 %   resolution        written: frame size, pixels, [1100 600] at start; the menu writes
 %                     [height width] pairs
-%   center            written: frame centre, complex-plane units; GO! sets the typed centre
+%   center            written: frame centre, complex-plane units; GO! sets the movie centre
 %   location          written: equal to center at start; read on switching to explore mode,
 %                     for the real-part readout
 %   width             written: frame width, complex-plane units, initial_width at start
@@ -57,10 +63,10 @@ function mandelbrot_gui
 %   app_mode          written: 'explore' or 'movie'
 %   show_x_center     written: handle of the box showing the real part of location
 %   show_y_center     written: handle of the box showing the imaginary part of location
-%   x_center          written by enter_x_callback, read by GO!: typed real part of the
-%                     centre, complex-plane units
-%   y_center          written by enter_y_callback, read by GO!: typed imaginary part of
-%                     the centre, complex-plane units
+%   x_center          written on switching to movie mode, by enter_x_callback and by GO!;
+%                     read by GO!: real part of the movie centre, complex-plane units
+%   y_center          written on switching to movie mode, by enter_y_callback and by GO!;
+%                     read by GO!: imaginary part of the movie centre, complex-plane units
 %
 % See also MANDELBROT, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE
 
@@ -299,6 +305,11 @@ function mandelbrot_gui
                 set(uicontrol(show_y_center), 'Style', 'edit');
                 set(uicontrol(show_x_center), 'Callback', @enter_x_callback);
                 set(uicontrol(show_y_center), 'Callback', @enter_y_callback);
+                % the movie centre starts as the view's, shown in full in the boxes
+                x_center = real(center);
+                y_center = imag(center);
+                set(show_x_center, 'String', sprintf('%.17g', x_center));
+                set(show_y_center, 'String', sprintf('%.17g', y_center));
                 go_button.Visible = 'on';
                 zoom_level.Visible = 'on';
                 movie_time.Visible = 'on';
@@ -309,8 +320,15 @@ function mandelbrot_gui
         end
     end
 
-    % GO! button: render the zoom movie towards the typed centre and write movie.mp4.
+    % GO! button: render the zoom movie towards the movie centre and write movie.mp4.
     function go_button_callback(src, event, handles)
+        % A part that is missing or not a finite real number falls back to the view's.
+        if ~is_center_part(x_center)
+            x_center = real(center);
+        end
+        if ~is_center_part(y_center)
+            y_center = imag(center);
+        end
         center = complex(x_center, y_center);
         % zoom parameters:
         zoom_frac = 10^(-15 / 1800);
@@ -330,14 +348,14 @@ function mandelbrot_gui
         close(video);
     end
 
-    % Centre real-part box, movie mode: store the typed value in x_center.
+    % Centre real-part box, movie mode: store the typed value in x_center, if it is valid.
     function enter_x_callback(src, event, handles)
-        x_center = str2double(get(src, 'String'));
+        x_center = read_center_part(src, x_center, 'real');
     end
 
-    % Centre imaginary-part box, movie mode: store the typed value in y_center.
+    % Centre imaginary-part box, movie mode: store the typed value in y_center, if valid.
     function enter_y_callback(src, event, handles)
-        y_center = str2double(get(src, 'String'));
+        y_center = read_center_part(src, y_center, 'imaginary');
     end
 
     % Colours buttons: set log_colour from the selected button's label, and redraw.
@@ -388,4 +406,43 @@ function mandelbrot_gui
 %     function enter_max_depth
 %
 %     end
+end
+
+function value = read_center_part(box, previous, part_name)
+% READ_CENTER_PART  The number typed in a centre box, or the previous one if it is not valid.
+%   value = read_center_part(box, previous, part_name)
+%
+%   Reads the box's String with str2double. A finite real number is returned as it is.
+%   Anything else (text, an empty box, Inf, NaN, a complex number) is refused: the box
+%   is reset to previous, printed in full with '%.17g', a warning with the identifier
+%   mandelbrot_gui:invalid_center says what was ignored, and previous is returned.
+%
+% Inputs
+%   box        handle of the edit box that was typed in
+%   previous   the stored part before this entry, complex-plane units
+%   part_name  'real' or 'imaginary', for the warning
+% Output
+%   value      the part to store, complex-plane units
+
+    typed = get(box, 'String');
+    value = str2double(typed);
+    if ~is_center_part(value)
+        value = previous;
+        set(box, 'String', sprintf('%.17g', value));
+        warning('mandelbrot_gui:invalid_center', ...
+            'Ignored "%s": the centre''s %s part must be a finite real number; kept %.17g.', ...
+            typed, part_name, value);
+    end
+end
+
+function valid = is_center_part(value)
+% IS_CENTER_PART  True if value can be one part of the movie centre.
+%   valid = is_center_part(value)
+%
+% Inputs
+%   value  anything
+% Output
+%   valid  true if value is a finite, real, numeric scalar
+
+    valid = isnumeric(value) && isscalar(value) && isreal(value) && isfinite(value);
 end

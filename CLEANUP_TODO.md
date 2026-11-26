@@ -103,7 +103,7 @@ Work continues around each of these; the item each one blocks stays open until i
 
 **Description.** Bugs found anywhere during Stage 1/2/3, fixed here after Organize so a later organizational change can't clobber or duplicate a fix. **Rating:** 🔴 severity 1, silently wrong results on a path that has actually been run · 🟠 severity 2, reachable but not silent — errors out, hangs, or touches only display · 🟡 severity 3, latent, not reachable with the current config but a hazard for plausible future use. Id `B<severity>.<n>`, a flat sequence sorted by severity then discovery order, never renumbered. For this repo the rendered image *is* the result, so a silently wrong image counts as 🔴 while a readout-only error is 🟠. **(verified)** = reproduced in R2024a by running the code headlessly; the rest come from reading it. File:line references are as found, under the original file names. Step 0.1.1 renamed four of those files without moving any line, so each reference still points at the right line of the renamed file: `preliminaryApp.m` (now `mandelbrot_gui.m`), `pctdemo_processMandelbrotElement.m` (now `escape_depth.m`), `show_magrect_and_location.m` (now `explore_mouse_move.m`), `convert_pixel_to_complex_coords.m` (now `pixel_to_complex.m`). Later Stage 1 tranches do move lines, so re-locate by description from then on.
 
-**Status.** Explore mode now works on the CPU from both entry points, but movie mode in `mandelbrot.m` still fails (B2.8) and several GUI controls error or do nothing (B2.7, B2.13), so the golden harness in section 1 deliberately avoids depending on the app.
+**Status.** Explore mode now works on the CPU from both entry points, but movie mode in `mandelbrot.m` still fails (B2.8) and several GUI controls error or do nothing (B2.13), so the golden harness in section 1 deliberately avoids depending on the app.
 
 **To-do.**
 
@@ -117,7 +117,7 @@ Work continues around each of these; the item each one blocks stays open until i
 - [x] 🟠 **B2.4.** Deep zoom crashes without the Advanpix toolbox (verified: `Unable to resolve the name 'mp.Digits'`). Below a width of 1e-11, `generate_frame.m:3-11` and `convert_pixel_to_complex_coords.m:4-6` call `mp`, the commercial Advanpix Multiprecision toolbox, which isn't installed or documented. Options: detect it with `exist('mp','class')` and fall back to `double` with a pixelation warning; or fall back to `vpa` (Symbolic Math, very slow); long term, perturbation theory (see section 4). Pending test: `test_generate_frame/deep_zoom_without_advanpix`. **Fixed** (work log 3.4), with the first option: a new helper, `use_multiprecision(width)`, is now the one place that decides whether a frame goes to `mp`, and `generate_frame`, `complex_at_pixel` and `pixel_to_complex` each call it in place of their own `log10(width) < -11` test. It returns true below 1e-11 when `which('mp')` finds Advanpix, so that path runs exactly as before; without it, it returns false, so the frame stays `double`, and warns once per session, identifier `use_multiprecision:no_advanpix`, that the image will pixelate. The test is enabled, and `test_pixel_coordinates/deep_zoom_without_advanpix` is new. Movie mode in `mandelbrot.m` now gets past this and stops on B2.8.
 - [x] 🟠 **B2.5.** The mouse-move readout errors in `mandelbrot.m` (verified for `uicontrol([])`). `show_magrect_and_location.m:13-14` uses the globals `show_x_center` / `show_y_center`, which only `preliminaryApp` creates; in `mandelbrot.m` they're empty, so it errors on every mouse move. Since B2.1 was fixed, this is also where `mandelbrot.m` stops on launch (verified): `show_frame` calls `explore_mouse_move` once itself, right after drawing the first frame, and `uicontrol([])` fails with `First argument must be a valid parent`, so the mouse callbacks are never installed. **Fixed** (work log 3.4): `explore_mouse_move` now writes each box through a local helper, `show_readout`, which skips a box whose global is empty or whose handle is no longer valid, and writes a live one with `set(box, 'String', value)` in place of `set(uicontrol(box), ...)`, which also gave the box the keyboard focus on every move. The zoom rectangle and `location` are updated as before, with or without boxes. `mandelbrot.m` in explore mode now launches fully, follows the pointer and zooms on click; it also runs after a `mandelbrot_gui` closed earlier in the session, whose deleted box handles failed the same way. The GUI's readout strings are unchanged. New test class `test_explore_mouse_move`: its `none` and `deleted` cases fail on HEAD and all three pass now.
 - [x] 🟠 **B2.6.** The colour-mode toggle crashes (verified). `preliminaryApp.m:300` calls `get(hObject,'String')` on the *button group*, which has no `String` property — use `eventdata.NewValue.String`. The comparisons are also wrong: `'Bright'`/`'Smooth'` vs the labels `'bright'`/`'smooth'`. **Fixed** (work log 3.4): `set_color_mode` in `mandelbrot_gui.m` now reads the label from `event.NewValue` and compares it with `'bright'` and `'smooth'`, so bright sets `log_colour` to 1 and smooth to 0. It then redraws the current frame at the current width and centre, as `set_app_mode` does on a switch to Movie, so the change shows at once rather than on the next click. Driven headlessly through the group's `SelectionChangedFcn`, each choice sets `log_colour` and draws a frame `isequaln` to a direct `generate_frame` call in that mode. The buttons are still invisible, stacked outside their group (B2.13). New test class `test_mandelbrot_gui`: it errors on HEAD, fails without the redraw, and passes now.
-- [ ] 🟠 **B2.7.** GO! (movie) crashes if no centre was typed (verified: `linspace: Inputs must be scalars`). `x_center`/`y_center` start empty (`preliminaryApp.m:271`). Default them to the current centre and validate with `isfinite`.
+- [x] 🟠 **B2.7.** GO! (movie) crashes if no centre was typed (verified: `linspace: Inputs must be scalars`). `x_center`/`y_center` start empty (`preliminaryApp.m:271`). Default them to the current centre and validate with `isfinite`. **Fixed** (work log 3.4): switching to Movie now sets `x_center` and `y_center` to the view's centre and shows both in full (`'%.17g'`) in the centre boxes. A value typed and entered is stored only if it is a finite real number. Anything else (text, an empty box, `Inf`, `NaN`, `1+2i`) is refused: the box goes back to the stored value and a warning `mandelbrot_gui:invalid_center` says what was ignored. GO! also takes any part that is still empty or invalid from `center`. Driven headlessly on a 3-frame scratch copy: GO! with nothing typed now writes the movie at the view's centre, and a typed `-0.75` + `0.1` i is used. New test `movie_centre_defaults_to_view_and_refuses_bad_input` in `test_mandelbrot_gui`: 22 of its verifications fail on HEAD, and all pass now.
 - [ ] 🟠 **B2.8.** The movie in `mandelbrot.m` would also fail on `cmap`, which is only set in `show_frame` — never called in movie mode (`mandelbrot.m:45`) — so `mat2im` receives an empty colormap. Verified once B2.1 was fixed, on a scratch copy with `n_zooms = 1`: `depth_to_rgb` (which replaced `mat2im`) fails with `Index in position 1 is invalid`, since an empty colormap gives indices of 0 and below. With the script's own settings the movie also hits B2.4, first or alongside: `initial_width` is `1e-11` and each frame is narrower, so every frame after the first is below the `mp` threshold, and a 3-frame run failed on `mp.Digits`. Since B2.4 was fixed, the same 3-frame run warns that it is computing in `double` and then fails here, on `depth_to_rgb`, alone (verified).
 - [x] 🟠 **B2.9.** `mat2im` divides by zero on a constant image (verified), `max - min = 0` at `mat2im.m:84`. Dissolved by O1.3. **Closed by O1.3:** `mat2im.m` is deleted, and its replacement `depth_to_rgb` colours a frame with no range (every value equal, or every value NaN) with the first colormap row instead of erroring.
 - [ ] 🟠 **B2.10.** The GPU zoom logic indexes a stale or empty `D`. `explore_click.m:2` reads `global D`, but nothing stores the first frame there, so the first GPU click indexes an empty array; since B2.6, a colour-mode switch also redraws without storing the frame, so afterwards the stored map is in the other colour mode and the GPU hint undoes or skips the log wrongly, which costs only speed (B1.2), and the fix should store the frame at every draw, this one included; and the sub-window `top_left` / `bottom_right` (`explore_click.m:6-8`) isn't clamped, so clicking near an edge goes out of bounds. Verified in B2.2, by running `mandelbrot_gui` headlessly with `computation_mode` set to `'gpu'` in a fresh session: the first click fails at the `depth_sub` statement with `Index in position 1 exceeds array bounds`. Also, the global survives a relaunch, so a later session's first click indexes the previous session's last frame. `test_explore_click/gpu_click_zooms_and_recentres` stores the first frame itself until this is fixed.
@@ -270,7 +270,7 @@ Every number in this section was measured on the repo as it stands, with MATLAB 
 | File | Status |
 |---|---|
 | `mandelbrot.m` | Original script with globals. **Explore mode works** on the CPU, its default: since B2.5 it launches, draws the first frame, follows the pointer with the zoom rectangle and zooms on click, with no coordinate readout, since it has no boxes. **Movie mode fails** on the empty colormap (B2.8). |
-| `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**. Since B2.2, click-to-zoom works in CPU mode, its default; in GPU mode the first click fails (B2.10). Since B2.6, the colour buttons set the colour mode and redraw, though both are invisible (B2.13). The colormap menu, GO! and several other controls error or do nothing (B2.7, B2.13). |
+| `preliminaryApp.m` | Newest programmatic GUI. **Launches and draws the first frame**. Since B2.2, click-to-zoom works in CPU mode, its default; in GPU mode the first click fails (B2.10). Since B2.6, the colour buttons set the colour mode and redraw, though both are invisible (B2.13). Since B2.7, GO! renders the movie towards the view's centre, or towards a typed one, and refuses a typed centre that is not a finite real number. The colormap menu and several other controls error or do nothing (B2.13). |
 | `mandelApp.m` / `mandelbrotApp.m` (+ `.fig`) | GUIDE prototypes. **Both error on launch** (B2.17, B2.18). |
 
 **Scope, precisely** — proposed, needs sign-off before tranche 0. The repo has 15 `.m` files, 1368 lines. **Excluded** (7 files, 823 lines), each slated for deletion or replacement in O1.1 / O1.3, so polishing them first would be wasted work: `simple_gui/` (2 files, 248 lines — an unrelated MathWorks tutorial); `mandelApp.m` (204) and `mandelbrotApp.m` (143) — broken GUIDE prototypes, and their `.fig` files store callback names as strings inside a binary MAT file, so a Stage 1 rename would break them invisibly to `check_stage1`; `createColormapDropdown.m` (58) and `mandelbrot_parallel_test.m` (76) — standalone snippets; `mat2im.m` (94) — vendored File Exchange code. That leaves **8 files, 545 lines** in scope, all at the repo root: `preliminaryApp.m` 347, `generate_frame.m` 58, `mandelbrot.m` 53, `pctdemo_processMandelbrotElement.m` 28, `explore_click.m` 23, `show_frame.m` 15, `show_magrect_and_location.m` 14, `convert_pixel_to_complex_coords.m` 7. `preliminaryApp.m` alone is 64% of the scope. The six excluded files other than `mat2im.m` (nine with the `.fig` files) were deleted in O1.1. `mat2im.m` was deleted in O1.3 and replaced by the project's own `depth_to_rgb.m` (30 lines, root), so no vendored code remains. O2.6 added `buildfile.m` (35 lines, root) and `tests/` (6 files, 452 lines: five test classes and their base class).
@@ -2184,6 +2184,123 @@ That is B2.5's 76 tests plus the new one, all passing. `check` has one more file
 **What else this closes.** Nothing else. The 0.4 Status line no longer lists B2.6 among the GUI controls that fail. Section 2's entry-point table now says that the colour buttons work, though they cannot be seen. The 0.4 heading stays ☑️, since no 🔴 item is open.
 
 **New findings.** None filed. The stale `depth_map` after a colour switch is B2.10's gap, reached another way, and went into B2.10's text. No new bug, organizational item or optimization was found.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">B2.7 — movie centre</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What was wrong.** I found this by name, not by line number. `go_button_callback` in `mandelbrot_gui.m` began with `center = complex(x_center, y_center)`. The globals `x_center` and `y_center` are written only by `enter_x_callback` and `enter_y_callback`, the callbacks of the two centre boxes in Movie mode, and nothing sets them at launch. So pressing GO! before typing in both boxes gave `complex([], [])`, which is empty. That emptied the global `center`, and the first frame then failed inside `frame_grid`. The callbacks also stored whatever `str2double` returned, so text, an empty box, `Inf` or a complex number went straight into the centre. The boxes did not help: on the switch to Movie they kept the last pointer readout from Explore mode, which is not the centre. The item's file:line reference no longer matched, as expected; the description did.
+
+**How it was driven.** GO! renders 50 frames at 1100 by 600 (B2.16 hard-codes that), in a `parfor` loop, and writes `movie.mp4` to the current folder. So the runner used a scratch copy of `mandelbrot_gui.m` with `n_zooms = 3`, the only difference, put first on the path. It ran with a scratch folder outside the repo as the current folder, so the movie landed there. It also deleted every movie it made, and closed the parallel pool with `delete(gcp('nocreate'))` at the end. As in B2.6, the runner set the root default `WindowStyle` to `'normal'` for the run and restored this user's `'docked'` afterwards. It launched the GUI and hid the figure. It switched to Movie through the mode group's `SelectionChangedFcn`, with a synthetic event, and pressed GO! by calling its `Callback`. It then typed bad values into the boxes, by setting their `String` and calling their `Callback`, and finally typed `-0.75` and `0.1` and pressed GO! again. Each movie was opened with `VideoReader` to count its frames. On HEAD's copy, R2024a, verbatim (three warnings from the runner's own clean-up, about a movie that did not exist, are left out):
+
+```
+HEAD: Movie mode; center -0.84001875175259+0.224304941677271i; x_center [], y_center []
+HEAD: boxes show "-3.34457" and "1.59249"
+HEAD: GO! with no centre typed: ERROR MATLAB:linspace:scalarInputs
+  Inputs must be scalars.
+  at linspace:22
+  at frame_grid:49
+  at generate_frame:76
+HEAD: center is now size [0  0]
+HEAD: no movie.mp4
+HEAD: typed "abc" in x: x_center [NaN], y_center [], box now "abc"
+HEAD: typed "" in x: x_center [NaN], y_center [], box now ""
+HEAD: typed "Inf" in x: x_center [Inf], y_center [], box now "Inf"
+HEAD: typed "NaN" in x: x_center [NaN], y_center [], box now "NaN"
+HEAD: typed "1+2i" in x: x_center [1+2i], y_center [], box now "1+2i"
+HEAD: typed "oops" in y: x_center [1+2i], y_center [NaN], box now "oops"
+HEAD: typed "-0.75" in x: x_center [-0.75], y_center [NaN], box now "-0.75"
+HEAD: typed "0.1" in y: x_center [-0.75], y_center [0.10000000000000001], box now "0.1"
+HEAD: GO! with -0.75 + 0.1i typed: ok
+HEAD: movie.mp4 65610 bytes, 3 frames of 1100x600
+HEAD: center after GO! -0.75+0.10000000000000001i, equal to complex(-0.75, 0.1): 1
+Parallel pool using the 'Processes' profile is shutting down.
+docked
+```
+
+**The fix, and what I decided.** I was asked to choose how a bad entry is handled, and to document it. There are three parts. First, the Movie case of `set_app_mode` now sets `x_center` and `y_center` to the real and imaginary parts of `center`, the current view's centre, right after it installs the two box callbacks. It writes both into the boxes with `sprintf('%.17g', ...)`, so the boxes show the centre GO! will use, in full. Full precision matters because pressing Enter in an unchanged box re-reads its text. A rounded display would then move the centre slightly. Second, the two box callbacks now call a new local function, `read_center_part(box, previous, part_name)`. It reads the box with `str2double` and keeps the number only if it is a finite real scalar. Anything else is refused. The box is reset to the stored value, the stored value is kept, and a warning with the identifier `mandelbrot_gui:invalid_center` names what was ignored and what was kept. I chose to revert the box rather than leave the bad text in it, so the box always shows what GO! will use. I chose a command-window warning rather than a dialog, since the app already reports to the command window (the `toc` of every movie), and a `warndlg` would open another figure. Third, `go_button_callback` takes any part that is still empty or invalid from `center` before it builds the movie centre. After the first two parts this only matters if the globals are changed from outside the app. One case is a stale `x_center` left by an earlier session, since globals outlive the figure. The test for "finite real number" is a second new local function, `is_center_part`, used in both places. It checks `isnumeric`, `isscalar`, `isreal` and `isfinite`. `isreal` is needed because `str2double('1+2i')` returns a finite complex number, which `complex(x, y)` would then reject. Each switch to Movie starts again from the view's centre, so a centre typed earlier is not kept across a trip to Explore and back. GO! still sets `center` to the movie centre, as before.
+
+**After the fix.** The same runner on a 3-frame copy of the fixed file, R2024a, verbatim (the stack lines printed under each warning are left out):
+
+```
+new: Movie mode; center -0.84001875175259+0.224304941677271i; x_center [-0.84001875175259], y_center [0.224304941677271]
+new: boxes show "-0.84001875175259" and "0.224304941677271"
+new: GO! with no centre typed: ok
+new: movie.mp4 64070 bytes, 3 frames of 1100x600
+[Warning: Ignored "abc": the centre's real part must be a finite real number; kept -0.84001875175259.]
+new: typed "abc" in x: x_center [-0.84001875175259], y_center [0.224304941677271], box now "-0.84001875175259"; warning mandelbrot_gui:invalid_center: Ignored "abc": the centre's real part must be a finite real number; kept -0.84001875175259.
+[Warning: Ignored "": the centre's real part must be a finite real number; kept -0.84001875175259.]
+new: typed "" in x: x_center [-0.84001875175259], y_center [0.224304941677271], box now "-0.84001875175259"; warning mandelbrot_gui:invalid_center: Ignored "": the centre's real part must be a finite real number; kept -0.84001875175259.
+[Warning: Ignored "Inf": the centre's real part must be a finite real number; kept -0.84001875175259.]
+new: typed "Inf" in x: x_center [-0.84001875175259], y_center [0.224304941677271], box now "-0.84001875175259"; warning mandelbrot_gui:invalid_center: Ignored "Inf": the centre's real part must be a finite real number; kept -0.84001875175259.
+[Warning: Ignored "NaN": the centre's real part must be a finite real number; kept -0.84001875175259.]
+new: typed "NaN" in x: x_center [-0.84001875175259], y_center [0.224304941677271], box now "-0.84001875175259"; warning mandelbrot_gui:invalid_center: Ignored "NaN": the centre's real part must be a finite real number; kept -0.84001875175259.
+[Warning: Ignored "1+2i": the centre's real part must be a finite real number; kept -0.84001875175259.]
+new: typed "1+2i" in x: x_center [-0.84001875175259], y_center [0.224304941677271], box now "-0.84001875175259"; warning mandelbrot_gui:invalid_center: Ignored "1+2i": the centre's real part must be a finite real number; kept -0.84001875175259.
+[Warning: Ignored "oops": the centre's imaginary part must be a finite real number; kept 0.224304941677271.]
+new: typed "oops" in y: x_center [-0.84001875175259], y_center [0.224304941677271], box now "0.224304941677271"; warning mandelbrot_gui:invalid_center: Ignored "oops": the centre's imaginary part must be a finite real number; kept 0.224304941677271.
+new: typed "-0.75" in x: x_center [-0.75], y_center [0.224304941677271], box now "-0.75"
+new: typed "0.1" in y: x_center [-0.75], y_center [0.10000000000000001], box now "0.1"
+new: GO! with -0.75 + 0.1i typed: ok
+new: movie.mp4 65610 bytes, 3 frames of 1100x600
+new: center after GO! -0.75+0.10000000000000001i, equal to complex(-0.75, 0.1): 1
+Parallel pool using the 'Processes' profile is shutting down.
+docked
+```
+
+GO! with nothing typed now writes a 3-frame movie. The movie made from the typed centre is the same size as HEAD's from the same centre, 65610 bytes. A second run checked the fallback in GO!. After the switch to Movie it set the globals to `x_center = []` and `y_center = NaN` and pressed GO! again. Verbatim:
+
+```
+fallback: GO! with no centre typed: ok
+fallback: movie.mp4 64070 bytes, 3 frames of 1100x600
+fallback: center after GO! unchanged: 1
+fallback: GO! with x_center [] and y_center NaN: ok
+fallback: movie.mp4 64070 bytes, 3 frames of 1100x600
+fallback: x_center [-0.84001875175259], y_center [0.224304941677271], center unchanged: 1
+```
+
+Both movies match the default-centre movie of the first run in size, and `center` is exactly the launch centre after each. After every run the scratch folder was empty, no pool was left (`gcp('nocreate')` printed an empty pool array), and the root default was back at `'docked'`. In the repo, `git status --short --ignored` shows only the edited files and an ignored, 0-byte `movie.mp4` at the root. That file is dated 25 November 22:01, before this work started, and I left it alone.
+
+**Header.** In `mandelbrot_gui`'s help, the Explore / Movie line now says that Movie sets `x_center` and `y_center` to the current centre and shows them in full, and that a typed value is stored only if it is a finite real number, with the warning identifier and the revert. The GO! line says a part that is empty or invalid is taken from `center`. The `center`, `x_center` and `y_center` entries under Globals now list every place that writes them. The two box callbacks' one-line headings say "if it is valid". Each new local function has a header in the exemplar's shape. Every line of the edited files is 100 characters or fewer, with LF line endings.
+
+**Call sites, and why the list is exhaustive.** No signature changed: `enter_x_callback`, `enter_y_callback` and `go_button_callback` still take `(src, event, handles)`. I ran `git grep -n -I` over every tracked file except this plan, for `enter_x_callback`, `enter_y_callback`, `go_button_callback`, `x_center`, `y_center`, `read_center_part`, `is_center_part` and `invalid_center`. The three callbacks appear only in `mandelbrot_gui.m`. Each is installed in one place: `go_button`'s `'Callback'`, and the two `set(..., 'Callback', ...)` calls in the Movie case. `x_center` and `y_center` appear only in `mandelbrot_gui.m` and in `test_mandelbrot_gui`, which saves and restores them. `mandelbrot.m`'s own movie does not use them (its failure is B2.8). `show_x_center` and `show_y_center` are also read by `explore_mouse_move`, which only runs in Explore mode, since `show_frame` clears the mouse-move callback in Movie mode. The two new names appear only where they are defined and called. `which('read_center_part', '-all')` and `which('is_center_part', '-all')` are both empty, so neither shadows anything. No ancestral or excluded directory remains (O1.1), and the README names none of these.
+
+**The test.** `test_mandelbrot_gui` has a second test, `movie_centre_defaults_to_view_and_refuses_bad_input`. It launches the GUI as the first test does, and switches to Movie through the mode group's callback with the existing `select_button` helper. `x_center` and `y_center` must then equal the parts of the launch centre, and each box's text must read back, through `str2double`, as exactly that part. It then enters `'abc'`, `''`, `'Inf'`, `'NaN'` and `'1+2i'` in the real-part box and `'oops'` in the imaginary-part box, through a new helper, `enter_text`. Each must give the `mandelbrot_gui:invalid_center` warning, keep the stored part, and put the box back. Last, `'-0.75'` and `'0.1'` must be stored with no warning. The test does not press GO!, since that would render 50 full-size frames, open a parallel pool and write `movie.mp4` to the current folder. The class header now says so. It takes about 2 s. Run against HEAD's `mandelbrot_gui.m`, swapped in and then restored from a scratch copy (checked with `cmp`), 22 of its verifications fail, all but the two valid entries. Against the fix it passes.
+
+**Golden reference and tests.** The harness does not call the GUI, so replay was expected to pass unchanged, and it did, verbatim: `golden_harness replay: all 12 entries identical`, R2024a (24.1.0.2537033). `checkcode` gives `mandelbrot_gui.m` 35 messages, as on HEAD. The two box callbacks still leave `event` and `handles` unused, as before, and the new local functions add none. The test file goes from 4 messages to 5, the new one from the new test's `global` statement. `buildtool` from the repo root, R2024a, exit status 0, verbatim:
+
+```
+** Starting check
+Analysis Summary:
+    Total Files: 22
+         Errors: 0 (Threshold: 0)
+       Warnings: 61 (Threshold: Inf)
+** Finished check
+
+** Starting test
+.......... .......... .......... .......... ..........
+.......... .......... ........
+
+Test Summary:
+    Total Tests: 78
+         Passed: 78
+         Failed: 0
+     Incomplete: 0
+       Duration: 12.1886 seconds testing time.
+                 
+** Finished test
+```
+
+That is B2.6's 77 tests plus the new one, all passing, and one more `check` warning, the test's `global` statement.
+
+**What else this closes.** Nothing else. B2.16 (the movie's hard-coded settings) and B2.15 (mode switching) are untouched. A click in Movie mode still zooms (B2.15), and it changes `center` but not the movie centre already in the boxes. That is the expected effect of B2.15, since clicks are not meant to zoom there, so I did not file it again. The 0.4 Status line no longer lists B2.7 among the GUI controls that fail. Section 2's entry-point table now says that GO! renders the movie at the view's centre or a typed one. The 0.4 heading stays ☑️, since no 🔴 item is open.
+
+**New findings.** None filed. On a switch back to Explore, the Explore case resets only the real-part box, to `real(location)`, so the imaginary-part box shows the movie centre's imaginary part until the pointer next moves. That was already true of typed text before this fix, it lasts until the first mouse move, and the mode-switch tidy-up belongs with B2.15 and B2.23, so I did not file it. No new bug, organizational item or optimization was found.
 
 </div>
 
