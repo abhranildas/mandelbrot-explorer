@@ -20,13 +20,13 @@ function [x, y] = frame_grid(center, width, resolution, computation_mode)
 %   of imagesc, pixel k centred at k.
 %
 % Inputs
-%   center            frame centre, complex scalar, complex-plane units (double, or mp)
+%   center            frame centre, complex scalar, complex-plane units, double (a deep
+%                     frame, by perturbation, is placed by offsets from its centre, the
+%                     same places, PERTURBATION_FRAME)
 %   width             frame width, complex-plane units
 %   resolution        frame size [width height], pixels
 %   computation_mode  'gpu' to build the grid with gpuArray.linspace, so x and y are
-%                     gpuArrays, which needs a double center and width (GENERATE_FRAME
-%                     never passes mp ones, B3.4); anything else, or omitted, uses
-%                     linspace
+%                     gpuArrays; anything else, or omitted, uses linspace
 % Outputs
 %   x  1-by-resolution(1) real parts of the pixel columns, left to right,
 %      complex-plane units

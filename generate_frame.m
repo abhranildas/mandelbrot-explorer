@@ -1,10 +1,11 @@
 function depth_map = generate_frame(width, center, resolution, depth_levels, log_colour, ...
-    computation_mode, min_depth, max_search_depth)
+    computation_mode, min_depth, max_search_depth, reference)
 % GENERATE_FRAME  Escape-depth map of one rectangular frame of the complex plane.
 %   depth_map = generate_frame(width, center, resolution, depth_levels, log_colour, ...
 %       computation_mode)
 %   depth_map = generate_frame(..., min_depth)
 %   depth_map = generate_frame(..., min_depth, max_search_depth)
+%   depth_map = generate_frame(..., min_depth, max_search_depth, reference)
 %
 %   Iterates z = z^2 + c for every pixel of the frame and records the iteration at
 %   which |z| first exceeds 2. The iteration cap is adaptive rather than fixed: if the
@@ -17,50 +18,60 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   resumes every pixel from the value and step where the last one stopped, through
 %   the resumable kernel ESCAPE_DEPTH_FROM (S3.4), which ESCAPE_DEPTH also runs, so
 %   its steps, and so its depths, are the CPU path's. On both paths the search
-%   for the shallowest escape gives up after step index max_search_depth, 10000 unless
-%   given, a default set in one place, at the top of the function: a frame with no
-%   escape by then, such as one wholly inside the set, comes back all NaN, while a
-%   frame whose first escape is found still runs on to m + depth_levels - 1, even past
-%   the cap. Both paths retire a pixel as interior as soon as its value comes back
-%   exactly to an earlier one, which makes it repeat forever, so it never escapes, and
-%   so a wholly interior frame need not run all max_search_depth + 1 steps: the CPU
-%   path while no pixel has escaped, stopping once no pixel is left (S3.5), and the
-%   GPU path in ESCAPE_DEPTH_FROM, on every pass (S3.7).
-%   Below a width of 1e-11 the frame is computed in Advanpix multiprecision
-%   (mp), if that toolbox is installed, with mp.Digits set by MULTIPRECISION_DIGITS:
-%   at least 34 digits, and enough beyond that to keep neighbouring pixel centres
-%   apart, so more the deeper the zoom (B3.9). Without
-%   it, USE_MULTIPRECISION warns once per session (identifier
-%   use_multiprecision:no_advanpix) and the frame is computed in double, which
-%   pixelates at this depth. The point each pixel stands for is defined by FRAME_GRID.
+%   for the shallowest escape gives up after step index max_search_depth, by default
+%   DEFAULT_SEARCH_DEPTH(width), 10000 down to a width of 1e-10 and 1000 more per
+%   decade below: a frame with no escape by then, such as one wholly inside the set,
+%   comes back all NaN, while a frame whose first escape is found still runs on to
+%   m + depth_levels - 1, even past the cap. Both paths retire a pixel as interior as
+%   soon as its value comes back exactly to an earlier one, which makes it repeat
+%   forever, so it never escapes, and so a wholly interior frame need not run all
+%   max_search_depth + 1 steps: the CPU path while no pixel has escaped, stopping once
+%   no pixel is left (S3.5), and the GPU path in ESCAPE_DEPTH_FROM, on every pass
+%   (S3.7). The point each pixel stands for is defined by FRAME_GRID.
+%
+%   Deep frames. Iterated in double, a frame whose pixels are only a few thousand
+%   rounding steps apart turns blocky and streaked. Such a frame, as USE_PERTURBATION
+%   decides (pixel spacing below 1e4 * eps * max(abs(center), 1), a width of about
+%   2.4e-9 at 1100 pixels), is computed by perturbation instead (PERTURBATION_FRAME):
+%   the centre's orbit is iterated once in arbitrary precision (REFERENCE_ORBIT, on
+%   Java's BigInteger), and each pixel in double as its difference from that orbit,
+%   with the same escape test, step count, adaptive cap and colouring, on the CPU or
+%   the GPU; it does not retire cycling pixels. Every other frame takes the direct
+%   path above, unchanged. center can then carry more digits than a double, as decimal
+%   text (CENTER_PARTS), which the orbit is computed from; each pixel is placed by its
+%   offset from the centre, where FRAME_GRID places it. A frame narrower than 1e-290 is
+%   refused (generate_frame:too_deep), since its pixel offsets would underflow double.
+%   The orbit is computed for max_search_depth + depth_levels + 1 steps, or until the
+%   centre escapes. A reference passed in, as Make Movie passes one orbit for all its
+%   frames at one centre, is used instead if it is the orbit of this centre, with at
+%   least the bits this frame needs, and long enough; it never makes a frame deep.
 %
 %   The GPU path needs the Parallel Computing Toolbox and a supported GPU. If
 %   computation_mode is 'gpu' but canUseGPU() is false, it warns (identifier
 %   generate_frame:no_gpu) and takes the CPU path instead, which ignores min_depth.
-%   The GPU computes in double only, as gpuArray holds only MATLAB's built-in numeric
-%   types, so a frame computed in mp takes the CPU path too (B3.4): one below 1e-11 with
-%   Advanpix installed, or one whose center or width the caller passes as mp. It warns
-%   once per MATLAB session, not once per call, since explore mode computes a frame on
-%   every click and a movie one per frame (identifier generate_frame:gpu_multiprecision;
-%   clear generate_frame resets the count, and each parfor worker keeps its own).
 %
 % Inputs
 %   width             frame width, complex-plane units
-%   center            frame centre, complex scalar, complex-plane units
+%   center            frame centre, complex-plane units: a complex scalar, or decimal
+%                     text in any form CENTER_PARTS takes, for more digits than double
 %   resolution        frame size [width height], pixels
 %   depth_levels      how far past the shallowest escape to keep iterating, iterations
 %   log_colour        logical; if true, depths are returned as log(depth + 1)
 %   computation_mode  'cpu' or 'gpu'; 'gpu' falls back to 'cpu' when canUseGPU() is
-%                     false or the frame is computed in mp
+%                     false
 %   min_depth         optional, default 0 (also when empty): a guess at the frame's
 %                     shallowest escape depth, iterations. GPU path only, where it sets
 %                     the first cap tried; it changes how long the frame takes, never
 %                     the map. NaN, negative and Inf are safe
-%   max_search_depth  optional, default 10000 (also when empty): the hard cap on the
+%   max_search_depth  optional, default DEFAULT_SEARCH_DEPTH(width) (also when empty),
+%                     10000 down to width 1e-10 and more below: the hard cap on the
 %                     search for the frame's shallowest escape, step index, applied the
 %                     same way on both paths; a positive integer. MANDELBROT_GUI's
 %                     max-depth box sets it. Inf would never stop on a frame wholly
 %                     inside the set (B2.3)
+%   reference         optional, deep frames only: the centre's orbit, a struct from
+%                     REFERENCE_ORBIT, used if it fits the frame (above); empty or
+%                     omitted to compute it
 % Output
 %   depth_map  resolution(2)-by-resolution(1) array of escape depths, iterations (or
 %              log(depth + 1) if log_colour), row 1 at the top of the frame. Pixels
@@ -69,35 +80,23 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %              in their own colour, black.
 %
 % See also FRAME_GRID, ESCAPE_DEPTH_FROM, ESCAPE_DEPTH, COMPLEX_AT_PIXEL, SHOW_FRAME,
-%          USE_MULTIPRECISION, MULTIPRECISION_DIGITS
-
-    persistent warned_gpu_multiprecision  % the mp-on-GPU warning, once per session
+%          USE_PERTURBATION, PERTURBATION_FRAME, REFERENCE_ORBIT, CENTER_PARTS,
+%          DEFAULT_SEARCH_DEPTH
 
     if nargin < 7 || isempty(min_depth)
         min_depth = 0;
     end
     % hard cap on the search for the frame's shallowest escape, step index; both paths
     if nargin < 8 || isempty(max_search_depth)
-        max_search_depth = 1e4;
+        max_search_depth = default_search_depth(width);
     end
-
-    % variable precision
-    if use_multiprecision(width)
-        mp.Digits(multiprecision_digits(center, width, resolution));  % to the pixel (B3.9)
-        center = mp(center);
-        width = mp(width);
+    if nargin < 9
+        reference = [];
     end
-
-    % the GPU computes in double only: a frame in mp takes the CPU path (B3.4)
-    if strcmp(computation_mode, 'gpu') && (isa(center, 'mp') || isa(width, 'mp'))
-        if isempty(warned_gpu_multiprecision)
-            warned_gpu_multiprecision = true;
-            warning('generate_frame:gpu_multiprecision', ...
-                ['Width %g is computed in multiprecision (mp), which the GPU cannot ' ...
-                'compute; computing frames in mp on the CPU. Shown once per session.'], ...
-                double(width));
-        end
-        computation_mode = 'cpu';
+    if ~(width >= 1e-290)
+        error('generate_frame:too_deep', ['Width %g is below 1e-290, the deepest ' ...
+            'frame the explorer computes: its pixel offsets would underflow double.'], ...
+            width);
     end
 
     % without the Parallel Computing Toolbox or a supported GPU, use the CPU path
@@ -106,6 +105,23 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
             'No usable GPU (canUseGPU() is false); computing the frame on the CPU.');
         computation_mode = 'cpu';
     end
+
+    % too deep for double: by perturbation about the centre's orbit
+    if use_perturbation(center, width, resolution)
+        parts = center_parts(center);
+        spacing = frame_spacing(width, resolution);
+        steps = max_search_depth + depth_levels + 1;
+        if ~fits_frame(reference, parts, spacing, steps)
+            reference = reference_orbit(parts, spacing, steps);
+        end
+        depth_map = perturbation_frame(reference, width, resolution, depth_levels, ...
+            computation_mode, min_depth, max_search_depth);
+        if log_colour
+            depth_map = log(depth_map + 1);  % as the direct paths take it
+        end
+        return
+    end
+    [~, center] = center_parts(center);  % double; a double centre exactly as given
 
     if strcmp(computation_mode, 'cpu')
         % generate complex grid within frame:
@@ -122,11 +138,8 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         % An escaped pixel's value is set to NaN, which stays NaN and never tests as
         % escaped again, and the NaNs are deleted from the arrays only every
         % compact_every steps, since deleting costs more than iterating them a few
-        % more steps (S3.1). In mp the arithmetic is the dearer part, so delete at once.
+        % more steps (S3.1).
         compact_every = 8;
-        if isa(c, 'mp')
-            compact_every = 1;
-        end
 
         % A pixel whose value comes back exactly to one it held at an earlier step, with
         % no escape in between, repeats those steps forever and never escapes, so it is
@@ -245,4 +258,14 @@ function last = last_step(shallowest, depth_levels)
 %   The CPU loop runs step index depth while depth < shallowest + depth_levels, and
 %   always runs the step of the first escape itself.
     last = max(shallowest, ceil(shallowest + depth_levels) - 1);
+end
+
+function fits = fits_frame(reference, parts, spacing, steps)
+% FITS_FRAME  True if a reference orbit passed in can serve this deep frame.
+%   It must be the orbit of this centre, to the digit, computed with at least the bits
+%   this frame's spacing asks for (REFERENCE_ORBIT's rule), and have escaped or run for
+%   at least steps.
+    fits = isstruct(reference) && isequal(reference.center, parts) && ...
+        reference.bits >= max(ceil(log2(1 / spacing)), 0) + 64 && ...
+        (reference.escaped || numel(reference.z) > steps);
 end
