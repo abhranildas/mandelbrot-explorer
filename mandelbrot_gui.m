@@ -167,7 +167,14 @@ function mandelbrot_gui(options)
 %   with 16 pixels more for its glyph, and each menu at least as wide as its widest
 %   entry's Extent with 19 pixels more for its arrow (B2.32); and no two visible
 %   controls overlap, in either mode. Every position is fixed in pixels, so the row
-%   keeps its size whatever the frame's; a window resized by hand is not laid out again.
+%   keeps its size whatever the frame's. An earlier version made the controls scale with
+%   the window, by putting each in normalized units; they are now fixed in pixels, and
+%   the window is sized to the frame, because the frame is shown one screen pixel per
+%   frame pixel and each control is sized to its text, whose font does not scale. A
+%   window resized by hand is not laid out again: the row stays at the bottom left at
+%   its size, and the frame's axes stretch with the window, the aspect ratio not kept
+%   and the bottom edge at the same fraction of the height, so a shorter window draws
+%   the frame's lower edge under the row. Choosing a resolution lays it out again.
 %
 % Inputs
 %   Name-value arguments, all optional, checked by the arguments block below; each name
@@ -278,10 +285,6 @@ function mandelbrot_gui(options)
         options.movie_file {mustBeTextScalar} = ''
     end
 
-    %%% Turn off default figure menu properties %%%
-    % Mandelbrot set explorer
-    % set(0,'DefaultFigureWindowStyle','normal');
-
     % this window's state, shared by every callback below and every helper they call
     % (see the header); one per window, so two windows never share a view (O2.2)
     state = explorer_state();
@@ -305,7 +308,9 @@ function mandelbrot_gui(options)
     state.zoom_rect_frac = double(options.zoom_rect_frac);  % zoom rectangle, frame fraction
     movie_frame_rate = frames_per_second();  % GO!'s movie, frames per second
 
-    % WindowStyle must come before Position, which cannot be set on a docked figure
+    % WindowStyle must come before Position, which cannot be set on a docked figure. An
+    % earlier version set this as a root default, DefaultFigureWindowStyle; it is now set
+    % on the app's own figure, so the session's defaults are untouched (B2.12).
     fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Color', 'k', ...
         'Position', [0, 0, state.resolution(1), state.resolution(2)], 'Color', 'k', ...
         'MenuBar', 'none', 'NumberTitle', 'off');
@@ -521,32 +526,9 @@ function mandelbrot_gui(options)
         row_extent(2) + 1, state.resolution];
     frame_axes.Units = 'normalized';
 
-    % Initialize the UI.
-    % Change units to normalized so components resize automatically.
+    % Initialize the UI. The figure's own units are normalized, as fit_figure_to_frame
+    % and launch_fits_screen leave them; the controls stay in pixels (header, Layout).
     fig.Units = 'normalized';
-    % color_mode.Units = 'normalized';
-    % plus_i_text.Units='normalized';
-    % movie_mode.Units = 'normalized';
-    % explore_mode.Units = 'normalized';
-    % show_x_center.Units = 'normalized';
-    % show_y_center.Units = 'normalized';
-    % current_center_text.Units = 'normalized';
-    % set_center_text.Units = 'normalized';
-    % enter_x.Units = 'normalized';
-    % enter_y.Units = 'normalized';
-    % go_button.Units = 'normalized';
-    % resolution_input.Units = 'normalized';
-    % color_map.Units = 'normalized';
-    % color_levels.Units = 'normalized';
-    % color_levels_text.Units = 'normalized';
-    % max_depth_input.Units = 'normalized';
-    % max_depth_text.Units = 'normalized';
-    % resolution_text.Units = 'normalized';
-    % color_map_text.Units = 'normalized';
-    % zoom_level.Units = 'normalized';
-    % zoom_level_text.Units = 'normalized';
-    % movie_time.Units = 'normalized';
-    % gpu_mode.Units = 'normalized';
 
     % Assign a name to appear in the window title.
     fig.Name = 'Preliminary Mandelbrot App';
