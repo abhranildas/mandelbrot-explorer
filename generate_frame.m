@@ -29,6 +29,12 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   The GPU path needs the Parallel Computing Toolbox and a supported GPU. If
 %   computation_mode is 'gpu' but canUseGPU() is false, it warns (identifier
 %   generate_frame:no_gpu) and takes the CPU path instead, which ignores min_depth.
+%   The GPU computes in double only, as gpuArray holds only MATLAB's built-in numeric
+%   types, so a frame computed in mp takes the CPU path too (B3.4): one below 1e-11 with
+%   Advanpix installed, or one whose center or width the caller passes as mp. It warns
+%   once per MATLAB session, not once per call, since explore mode computes a frame on
+%   every click and a movie one per frame (identifier generate_frame:gpu_multiprecision;
+%   clear generate_frame resets the count, and each parfor worker keeps its own).
 %
 % Inputs
 %   width             frame width, complex-plane units
@@ -36,7 +42,8 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   resolution        frame size [width height], pixels
 %   depth_levels      how far past the shallowest escape to keep iterating, iterations
 %   log_colour        logical; if true, depths are returned as log(depth + 1)
-%   computation_mode  'cpu' or 'gpu'; 'gpu' falls back to 'cpu' when canUseGPU() is false
+%   computation_mode  'cpu' or 'gpu'; 'gpu' falls back to 'cpu' when canUseGPU() is
+%                     false or the frame is computed in mp
 %   min_depth         optional, default 0 (also when empty): a guess at the frame's
 %                     shallowest escape depth, iterations. GPU path only, where it sets
 %                     the first cap tried; it changes how long the frame takes, never
@@ -55,6 +62,8 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %
 % See also FRAME_GRID, ESCAPE_DEPTH, COMPLEX_AT_PIXEL, SHOW_FRAME, USE_MULTIPRECISION
 
+    persistent warned_gpu_multiprecision  % the mp-on-GPU warning, once per session
+
     if nargin < 7 || isempty(min_depth)
         min_depth = 0;
     end
@@ -72,6 +81,18 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         end
         center = mp(center);
         width = mp(width);
+    end
+
+    % the GPU computes in double only: a frame in mp takes the CPU path (B3.4)
+    if strcmp(computation_mode, 'gpu') && (isa(center, 'mp') || isa(width, 'mp'))
+        if isempty(warned_gpu_multiprecision)
+            warned_gpu_multiprecision = true;
+            warning('generate_frame:gpu_multiprecision', ...
+                ['Width %g is computed in multiprecision (mp), which the GPU cannot ' ...
+                'compute; computing frames in mp on the CPU. Shown once per session.'], ...
+                double(width));
+        end
+        computation_mode = 'cpu';
     end
 
     % without the Parallel Computing Toolbox or a supported GPU, use the CPU path

@@ -134,7 +134,10 @@ function mandelbrot_gui(options)
 %                        so its length does not limit it by memory (B2.29).
 %     GPU checkbox       set_gpu_mode sets computation_mode to 'gpu' when ticked and to
 %                        'cpu' when cleared, and redraws the current view if the mode
-%                        changed. Both modes draw the same frame. Ticked while canUseGPU()
+%                        changed. Both modes draw the same frame; a frame computed in
+%                        Advanpix mp is drawn on the CPU in either, with one warning per
+%                        session, since the GPU computes in double only (B3.4), and
+%                        the box stays ticked. Ticked while canUseGPU()
 %                        is false, it clears itself, warns (mandelbrot_gui:no_gpu) and
 %                        stays on the CPU. When there is no usable GPU at launch the
 %                        checkbox is disabled, greyed out, with a tooltip saying why, and

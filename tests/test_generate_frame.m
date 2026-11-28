@@ -10,7 +10,9 @@ classdef test_generate_frame < mandelbrot_test_case
 %   check the optional cap argument: its default, and a cap just at and just below a
 %   frame's shallowest escape. deep_zoom_without_advanpix checks that a frame
 %   below a width of 1e-11 falls back to double, with one warning, when Advanpix mp is
-%   not installed, and is filtered when it is. GPU tests need canUseGPU() and are
+%   not installed, and is filtered when it is. mp_frame_on_gpu_takes_cpu_path checks,
+%   with a stand-in mp, that a frame in mp takes the CPU path in gpu mode, with one
+%   warning, and runs with or without a GPU (B3.4). GPU tests need canUseGPU() and are
 %   filtered without it. Frames are a few dozen pixels, so the class runs in seconds.
 %
 % See also GENERATE_FRAME, FRAME_GRID, TEST_ESCAPE_DEPTH, MANDELBROT_TEST_CASE,
@@ -188,6 +190,35 @@ classdef test_generate_frame < mandelbrot_test_case
             test_case.verifyTrue(all(isfinite(depth_map(:)) | isnan(depth_map(:))));
             test_case.verifyFalse(all(isnan(depth_map(:))), 'frame should have escapes');
             test_case.verifyWarningFree(@() generate_frame(frame{:}));
+        end
+
+        function mp_frame_on_gpu_takes_cpu_path(test_case)
+            % A frame computed in mp, below 1e-11 with mp installed or with an mp centre
+            % passed in, takes the CPU path in gpu mode, with one warning per session
+            % (B3.4). The stand-in mp is a subclass of double, which gpuArray would
+            % take, so the warning is what shows the path; no GPU is needed.
+            use_stand_in_mp(test_case);
+            clear('generate_frame');  % reset its once-per-session warning
+            test_case.addTeardown(@clear, 'generate_frame');
+            center = -0.743643887037151 + 0.131825904205330i;
+            frame = {1e-13, center, [12, 8], 20, false};
+            depth_map = test_case.verifyWarning(@() generate_frame(frame{:}, 'gpu'), ...
+                'generate_frame:gpu_multiprecision');
+            test_case.verifyEqual(depth_map, generate_frame(frame{:}, 'cpu'), ...
+                'the CPU path''s map');
+            test_case.verifyFalse(all(isnan(depth_map(:))), 'frame should have escapes');
+            test_case.verifyWarningFree(@() generate_frame(frame{:}, 'gpu'), ...
+                'the warning is given once');
+            % an mp centre above 1e-11 is computed in mp, so it takes the CPU path too
+            clear('generate_frame');
+            test_case.verifyWarning(@() generate_frame(1e-6, mp(center), [12, 8], 20, ...
+                false, 'gpu'), 'generate_frame:gpu_multiprecision');
+            % a double frame above 1e-11 is not in mp, so it stays on the GPU, if any
+            if canUseGPU()
+                clear('generate_frame');
+                test_case.verifyWarningFree(@() generate_frame(1e-6, center, [12, 8], ...
+                    20, false, 'gpu'));
+            end
         end
     end
 end
