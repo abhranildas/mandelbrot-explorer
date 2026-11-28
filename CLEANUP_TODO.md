@@ -37,7 +37,7 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 | Scope (section 2) | prototypes, tutorial and vendored files excluded, later deleted (O1.1) | clean them too |
 | File renames (3.1.1) | `mandelbrot_gui`, `escape_depth`, `explore_mouse_move`, `pixel_to_complex` | other names |
 | Global renames | `mode`→`app_mode`, `D`→`depth_map`, `magrect*`→`zoom_rect*`; other 18 kept | rename more, or none |
-| Hard iteration cap (B1.2/B2.3) | `max_search_depth` 1e4; an all-interior 1100x600 frame takes 0.35 s CPU, 0.61 s GPU since S3.4/S3.5 (21 s and 1.39 s before) | lower cap: faster, but deep first escapes go all NaN |
+| Hard iteration cap (B1.2/B2.3) | `max_search_depth` 1e4; an all-interior 1100x600 frame takes 0.19–0.22 s CPU, 0.011 s GPU since S3.4/S3.5/S2.1/S3.7 (21 s and 1.39 s before) | lower cap: faster, but deep first escapes go all NaN |
 | GUI settings storage (B2.13) | colormap, max depth, zoom, movie time as figure appdata, not globals; since O2.2, properties of the window's `explorer_state` | new globals |
 | Colormap menu (B2.13) | author's 13 maps, Hot at launch; gray/copper drop their black first row | fewer maps |
 | Resolution menu (B2.14, B2.32) | `[width height]`, `WxH` labels, 1100x600 added and selected; menu 88 px | change launch size |
@@ -221,13 +221,13 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 </details>
 
 <details style="margin:0.7em 0 0.7em 1.5em">
-<summary><h3 style="display:inline; margin:0; font-size:1.05em">🚧 0.5 · Stage 5 · Speed</h3></summary>
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">✅ 0.5 · Stage 5 · Speed</h3></summary>
 
 <div style="margin-left:1.5em">
 
 **Description.** Optimization candidates found during the survey (section 2) or anywhere in Stage 1–4, never made at the time — done last, once the code is structurally settled and correct, so a bug fix can't dissolve the optimization out from under it. Every item needs a before timing, golden-output equality, and an after timing; **if the speedup isn't worth the diff, the change is reverted and the null result recorded** — that is a completed item, not a failure. **Rating:** 🔴 large win, low risk · 🟠 real cost (moderate gain, or a large one that perturbs float/RNG/`parfor`-reduction order and needs a tolerance decision) · 🟡 small, speculative, or unverified — most items start here. Id `S<tier>.<n>`. Separate axis, **verification status** — Proven, Perturbing, or Unprofiled (**not implementable as recorded, whatever its tier**; the profile either promotes or closes it).
 
-**Status.** The compute core and the UI items (S3.2 a null result, S3.6 done) were measured on 2026-11-28; S3.7 (a GPU cycle check) is still Unprofiled.
+**Status.** Every item was measured on 2026-11-28 (R2024a, RTX 4080); S3.2 was a null result, the rest were kept.
 
 **To-do.**
 
@@ -238,7 +238,7 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 - [x] 🟡 **S3.4.** `generate_frame.m`, GPU path — the search for the frame's shallowest escape (B1.2) re-runs `escape_depth` from `z = 0` on every pass while it doubles the cap, so a frame with a deep shallowest escape, or none, pays for the earlier passes again: for a wholly interior frame with `min_depth` 0 and `depth_levels` 50 that is 9 passes, about 2.3 times the steps of one pass at the final cap. Measured at 600×400 on an RTX 4080: 0.53 s for a wholly interior frame, and 0.010 s against 0.005 s for a width-1e-6 frame without and with an exact `min_depth`. A resumable kernel (passing `z` and the step count in and out) or a better first guess would cut it. Proven in principle (each pixel's arithmetic is the same sequence), Unprofiled: on ordinary frames the whole call is milliseconds. Found in B1.2. **Done** (3.5): Proven; each pass resumes every pixel where the last stopped, through a local resumable copy of the kernel; 1100×600 GPU interior frame 1.39 → 0.61 s, width-1e-9 frame 0.039 → 0.019 s.
 - [x] 🟡 **S3.5.** `generate_frame.m`, CPU path — a frame with no escape runs every pixel through all 10001 steps of the hard cap (B2.3): 8.5 s for a 600-by-400 frame wholly inside the set (median of 3, R2024a), against 0.53 s on the GPU, and the GUI's 1100-by-600 frame has 2.75 times the pixels. Explore mode freezes for that long on any click that lands deep in the interior. S3.3's two full-frame `min` scans per step are part of the cost. Candidates: mark pixels interior up front with the closed-form main-cardioid and period-2-bulb tests, or detect periodic orbits. Either is Perturbing unless shown exact, since a pixel within rounding of the boundary could be marked interior where the float iteration escapes before the cap. A lower cap (Q2) is the other lever, but it changes deep frames. Unprofiled: how the 8.5 s splits between the arithmetic, the `min` scans and the array compaction (S3.1) is unmeasured. Found in B2.3. **Done** (3.5): Proven, by exact cycle detection, not the cardioid/bulb tests: until the first escape, from step 128, a pixel whose value comes back exactly to a saved one is retired as interior; the 1100×600 interior frame 21.3 → 0.35 s, ordinary frames within +6%.
 - [x] 🟡 **S3.6.** `mandelbrot_gui`'s `set_app_mode` recomputes the frame on every switch of mode, through `draw_current_frame`, only so that `show_frame` swaps the mouse callbacks and the zoom rectangle; the view's settings are unchanged, so the frame is the one already on screen, `depth_map`. Redrawing with `show_frame(depth_map)`, as the colormap menu does, would skip the compute, which is up to 8.5 s on the CPU for a frame wholly inside the set (S3.5). Not output-identical in one case: after GO! has moved `center` (B2.28), the switch back to Explore today draws the movie centre, which `depth_map` does not hold, so settle B2.28 first. Unprofiled. Found in B2.15, from reading. Note from B2.28: GO! no longer writes `center`, so that case is gone and the frame on screen is always the view's settings' frame. Note from S3.5: that compute is now 0.35 s at 1100 by 600, so the item's worst case is much smaller. **Done** (3.5): Proven; both cases redraw `depth_map` through a new nested `redraw_frame_on_screen`, computing only if no frame has been drawn; a switch at 1100×600 went from 0.26–0.79 to 0.16–0.25 s on the CPU and from 0.17–0.47 to 0.11–0.17 s on the GPU. After a failed or interrupted redraw it no longer happens to recompute at the new settings (B2.39). Note from B2.39: settings are now written only once their frame is computed, so `depth_map` is the view's frame on every path and the redraw is exact everywhere.
-- [ ] 🟡 **S3.7.** `escape_depth_from` (GPU path, since S3.4) — the GPU has no counterpart of S3.5's cycle check, so a wholly interior 1100×600 frame still runs all 10001 steps per pixel, 0.61 s, now slower than the CPU's 0.35 s. A Brent check inside the kernel (save `z` at steps 128, 256, …, compare each step or every few, return NaN on an exact repeat) would be exact for the same reason as S3.5, but adds work to every pixel's every step on the GPU. Proven in principle, Unprofiled. Found in S3.5.
+- [x] 🟡 **S3.7.** `escape_depth_from` (GPU path, since S3.4) — the GPU has no counterpart of S3.5's cycle check, so a wholly interior 1100×600 frame still runs all 10001 steps per pixel, 0.61 s, now slower than the CPU's 0.35 s. A Brent check inside the kernel (save `z` at steps 128, 256, …, compare each step or every few, return NaN on an exact repeat) would be exact for the same reason as S3.5, but adds work to every pixel's every step on the GPU. Proven in principle, Unprofiled. Found in S3.5. **Done** (3.5): Proven; the kernel saves the value after step indices 127, 255, 511, … and every 32 steps retires a pixel whose value equals it exactly; the 1100×600 GPU interior frame 0.32 → 0.011 s, other frames within +3% (a check on every step cost up to 28%).
 
 </div>
 
@@ -6597,6 +6597,7 @@ One entry per section 0.5 item, filled in as it's measured: the re-triage verdic
 | S2.1 | stands, largest line of the CPU loop; Perturbing as recorded, made Proven by a guard band | 1100×600, interleaved with HEAD `cfb7c41`, median of 9, CPU: 0.085 / 0.243 / 0.505 s (width 5 / 1e-3 / 1e-9), interior 0.339 s, seahorse 1.115 s; GPU: 0.0072 / 0.0111 / 0.0204 s, interior 0.613 s, seahorse 0.054 s | CPU 0.082 / 0.177 / 0.320 s, 0.186 s, 0.608 s; GPU 0.0066 / 0.0091 / 0.0146 s, 0.320 s, 0.030 s | Proven: 136 + 42 arrays `isequaln` HEAD, CPU = GPU 68 of 68 and 1120 of 1120, 0 of 2e6 values at the circle differ from `abs`, golden replay identical | yes |
 | S3.2 | stands, narrower: one `rectangle` per draw, in `show_frame`; `explore_mouse_move` only moves it | launch view 1100×600, hidden / shown figure, median of 41: `show_frame` + `drawnow` 0.0913 / 0.1498 s, of which `rectangle(...)` + `drawnow` 0.0049 / 0.0057 s | prototype keeping the rectangle, interleaved with HEAD: 0.1147 → 0.1135 s hidden (of 61); 0.1255 → 0.1145 s and 0.1155 → 0.1112 s shown (of 61, of 101) | prototype draws one rectangle, the state's, on top; nothing changed in the tree, golden replay identical | no: null result, 1–11 ms on a 0.2–0.7 s redraw |
 | S3.6 | stands: the compute is no longer 8.5 s, but it was still 11–79% of a switch, and B2.28 had removed the one case that needed it | 1100×600, six views, HEAD `af97104`, median of 5 per direction: CPU 0.26–0.79 s per switch (launch 0.296 / 0.264 s, seahorse 0.791 / 0.788 s, to Movie / to Explore); GPU 0.17–0.47 s (interior 0.456 / 0.472 s) | CPU 0.16–0.25 s (launch 0.251 / 0.215 s, seahorse 0.176 / 0.160 s); GPU 0.11–0.17 s (interior 0.113 / 0.123 s) | Proven: at HEAD the recomputed frame `isequaln` `depth_map` on 120 of 120 switches; GUI tests unchanged, 189 of 189; golden replay identical | yes |
+| S3.7 | stands: no GPU cycle check; the interior frame 0.32 s since S2.1 | GPU 1100×600, interleaved with HEAD `34f4fe6`, median of 9: 0.0063 / 0.0124 / 0.0242 s (width 5 / 1e-3 / 1e-9); interior 0.3195 s; near the cardioid 0.0175 s, seahorse 0.0305 s, cusp (first escape 9929) 0.3208 s | 0.0064 / 0.0128 / 0.0249 s; interior 0.0109 s; 0.0178 / 0.0311 / 0.3269 s (a check every step: interior 0.011 s, others +4–28%, not kept) | Proven: 136 + 42 arrays `isequaln` HEAD, CPU = GPU 68 of 68 and 1120 of 1120, GPU = HEAD GPU = HEAD CPU on the 7 timed frames, golden replay identical | yes |
 
 <details style="margin:0.7em 0 0.7em 1.5em">
 <summary><h5 style="display:inline; margin:0; font-size:0.92em">Profile — where the CPU frame's time goes</h5></summary>
@@ -6992,6 +6993,86 @@ A switch now costs 0.16–0.25 s on the CPU (was 0.26–0.79 s) and 0.11–0.17 
 **Checks**, R2024a, verbatim: `golden_harness replay: all 12 entries identical`; `checkcode mandelbrot_gui.m: 0 messages`; `buildtool check test`, exit status 0: `Total Files: 40`, `Errors: 0 (Threshold: 0)`, `Warnings: 0 (Threshold: Inf)`; `Total Tests: 189`, `Passed: 189`, `Failed: 0`, `Incomplete: 0`. Every touched line is 100 characters or fewer, LF endings. `redraw_frame_on_screen` is a new nested function with no other caller; no signature changed.
 
 **New findings.** 🟠 B2.39, filed in 0.4: a failed or interrupted redraw leaves the window's settings ahead of the frame on screen, verified with a stand-in `generate_frame` that errors, first on the path (after one click the centre had moved from `-0.840 + 0.224i` to `-1.839 + 0.500i` and the width from 5 to 0.5, the frame on screen unchanged). No organizational item or optimization was found.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">S3.7 — interior pixels retired on the GPU too</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What it was.** The GPU kernel `escape_depth_from` had no counterpart of S3.5's cycle check, so a wholly interior frame ran every pixel through all 10001 steps of the hard cap: 0.32 s at 1100 by 600 since S2.1, against the CPU's 0.19–0.22 s. Re-triage: stands; the kernel is still local to `generate_frame` and still checks nothing, and nothing since S3.5 changed the interior frame's GPU cost other than S2.1's cheaper escape test.
+
+**The change**, in `generate_frame`'s local kernel `escape_depth_from` and the GPU path that calls it. The kernel takes and returns a saved value, `saved_re + i*saved_im`, kept on the GPU between passes like `z` and NaN until the first save. It saves the value after step indices 127, 255, 511, … (Brent's method; in practice at the first check at or after each), compares the current value with the saved one every 32 steps, and on an exact match stops, leaving `depth` NaN and setting `z_re` to NaN, so that every later pass returns that pixel at once. A pixel that escapes is tested at exactly the steps it was before, with the same statements. The CPU path is untouched. Both headers say so, and `escape_depth`'s.
+
+**Why it is output-identical (Proven).** S3.5's argument, per pixel: if a live value after step n equals the value it held after an earlier step s, with no escape at steps s + 1 to n, then, each step being a fixed function of the value, it repeats from there forever and never escapes, so its depth is NaN at any cap, which is what retiring it gives. `==` takes `-0` and `+0` as equal, which changes nothing, for the reason given under S3.5. The save points and the checking interval only decide how soon a cycle is found, never whether a depth changes; the saved value carried across passes is a value the pixel really held at an earlier step. Unlike the CPU path, the GPU checks also run after the first escape, in the final pass; that is exact for the same reason and costs at most `depth_levels` steps' worth of checks.
+
+**Tuning, measured.** A first version compared after every step. Interleaved with HEAD (`gf_before`, a renamed copy of HEAD's `generate_frame`), 1100 by 600, `depth_levels` 50, log colour on, medians of 9, R2024a, RTX 4080, verbatim:
+
+```
+launch_w5   first escape 0, NaN  11.6%: gpu before 0.0060 s, after 0.0062 s (medians of 9, interleaved), ratio 1.044, isequaln 1, cpu = gpu 1 (cpu 0.126 s)
+mid_w1e-3   first escape 46, NaN   6.6%: gpu before 0.0087 s, after 0.0097 s (medians of 9, interleaved), ratio 1.114, isequaln 1, cpu = gpu 1 (cpu 0.223 s)
+deep_w1e-9  first escape 168, NaN  11.1%: gpu before 0.0144 s, after 0.0165 s (medians of 9, interleaved), ratio 1.144, isequaln 1, cpu = gpu 1 (cpu 0.364 s)
+interior    first escape NaN, NaN 100.0%: gpu before 0.3194 s, after 0.0110 s (medians of 9, interleaved), ratio 0.034, isequaln 1, cpu = gpu 1 (cpu 0.220 s)
+near_card   first escape 278, NaN  99.9%: gpu before 0.0176 s, after 0.0213 s (medians of 9, interleaved), ratio 1.212, isequaln 1, cpu = gpu 1 (cpu 0.578 s)
+seahorse    first escape 413, NaN  99.0%: gpu before 0.0304 s, after 0.0377 s (medians of 9, interleaved), ratio 1.241, isequaln 1, cpu = gpu 1 (cpu 0.741 s)
+cusp9929    first escape 9929, NaN   0.0%: gpu before 0.3209 s, after 0.4118 s (medians of 9, interleaved), ratio 1.283, isequaln 1, cpu = gpu 1 (cpu 11.424 s)
+```
+
+The interior frame fell 29-fold, but every other frame paid 4–28% for a compare and a save test on every step, most where the most steps run (`cusp9929`, whose pixels all run to about step 9929). Running the steps in chunks of k with no check inside, then checking once, all exact; interleaved, medians of 9 and then of 15, verbatim (`gf_after` is the every-step version, `gf_ck` the chunked one, `(1)` is `isequaln` with HEAD's GPU map):
+
+```
+launch_w5   gf_before 0.0063 (1) gf_after 0.0070 (1) gf_c4 0.0066 (1) gf_c8 0.0064 (1) gf_c16 0.0064 (1) gf_c32 0.0064 (1)
+mid_w1e-3   gf_before 0.0097 (1) gf_after 0.0105 (1) gf_c4 0.0102 (1) gf_c8 0.0098 (1) gf_c16 0.0098 (1) gf_c32 0.0096 (1)
+deep_w1e-9  gf_before 0.0138 (1) gf_after 0.0158 (1) gf_c4 0.0150 (1) gf_c8 0.0143 (1) gf_c16 0.0140 (1) gf_c32 0.0140 (1)
+interior    gf_before 0.3197 (1) gf_after 0.0110 (1) gf_c4 0.0102 (1) gf_c8 0.0103 (1) gf_c16 0.0104 (1) gf_c32 0.0109 (1)
+near_card   gf_before 0.0175 (1) gf_after 0.0216 (1) gf_c4 0.0193 (1) gf_c8 0.0185 (1) gf_c16 0.0180 (1) gf_c32 0.0177 (1)
+seahorse    gf_before 0.0303 (1) gf_after 0.0379 (1) gf_c4 0.0337 (1) gf_c8 0.0319 (1) gf_c16 0.0311 (1) gf_c32 0.0308 (1)
+cusp9929    gf_before 0.3213 (1) gf_after 0.4117 (1) gf_c4 0.3620 (1) gf_c8 0.3416 (1) gf_c16 0.3316 (1) gf_c32 0.3262 (1)
+
+launch_w5   gf_before 0.0056 (1) gf_c16 0.0057 (1) gf_c32 0.0058 (1) gf_c64 0.0056 (1)
+mid_w1e-3   gf_before 0.0093 (1) gf_c16 0.0093 (1) gf_c32 0.0094 (1) gf_c64 0.0092 (1)
+deep_w1e-9  gf_before 0.0140 (1) gf_c16 0.0142 (1) gf_c32 0.0139 (1) gf_c64 0.0140 (1)
+interior    gf_before 0.3194 (1) gf_c16 0.0107 (1) gf_c32 0.0109 (1) gf_c64 0.0119 (1)
+near_card   gf_before 0.0175 (1) gf_c16 0.0181 (1) gf_c32 0.0179 (1) gf_c64 0.0177 (1)
+seahorse    gf_before 0.0302 (1) gf_c16 0.0312 (1) gf_c32 0.0308 (1) gf_c64 0.0306 (1)
+cusp9929    gf_before 0.3209 (1) gf_c16 0.3313 (1) gf_c32 0.3262 (1) gf_c64 0.3237 (1)
+```
+
+32 was kept: within 2% of HEAD on every frame that does not cycle, against up to 3% for 16, and 0.011 s on the interior frame, against 0.012 s for 64.
+
+**Before and after**, the final code against HEAD (`34f4fe6`), same set-up, verbatim:
+
+```
+launch_w5   first escape 0, NaN  11.6%: gpu before 0.0063 s, after 0.0064 s (medians of 9, interleaved), ratio 1.017, isequaln 1, cpu = gpu 1 (cpu 0.104 s)
+mid_w1e-3   first escape 46, NaN   6.6%: gpu before 0.0124 s, after 0.0128 s (medians of 9, interleaved), ratio 1.032, isequaln 1, cpu = gpu 1 (cpu 0.196 s)
+deep_w1e-9  first escape 168, NaN  11.1%: gpu before 0.0242 s, after 0.0249 s (medians of 9, interleaved), ratio 1.027, isequaln 1, cpu = gpu 1 (cpu 0.342 s)
+interior    first escape NaN, NaN 100.0%: gpu before 0.3195 s, after 0.0109 s (medians of 9, interleaved), ratio 0.034, isequaln 1, cpu = gpu 1 (cpu 0.220 s)
+near_card   first escape 278, NaN  99.9%: gpu before 0.0175 s, after 0.0178 s (medians of 9, interleaved), ratio 1.016, isequaln 1, cpu = gpu 1 (cpu 0.630 s)
+seahorse    first escape 413, NaN  99.0%: gpu before 0.0305 s, after 0.0311 s (medians of 9, interleaved), ratio 1.019, isequaln 1, cpu = gpu 1 (cpu 0.730 s)
+cusp9929    first escape 9929, NaN   0.0%: gpu before 0.3208 s, after 0.3269 s (medians of 9, interleaved), ratio 1.019, isequaln 1, cpu = gpu 1 (cpu 10.721 s)
+```
+
+The interior frame is 29 times faster on the GPU, 0.32 → 0.011 s, and the GPU is again the faster path there (the CPU takes 0.22 s); the other six frames are 1.6–3.2% slower, 0.1–6 ms, less than the spread of the before column between runs (the width-1e-3 view took 0.0087, 0.0097, 0.0093 and 0.0124 s in the four runs above). The CPU column is HEAD's CPU path, unchanged. The 99%-interior frames with a first escape are not helped, as on the CPU: their interior values do not repeat exactly within the few hundred steps they run. The diff is about 40 lines, most of them the kernel's chunked loop and its header; a 0.3-s stall removed for at most 3% elsewhere is worth it.
+
+**Output check**, on the final code, S3.4/S3.5's scripts (`s5_run`: 17 frames, CPU and GPU, log colour off and on, `depth_levels` 50 and 7.5; `s5_supp`: seven interior-heavy frames, four with a row on the real axis, `depth_levels` 50 and 0, caps 1e4 and 300; `s5_hints`: B1.2's `min_depth` hints and search caps, GPU against CPU), against the references taken at HEAD `d9c44dc`, which every Stage 5 change since has matched, verbatim:
+
+```
+cpu vs gpu: 68 of 68 isequaln
+vs reference (HEAD d9c44dc): 136 of 136 arrays isequaln 
+vs reference (HEAD d9c44dc): 42 of 42 arrays isequaln 
+gpu vs cpu over min_depth hints and search caps: 1120 of 1120 isequaln
+```
+
+and the timing script's own check above, the GPU map against HEAD's GPU map and HEAD's CPU map, `isequaln 1, cpu = gpu 1` on all seven 1100-by-600 frames.
+
+**Checks**, R2024a. Golden replay, verbatim: `golden_harness replay: all 12 entries identical` (its three GPU entries run the new kernel). `checkcode` on `generate_frame.m` and `escape_depth.m`: 0 messages. `buildtool`, exit status 0: `Total Files: 40`, `Errors: 0 (Threshold: 0)`, `Warnings: 0 (Threshold: Inf)`; `Total Tests: 193`, `Passed: 193`, `Failed: 0`, `Incomplete: 0` (`cpu_and_gpu_agree`, `frame_inside_set_returns_on_gpu` and `max_search_depth_cpu_and_gpu_agree` among them). Every touched line is 100 characters or fewer, LF endings.
+
+**Call sites.** `escape_depth_from` is local to `generate_frame`; `git grep -n -I escape_depth_from` finds its two `arrayfun` calls there, both updated, and mentions in `escape_depth.m`'s header and this plan. `generate_frame`'s own signature is unchanged.
+
+**New findings.** None. O3.11 (the step loop written twice) was done next, as its own item, since the kernel was open.
 
 </div>
 

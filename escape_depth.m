@@ -10,7 +10,8 @@ function depth = escape_depth(x, y, max_depth, log_colour)
 %   complex(0, 0) rather than 0: GPU arrayfun will not let a variable change from real
 %   to complex inside the kernel. GENERATE_FRAME's GPU path runs the same steps through
 %   its local ESCAPE_DEPTH_FROM, a copy that can resume from a given value and step, so
-%   that its doubling passes need not start again from z = 0 (S3.4).
+%   that its doubling passes need not start again from z = 0 (S3.4), and that retires
+%   a point whose value repeats exactly, which never escapes (S3.7).
 %
 % Inputs
 %   x           real part of c, complex-plane units

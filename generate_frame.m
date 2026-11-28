@@ -21,10 +21,11 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   given, a default set in one place, at the top of the function: a frame with no
 %   escape by then, such as one wholly inside the set, comes back all NaN, while a
 %   frame whose first escape is found still runs on to m + depth_levels - 1, even past
-%   the cap. On the GPU a wholly interior frame pays for all max_search_depth + 1 steps
-%   on every pixel; the CPU path, while no pixel has escaped, retires a pixel as
-%   interior as soon as its value comes back exactly to an earlier one, which makes it
-%   repeat forever, so it never escapes (S3.5), and stops once no pixel is left.
+%   the cap. Both paths retire a pixel as interior as soon as its value comes back
+%   exactly to an earlier one, which makes it repeat forever, so it never escapes, and
+%   so a wholly interior frame need not run all max_search_depth + 1 steps: the CPU
+%   path while no pixel has escaped, stopping once no pixel is left (S3.5), and the
+%   GPU path in ESCAPE_DEPTH_FROM, on every pass (S3.7).
 %   Below a width of 1e-11 the frame is computed in Advanpix multiprecision
 %   (mp), if that toolbox is installed, with mp.Digits set by MULTIPRECISION_DIGITS:
 %   at least 34 digits, and enough beyond that to keep neighbouring pixel centres
@@ -205,11 +206,13 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         depth_map = nan(size(x_grid), 'gpuArray');
         z_re = zeros(size(x_grid), 'gpuArray');
         z_im = z_re;
+        saved_re = nan(size(x_grid), 'gpuArray');  % no value saved yet (S3.7)
+        saved_im = saved_re;
         done = -1;  % no step run yet
         cap = min(last_step(floor(max(min_depth, 0)), depth_levels), max_search_depth);
         while true
-            [depth_map, z_re, z_im] = arrayfun(@escape_depth_from, x_grid, y_grid, ...
-                z_re, z_im, depth_map, done + 1, cap);
+            [depth_map, z_re, z_im, saved_re, saved_im] = arrayfun(@escape_depth_from, ...
+                x_grid, y_grid, z_re, z_im, saved_re, saved_im, depth_map, done + 1, cap);
             done = cap;
             shallowest = gather(min(depth_map(:), [], 'omitnan'));
             if ~isnan(shallowest) || cap >= max_search_depth
@@ -223,7 +226,7 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
             last_depth = last_step(shallowest, depth_levels);
             if last_depth > cap
                 depth_map = arrayfun(@escape_depth_from, x_grid, y_grid, z_re, z_im, ...
-                    depth_map, done + 1, last_depth);
+                    saved_re, saved_im, depth_map, done + 1, last_depth);
             else
                 depth_map(depth_map > last_depth) = nan;
             end
@@ -244,7 +247,8 @@ function last = last_step(shallowest, depth_levels)
     last = max(shallowest, ceil(shallowest + depth_levels) - 1);
 end
 
-function [depth, z_re, z_im] = escape_depth_from(x, y, z_re, z_im, depth, first, last)
+function [depth, z_re, z_im, saved_re, saved_im] = escape_depth_from(x, y, z_re, z_im, ...
+    saved_re, saved_im, depth, first, last)
 % ESCAPE_DEPTH_FROM  ESCAPE_DEPTH's iteration, resumed from a given value and step.
 %   For the point c = x + i*y, whose value after step index first - 1 is
 %   z_re + i*z_im (0 when first is 0), runs step indices first through last exactly
@@ -254,20 +258,54 @@ function [depth, z_re, z_im] = escape_depth_from(x, y, z_re, z_im, depth, first,
 %   GENERATE_FRAME's GPU path runs it in passes, so no pass repeats an earlier one's
 %   steps (S3.4). Its steps are ESCAPE_DEPTH's, so its depths are too, which
 %   test_generate_frame's CPU and GPU agreement checks.
-    if ~isnan(depth)
+%
+%   Like the CPU path (S3.5), it retires a point whose value comes back exactly to
+%   one it held at an earlier step: that point repeats those steps forever and never
+%   escapes, so its depth is NaN whatever the cap. The value is saved after the
+%   step indices 127, 255, 511, ... (Brent's method), or the first check after each,
+%   in saved_re + i*saved_im, NaN until the first save and carried between passes
+%   like z, and compared once every check_every steps, since a check every step
+%   costs up to 28% on frames that never cycle (S3.7). A retired point is returned
+%   with depth NaN and z_re NaN, which later passes return as it is.
+    if ~isnan(depth) || isnan(z_re)
         return
+    end
+    check_every = 32;
+    save_at = 127;  % the next step index after which z is saved
+    while save_at < first
+        save_at = 2 * save_at + 1;
     end
     c = complex(x, y);
     z = complex(z_re, z_im);  % complex from the start, for GPU arrayfun
+    cycles = false;
     iter = first;
     while iter <= last
-        z = z * z + c;
-        if real(z) * real(z) + imag(z) * imag(z) > 3.99 && abs(z) > 2  % as ESCAPE_DEPTH
-            depth = iter;
+        stop = min(iter + check_every - 1, last);
+        while iter <= stop
+            z = z * z + c;
+            if real(z) * real(z) + imag(z) * imag(z) > 3.99 && abs(z) > 2  % as ESCAPE_DEPTH
+                depth = iter;
+                break
+            end
+            iter = iter + 1;
+        end
+        if ~isnan(depth)
             break
         end
-        iter = iter + 1;
+        % z is the value after step index stop; NaN, before the first save, equals nothing
+        if real(z) == saved_re && imag(z) == saved_im
+            cycles = true;
+            break
+        end
+        if stop >= save_at
+            saved_re = real(z);
+            saved_im = imag(z);
+            save_at = 2 * save_at + 1;
+        end
     end
     z_re = real(z);
     z_im = imag(z);
+    if cycles
+        z_re = nan;
+    end
 end
