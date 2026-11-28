@@ -55,6 +55,8 @@ classdef explorer_state < handle
 %                     typed in, from its first key press until its entry is taken or
 %                     refused, so EXPLORE_MOUSE_MOVE leaves it alone; [false false]
 %                     (default)
+%   scale_bar         handle of the scale bar's axes in the control row, which
+%                     SHOW_SCALE_BAR redraws on every draw, or empty (default) for none
 %   The movie, read by Make Movie
 %   x_center          real part of the movie centre, complex-plane units, decimal text,
 %                     char, every digit typed
@@ -92,6 +94,7 @@ classdef explorer_state < handle
         show_x_center = []
         show_y_center = []
         readout_paused = [false, false]
+        scale_bar = []
         x_center
         y_center
         movie_start_width = 5

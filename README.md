@@ -29,8 +29,9 @@ That opens the explorer on the whole set at 1100×600. Everything else is set fr
 - **Zoom ×** sets how far one click zooms, 2, 4, 10 (the default) or 100 times; the rectangle changes size to match.
 - **Go to a point**: type a real or imaginary part into a *Position* box and press Enter to recentre the view there, keeping its width. Type as many digits as you like; a deep view keeps every one. While you type, the box stops following the pointer (Escape gives it back).
 - The **home** button (bottom left, a house) goes back to the whole set.
+- The **scale bar** (bottom right) is a round distance in the complex plane, 1, 2 or 5 × 10ᵏ, with its value above it (e.g. *5×10⁻²²* deep in Seahorse Valley); it follows every zoom.
 - **Colours**: *bright* (log scale) or *smooth* (linear).
-- **Resolution**, **Colormap**, **Color Levels** and **Max Depth** change the view in place; a colormap change recolours without recomputing. *Max Depth* caps the escape search (empty for the built-in cap, which grows as you zoom deeper).
+- **Resolution**, **Colormap**, **Color Levels** and **Max Depth** change the view in place; a colormap change recolours without recomputing. The window is always as wide as the frame; at the smaller resolutions the controls wrap onto two or more lines. *Max Depth* caps the escape search (empty for the built-in cap, which grows as you zoom deeper).
 - **GPU** switches between CPU and GPU computation, and names the GPU it found (e.g. *GPU: RTX 4080*). Both give the same frame. It starts ticked whenever a usable GPU is found, and is greyed out when there is none.
 - The **camera** button (bottom left) saves the frame as shown, at frame resolution and without the controls, as the next `screenshot_NNN.png` in `screenshots/` in the current folder (made if missing; nothing is ever overwritten) and prints its path.
 
@@ -40,7 +41,7 @@ Keep clicking: the explorer zooms smoothly down to widths of 10⁻²⁹⁰, swit
 
 **Zoom movies**
 
-- Zoom in to where the movie should end, then press the **movie-camera** button (bottom left, highlighted blue while pressed) to show the movie settings; press it again to go back to exploring. While it is pressed, clicks do not zoom and the home button is off.
+- Zoom in to where the movie should end, then press the **movie-camera** button (bottom left, highlighted blue while pressed) to show the movie settings, right beside it; press it again to go back to exploring. While it is pressed, clicks do not zoom and the home button is off.
 - The movie starts from the whole set (width 5) and zooms into the current view. *Center* takes the zoom target (it starts at the current view's centre, every digit of it; type as many digits as a deep target needs) and *Seconds* the length, which starts at 1 s per decade of zoom (at least 2 s); clear the box to go back to that.
 - **Make Movie** asks where to save, renders the movie, colouring each frame as exploring would, and saves it as `.mp4` (or `.avi` where MPEG-4 is unavailable), with a progress bar whose Cancel keeps the frames written so far; its tooltip shows the zoom range. The view on screen is left as it was.
 

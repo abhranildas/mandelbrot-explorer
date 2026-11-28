@@ -68,9 +68,18 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   list added; a coordinate typed in a centre box in explore mode must recentre there,
 %   every digit kept at a deep view, a bad one be refused, and a key pressed pause the
 %   box's readout; and each of these must leave the window as it was when its compute
-%   fails (B2.39). With a usable GPU the GPU checkbox must name it (GPU_SHORT_NAME).
+%   fails (B2.39). With a usable GPU the GPU checkbox must name it (GPU_SHORT_NAME), a
+%   name too long for it cut short with an ellipsis. The window must be exactly as wide
+%   as its frame, with no black bars, at every resolution entry in both modes, the row
+%   on one line from 1100x600 up and wrapping onto more below; pressed, Zoom Movie must
+%   show the movie controls just right of it, and released, put every control back
+%   where it was. The scale bar (VERIFY_SCALE_BAR, checked with every layout) must
+%   stand for 1, 2 or 5 times a power of ten, its line that long on screen, at launch,
+%   after a click and the home button, at widths down to 1e-290, and with the frame
+%   shown at half size; SCALE_BAR_LENGTH itself is tested by TEST_SCALE_BAR_LENGTH.
 %
-% See also MANDELBROT_GUI, EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS,
+% See also MANDELBROT_GUI, EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, SHOW_SCALE_BAR,
+%          TEST_SCALE_BAR_LENGTH, TEST_MOVIE_WIDTHS,
 %          TEST_WRITE_MOVIE, TEST_MOVIE_WAITBAR, TEST_SCREEN_WORK_AREA, MANDELBROT_TEST_CASE
 
     methods (Test)
@@ -270,8 +279,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function movie_boxes_are_labelled_and_explained(test_case)
-            % In Movie mode the movie-time box sits under 'Seconds:', above it and
-            % overlapping it across, and each box, Make Movie, the colour-levels and
+            % In Movie mode the movie-time box sits just right of 'Seconds:', on the
+            % same line, and each box, Make Movie, the colour-levels and
             % max-depth boxes, both colour buttons and the two icon buttons have a
             % tooltip saying what they set or do (B2.34); Make Movie's gives the movie's
             % range in movie mode.
@@ -286,11 +295,13 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 test_case.assertSize(label, [1, 1], sprintf('one "%s" label', text));
                 box = find_control(fig, callback_name);
                 test_case.verifyEqual(char(label.Visible), 'on', sprintf('"%s" shown', text));
-                test_case.verifyGreaterThanOrEqual(label.Position(2), ...
-                    box.Position(2) + box.Position(4), sprintf('"%s" above its box', text));
-                across = min(label.Position(1) + label.Position(3), ...
-                    box.Position(1) + box.Position(3)) - max(label.Position(1), box.Position(1));
-                test_case.verifyGreaterThan(across, 0, sprintf('"%s" over its box', text));
+                test_case.verifyEqual(label.Position(2), box.Position(2), ...
+                    sprintf('"%s" on its box''s line', text));
+                beside = box.Position(1) - label.Position(1) - label.Position(3);
+                test_case.verifyGreaterThanOrEqual(beside, 0, ...
+                    sprintf('"%s" left of its box', text));
+                test_case.verifyLessThanOrEqual(beside, 8, ...
+                    sprintf('"%s" just left of its box', text));
             end
             % what each tooltip must mention
             expected = {'set_movie_time', {'length in seconds', '30 frames per second', ...
@@ -382,7 +393,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             [fig, state] = start_gui(test_case);
             menu = find_control(fig, 'set_resolution');
             fig.Units = 'pixels';
-            corner = second(1:2) + [50, 580];  % the window's top-left corner, on it
+            % the window's top-left corner, on it, high enough for 858x480 with its row on
+            % two lines, 592 pixels and borders
+            corner = second(1:2) + [50, 605];
             fig.Position(1:2) = [corner(1), corner(2) - fig.Position(4)];
             fig.Units = 'normalized';
             % {entry, warning}: 858x480 fits the second monitor, below the corner; 1100x600
@@ -865,6 +878,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % decimal text: 19 decimals, cut to fit
             state.center = complex(0.0012345678901234, 0.0012345678901234);
             state.width = 1e-16;
+            show_scale_bar(state);  % as a draw at that width would
             move_pointer(fig, [0.5, 0.5]);
             spacing = [state.width, state.width * state.resolution(2) / ...
                 state.resolution(1)] ./ (state.resolution - 1);
@@ -1663,11 +1677,166 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             fig = start_gui(test_case);
             device = gpuDevice();
             box = find_control(fig, 'set_gpu_mode');
-            test_case.verifyEqual(box.String, ['GPU: ', gpu_short_name(device.Name)], ...
-                'the label names the GPU');
+            full_label = ['GPU: ', gpu_short_name(device.Name)];
+            shown = box.String;
+            if endsWith(shown, char(8230))  % a long name, cut short to fit
+                test_case.verifyTrue(startsWith(full_label, shown(1:end - 1)), ...
+                    'the label names the GPU, cut short');
+            else
+                test_case.verifyEqual(shown, full_label, 'the label names the GPU');
+            end
+            test_case.verifyLessThanOrEqual(box.Position(3), 108, 'at most 108 wide');
             test_case.verifySubstring(char(box.TooltipString), char(device.Name), ...
                 'the tooltip gives its full name');
             verify_row_layout(test_case, fig, 'the GPU named');
+        end
+
+        function long_gpu_name_is_cut_to_fit(test_case)
+            % A GPU name too long for the checkbox's 108 pixels is cut short with an
+            % ellipsis, its full name still in the tooltip, played by a temporary
+            % gpuDevice first on the path that names a long one.
+            test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
+            name = 'NVIDIA GeForce RTX 4090 Laptop GPU Max-Q Design';
+            shadow = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            file = fopen(fullfile(shadow.Folder, 'gpuDevice.m'), 'w');
+            fprintf(file, ['function device = gpuDevice()\n', ...
+                'device = struct(''Name'', ''%s'');\nend\n'], name);
+            fclose(file);
+            test_case.applyFixture(matlab.unittest.fixtures.PathFixture(shadow.Folder));
+            fig = start_gui(test_case, 'computation_mode', 'cpu', 'resolution', [300, 200]);
+            box = find_control(fig, 'set_gpu_mode');
+            shown = box.String;
+            test_case.verifyEqual(shown(end), char(8230), 'cut short, with an ellipsis');
+            test_case.verifyTrue(startsWith(['GPU: ', gpu_short_name(name)], ...
+                shown(1:end - 1)), 'the start of the label');
+            test_case.verifyLessThanOrEqual(box.Position(3), 108, 'at most 108 wide');
+            test_case.verifySubstring(char(box.TooltipString), name, 'the full name');
+            verify_row_layout(test_case, fig, 'a long GPU name');
+        end
+
+        function row_fits_the_frame_with_no_black_bars(test_case)
+            % The window is exactly as wide as the frame it shows, with no black beside
+            % it, in both modes: at 1100x600, the default, 1280x720 and 1920x1080 (shown
+            % scaled down where the screen cannot hold it, the window then as wide as the
+            % frame shown) the row is one line, 56 pixels tall; at 858x480, 480x360 and
+            % 352x240 one line cannot hold it, and it wraps onto more. Every control
+            % lies on the figure, none overlaps another or the frame, and the scale bar
+            % shows its distance (VERIFY_ROW_LAYOUT).
+            [fig, state] = start_gui(test_case);
+            window = getpixelposition(fig);
+            test_case.verifyEqual(window(3), 1100, 'AbsTol', 1e-6, ...
+                'launch: the window is 1100 wide, the frame''s width');
+            menu = find_control(fig, 'set_resolution');
+            for entry = {'1100x600', '1280x720', '1920x1080', '858x480', '480x360', '352x240'}
+                menu.Value = find(strcmp(menu.String, entry{1}));
+                fire_capturing_warning(fig, menu);  % 1920x1080 may not fit the screen
+                for app_mode = {'Explore', 'Movie'}
+                    switch_mode(fig, app_mode{1});
+                    drawnow
+                    label = [entry{1}, ', ', app_mode{1}];
+                    window = getpixelposition(fig);
+                    shown = getpixelposition(fig.CurrentAxes);
+                    test_case.verifyEqual(window(3), shown(3), 'AbsTol', 1e-6, ...
+                        [label, ': the window is the frame''s width, no black bars']);
+                    test_case.verifyEqual(shown(1), 1, 'AbsTol', 1e-6, ...
+                        [label, ': the frame at the window''s left edge']);
+                    row = control_row(fig);
+                    if state.resolution(1) >= 1100
+                        test_case.verifyEqual(row(2), 56, [label, ': one line']);
+                    else
+                        test_case.verifyGreaterThan(row(2), 56, [label, ': wrapped']);
+                    end
+                    test_case.verifyEqual(window(4), shown(4) + row(2), 'AbsTol', 1e-6, ...
+                        [label, ': the frame directly above the row']);
+                    verify_row_layout(test_case, fig, label);
+                end
+            end
+            switch_mode(fig, 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
+        end
+
+        function movie_controls_sit_next_to_the_movie_button(test_case)
+            % Pressed, the Zoom Movie button shows Make Movie, 'Seconds:' and the
+            % movie-time box just right of it, on its line, with the centre boxes right
+            % after them, and hides the zoom menu; released, every control, the Colours
+            % group and the scale bar are back where they were at launch.
+            [fig, state] = start_gui(test_case);
+            graphics = [findall(fig, 'Type', 'uicontrol'); ...
+                findall(fig, 'Type', 'uibuttongroup'); state.scale_bar];
+            where = @() arrayfun(@(h) getpixelposition(h, true), graphics, ...
+                'UniformOutput', false);
+            at_launch = where();
+            toggle = find_control(fig, 'set_app_mode');
+            zoom_menu = find_control(fig, 'set_zoom_factor');
+            movie_controls = [find_control(fig, 'make_movie_callback'), ...
+                findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', 'Seconds:'), ...
+                find_control(fig, 'set_movie_time')];
+            test_case.assertSize(movie_controls, [1, 3], 'the three movie controls');
+            for round = 1:2
+                label = sprintf('press %d', round);
+                switch_mode(fig, 'Movie');
+                drawnow
+                boxes = cell2mat(arrayfun(@(h) h.Position, movie_controls', ...
+                    'UniformOutput', false));
+                button_right = toggle.Position(1) + toggle.Position(3);
+                beside = min(boxes(:, 1)) - button_right;
+                test_case.verifyGreaterThanOrEqual(beside, 0, [label, ': right of the button']);
+                test_case.verifyLessThanOrEqual(beside, 8, [label, ': just right of it']);
+                test_case.verifyGreaterThanOrEqual(min(boxes(:, 2)), toggle.Position(2) - 1e-6, ...
+                    [label, ': on its line']);
+                test_case.verifyLessThan(max(boxes(:, 2) + boxes(:, 4)), ...
+                    toggle.Position(2) + 56, [label, ': on its line']);
+                after = state.show_x_center.Position(1) - max(boxes(:, 1) + boxes(:, 3));
+                test_case.verifyGreaterThanOrEqual(after, 0, [label, ': then the centre']);
+                test_case.verifyLessThanOrEqual(after, 8, [label, ': just after them']);
+                test_case.verifyEqual(char(zoom_menu.Visible), 'off', ...
+                    [label, ': the zoom menu hidden']);
+                verify_row_layout(test_case, fig, label);
+
+                switch_mode(fig, 'Explore');
+                drawnow  % the boxes turn back into text later, in Java; let that finish
+                test_case.verifyEqual(where(), at_launch, ...
+                    sprintf('release %d: every control where it was at launch', round));
+                test_case.verifyEqual(char(zoom_menu.Visible), 'on', ...
+                    sprintf('release %d: the zoom menu shown', round));
+            end
+        end
+
+        function scale_bar_shows_a_round_distance(test_case)
+            % The scale bar stands for 1, 2 or 5 times a power of ten, and its line is
+            % that long on screen (VERIFY_SCALE_BAR): at launch; after a click, which
+            % zooms 10 times, a tenth as long a distance; after the home button, as at
+            % launch; at widths down to 1e-290, set in the state and drawn by
+            % SHOW_SCALE_BAR, which reads only the width; and with the frame shown at
+            % half its size, as on a screen too small for it, a pixel then twice as far.
+            [fig, state] = start_gui(test_case, 'resolution', [300, 200]);
+            verify_scale_bar(test_case, fig, 'launch');
+            first = state.scale_bar.UserData;
+            check_click_zooms(test_case, fig, 'scale bar');
+            verify_scale_bar(test_case, fig, 'after a click');
+            test_case.verifyEqual(state.scale_bar.UserData, first / 10, 'RelTol', 1e-9, ...
+                'a click zooming 10 times: a tenth of the distance');
+            fire(test_case, fig, find_control(fig, 'go_home'), '');
+            verify_scale_bar(test_case, fig, 'after home');
+            test_case.verifyEqual(state.scale_bar.UserData, first, 'home: as at launch');
+            for width = [5, 1, 3e-7, 1e-20, 1e-50, 1e-290]
+                state.width = width;
+                show_scale_bar(state);
+                verify_scale_bar(test_case, fig, sprintf('width %g', width));
+            end
+            state.width = 1e-50;
+            show_scale_bar(state);
+            whole = state.scale_bar.UserData;
+            state.frame_axes.Units = 'pixels';
+            state.frame_axes.Position(3:4) = state.frame_axes.Position(3:4) / 2;
+            show_scale_bar(state);
+            verify_scale_bar(test_case, fig, 'the frame shown at half size');
+            [expected, ~, text] = scale_bar_length(2e-50 / 299, 100);
+            test_case.verifyEqual(state.scale_bar.UserData, expected, 'RelTol', 1e-9, ...
+                'half size: the distance of twice as far a pixel');
+            test_case.verifyNotEqual(expected, whole, 'half size: another distance');
+            test_case.verifyEqual(findall(state.scale_bar, 'Tag', ...
+                'scale_bar_label').String, text, 'half size: its label');
         end
     end
 end
@@ -1991,7 +2160,9 @@ end
 
 function row = control_row(fig)
 % CONTROL_ROW  The control row's size, [width height] in pixels: the right and top edges
-%   of fig's controls and button groups, hidden ones included, in figure pixels.
+%   of fig's controls and button groups, hidden ones included, in figure pixels, the
+%   height rounded up to whole lines of 56 pixels, since a line's controls need not
+%   reach its top (MANDELBROT_GUI's lay_out_row).
     children = allchild(fig);
     controls = children(ismember(get(children, 'Type'), {'uicontrol', 'uibuttongroup'}));
     row = [0, 0];
@@ -1999,6 +2170,7 @@ function row = control_row(fig)
         box = getpixelposition(control);
         row = max(row, box(1:2) + box(3:4) - 1);
     end
+    row(2) = 56 * ceil(row(2) / 56);
 end
 
 function verify_row_layout(test_case, fig, label)
@@ -2008,20 +2180,22 @@ function verify_row_layout(test_case, fig, label)
 %   widest entry's Extent with 19 pixels more for its arrow, whichever entry is selected
 %   (B2.32), except a centre box in movie mode, which holds the centre in full and
 %   scrolls it (in explore mode a centre box is a readout, cut to fit); no two visible
-%   controls or button groups may overlap, except a radio button and its own group; and
-%   no control or group may overlap the frame's axes (B2.27).
+%   controls or button groups may overlap, except a radio button and its own group, nor
+%   the scale bar's axes overlap any of them; no control or group, nor the scale bar,
+%   may overlap the frame's axes (B2.27); and every one of them must lie on the figure.
+%   The scale bar must show its distance (VERIFY_SCALE_BAR).
     glyph = 16;  % a radio button's or checkbox's glyph and the gap beside it, pixels
     % a menu's arrow and the margins around its text, pixels: in R2024a's default font,
     % the narrowest menu that draws an entry whole, not cut short with '...', is that
     % entry's Extent plus 19, for every entry tried, 18 to 100 pixels wide (B2.32)
     arrow = 19;
+    state = window_state(fig);
     controls = [findall(fig, 'Type', 'uicontrol', 'Visible', 'on'); ...
-        findall(fig, 'Type', 'uibuttongroup', 'Visible', 'on')];
+        findall(fig, 'Type', 'uibuttongroup', 'Visible', 'on'); state.scale_bar];
     test_case.assertNotEmpty(controls, [label, ': controls on screen']);
     boxes = cell2mat(arrayfun(@(h) getpixelposition(h, true), controls, ...
         'UniformOutput', false));
     names = arrayfun(@control_name, controls, 'UniformOutput', false);
-    state = window_state(fig);
     centre_boxes = [state.show_x_center, state.show_y_center];
     for k = 1:numel(controls)
         control = controls(k);
@@ -2052,10 +2226,49 @@ function verify_row_layout(test_case, fig, label)
         end
     end
     frame = getpixelposition(fig.CurrentAxes);
+    window = getpixelposition(fig);
     for k = find(arrayfun(@(h) h.Parent == fig, controls))'
-        test_case.verifyEqual(rectint(boxes(k, :), frame), 0, sprintf( ...
+        test_case.verifyEqual(rectint(boxes(k, :), frame), 0, 'AbsTol', 1e-6, sprintf( ...
             '%s: the %s covers the frame', label, names{k}));
+        test_case.verifyTrue(all(boxes(k, 1:2) >= 1) && ...
+            all(boxes(k, 1:2) + boxes(k, 3:4) - 1 <= window(3:4) + 1e-6), ...
+            sprintf('%s: the %s lies on the figure', label, names{k}));
     end
+    verify_scale_bar(test_case, fig, label);
+end
+
+function verify_scale_bar(test_case, fig, label)
+% VERIFY_SCALE_BAR  The scale bar must stand for a distance of 1, 2 or 5 times a power of
+%   ten, kept as its axes' UserData and written in its label, as a decimal or in TeX
+%   as m\times10^{k} or 10^{k}; and its line, measured in its axes' pixels, must be that
+%   distance on screen, at the frame's pixel spacing, width / (resolution(1) - 1),
+%   shown across the frame axes' width in screen pixels, 40 to 100 pixels long.
+    state = window_state(fig);
+    bar = state.scale_bar;
+    test_case.assertTrue(isgraphics(bar), [label, ': a scale bar']);
+    value = bar.UserData;
+    exponent = floor(log10(value) + 1e-9);
+    mantissa = value / 10 ^ exponent;
+    test_case.verifyTrue(any(abs(mantissa - [1, 2, 5]) < 1e-9), sprintf( ...
+        '%s: the scale %g is 1, 2 or 5 times a power of ten', label, value));
+    bar_line = findall(bar, 'Tag', 'scale_bar_line');
+    pixels = max(bar_line.XData) - min(bar_line.XData);
+    shown = getpixelposition(state.frame_axes);
+    units_per_pixel = state.width / (state.resolution(1) - 1) * state.resolution(1) ...
+        / shown(3);
+    test_case.verifyEqual(pixels * units_per_pixel, value, 'RelTol', 1e-9, sprintf( ...
+        '%s: the bar, %g pixels, is %g on screen', label, pixels, value));
+    test_case.verifyGreaterThanOrEqual(pixels, 40 - 1e-9, [label, ': at least 40 long']);
+    test_case.verifyLessThanOrEqual(pixels, 100 + 1e-9, [label, ': at most 100 long']);
+    text = findall(bar, 'Tag', 'scale_bar_label').String;
+    parts = regexp(text, '^(\d?)(?:\\times)?10\^\{(-?\d+)\}$', 'tokens', 'once');
+    if isempty(parts)
+        written = str2double(text);
+    else
+        written = max([str2double(parts{1}), 1]) * 10 ^ str2double(parts{2});
+    end
+    test_case.verifyEqual(written, value, 'RelTol', 1e-9, sprintf( ...
+        '%s: the label "%s" says %g', label, text, value));
 end
 
 function verify_fits_box(test_case, box, text)
@@ -2087,6 +2300,8 @@ function name = control_name(control)
 %   title, and its position in figure pixels.
     if isprop(control, 'Style')
         name = sprintf('%s "%s"', control.Style, strjoin(cellstr(control.String), '|'));
+    elseif isa(control, 'matlab.graphics.axis.Axes')
+        name = 'scale bar';
     else
         name = sprintf('button group "%s"', control.Title);
     end
@@ -2103,7 +2318,10 @@ function check_click_zooms(test_case, fig, label)
     fig.CurrentPoint = (shown(1:2) - 1 + [0.3, 0.6] .* shown(3:4)) ./ window(3:4);
     fig.SelectionType = 'normal';
     pixel = fig.CurrentAxes.CurrentPoint(1, 1:2);
-    test_case.verifyEqual(pixel ./ state.resolution, [0.3, 0.4], 'AbsTol', 0.01, ...
+    % within a percent, or a pixel and a half on a small frame, where the figure's
+    % normalized CurrentPoint can round a pixel off
+    test_case.verifyEqual(pixel ./ state.resolution, [0.3, 0.4], 'AbsTol', ...
+        max(0.01, 1.5 ./ state.resolution), ...
         [label, ': the click lands 30% across, 40% down the frame']);
     expected_center = complex_at_pixel(pixel, state.center, state.width, state.resolution);
     expected_width = state.zoom_rect_frac * state.width;
