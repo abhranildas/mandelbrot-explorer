@@ -7182,6 +7182,10 @@ Four of the five are the driver's own false positives: `escape_depth_from`, `gen
 
 <div style="margin-left:1.5em">
 
+**2026-11-28 — GUI updates, done (branch `gui-updates`).** (1) The GPU is used by default whenever `canUseGPU()` is true; an explicit `computation_mode = 'cpu'` still wins. (2) The bottom-row labels drop "Set" (Resolution, Colormap, Color Levels, Max Depth, Center). (3) The two centre readout boxes are 120 px instead of 145, enough for every readout down to width 1e-12; a longer one is still cut to fit with the full value in its tooltip (B3.11). These three are `4886628`. (4) The Explore / Movie radio buttons are replaced by one Zoom Movie toggle button, and GO! is renamed Make Movie (`f47dc89`).
+
+**2026-11-28 — follow-ups, done (`6b77b6e`).** Zoom Movie is now a movie-camera icon button, white on blue while pressed. A camera icon button saves the frame as shown to `screenshots/screenshot_NNN.png`, never overwriting (new input `screenshot_folder`). Make Movie zooms from the whole set (width 5, or the launch width if wider) into the current view; the Zoom 10^ box and the `zoom_exponent` input are gone, and `movie_seconds` defaults to automatic, 1 s per decade (at least 2 s).
+
 New features, not cleanup — outside the six stages, and only worth starting once the app works end to end.
 
 - [ ] Smooth (continuous) colouring using the normalized iteration count, to remove the banding.
