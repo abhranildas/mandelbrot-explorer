@@ -21,8 +21,10 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   given, a default set in one place, at the top of the function: a frame with no
 %   escape by then, such as one wholly inside the set, comes back all NaN, while a
 %   frame whose first escape is found still runs on to m + depth_levels - 1, even past
-%   the cap. A wholly interior frame pays for all max_search_depth + 1 steps on every
-%   pixel.
+%   the cap. On the GPU a wholly interior frame pays for all max_search_depth + 1 steps
+%   on every pixel; the CPU path, while no pixel has escaped, retires a pixel as
+%   interior as soon as its value comes back exactly to an earlier one, which makes it
+%   repeat forever, so it never escapes (S3.5), and stops once no pixel is left.
 %   Below a width of 1e-11 the frame is computed in Advanpix multiprecision
 %   (mp), if that toolbox is installed, with mp.Digits set by MULTIPRECISION_DIGITS:
 %   at least 34 digits, and enough beyond that to keep neighbouring pixel centres
@@ -125,6 +127,20 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
             compact_every = 1;
         end
 
+        % A pixel whose value comes back exactly to one it held at an earlier step, with
+        % no escape in between, repeats those steps forever and never escapes, so it is
+        % retired at once, as interior, instead of iterated to the end (S3.5). Values
+        % are saved after steps 128, 256, 512, ... (Brent's method) and compared every
+        % check_every steps, which finds a cycle of any length once the gap between two
+        % saves is past it. The checks run only until the first escape: after it at
+        % most depth_levels steps are left, and near the boundary, where interior
+        % values settle slowly, checks cost more than they save; a frame whose first
+        % escape comes before step 128 pays for none.
+        check_every = 8;
+        first_save = 128;  % the step count at the first save, a multiple of check_every
+        next_save = first_save;
+        z_saved = z;  % set at the first save, before it is first compared
+
         % evolve values; while no pixel has escaped, stop after step index
         % max_search_depth, where the GPU path's search stops. Escapes are recorded at
         % increasing depth, so the frame's shallowest escape, the minimum of depth_map,
@@ -141,12 +157,30 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
                 shallowest = depth;
             end
 
+            % retire the pixels that cycle (NaN equals nothing), then save:
+            if isnan(shallowest) && depth + 1 >= first_save && ...
+                    mod(depth + 1, check_every) == 0
+                if depth + 1 > first_save
+                    z(z == z_saved) = nan;
+                end
+                if depth + 1 == next_save
+                    z_saved = z;
+                    next_save = 2 * next_save;
+                end
+            end
+
             % remove retired elements:
             if mod(depth + 1, compact_every) == 0
                 retired = isnan(z);
                 pixel_idx(retired) = [];
                 z(retired) = [];
                 c(retired) = [];
+                if isnan(shallowest) && depth + 1 >= first_save
+                    z_saved(retired) = [];  % kept beside z while the checks run
+                end
+                if isempty(z)
+                    break  % every pixel escaped or cycles, so no later step changes a thing
+                end
             end
 
             depth = depth + 1;
