@@ -58,6 +58,7 @@ Tick one box per decision (change `[ ]` to `[x]`, or click it in a preview that 
 | Movie centre (B2.28) | GO! uses its own centre and never moves the view | move view to movie centre |
 | Movie settings (B2.16) | starts at the view's width; defaults 0.5 decades over 2 s (60 frames at 30 fps) | 15 decades over 60 s (1800 frames) |
 | Movie writing (B2.29) | one shared writer, blocks of 4 frames per worker; partial file kept on error | delete partial file |
+| Movie control labels (B2.34) | `Zoom:` above `10^`, `Seconds:` above the time box; colormap menu narrowed 26 px so the row stays 1097 px | wider row |
 
 ---
 
