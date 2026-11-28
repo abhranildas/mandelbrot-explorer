@@ -33,7 +33,9 @@ function depth = escape_depth(x, y, max_depth, log_colour)
     iter = 0;
     while iter <= max_depth
         z = z * z + c;
-        if abs(z) > 2
+        % abs(z) > 2, its square root taken only where |z|^2 > 3.99, which every
+        % value with abs(z) > 2 meets with a wide margin: the same test, done faster
+        if real(z) * real(z) + imag(z) * imag(z) > 3.99 && abs(z) > 2
             depth = iter;
             break
         end

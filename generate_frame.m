@@ -150,10 +150,14 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         while (isnan(shallowest) && depth <= max_search_depth) || ...
             (depth < shallowest + depth_levels)
             z = z.^2 + c;  % iterate function
-            escaped = abs(z) > 2;  % logically index escaped values
+            % escaped values: abs(z) > 2, taken only where |z|^2 > 3.99, which every
+            % value with abs(z) > 2 meets with a wide margin, so the square root is
+            % skipped for the rest and the set is exactly abs(z) > 2's (S2.1)
+            escaped = find(real(z).^2 + imag(z).^2 > 3.99);
+            escaped = escaped(abs(z(escaped)) > 2);
             depth_map(pixel_idx(escaped)) = depth;  % set depth of escaped values
             z(escaped) = nan;  % retire them
-            if isnan(shallowest) && any(escaped)
+            if isnan(shallowest) && ~isempty(escaped)
                 shallowest = depth;
             end
 
@@ -258,7 +262,7 @@ function [depth, z_re, z_im] = escape_depth_from(x, y, z_re, z_im, depth, first,
     iter = first;
     while iter <= last
         z = z * z + c;
-        if abs(z) > 2
+        if real(z) * real(z) + imag(z) * imag(z) > 3.99 && abs(z) > 2  % as ESCAPE_DEPTH
             depth = iter;
             break
         end
