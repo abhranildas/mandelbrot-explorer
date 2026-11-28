@@ -22,7 +22,7 @@ function depth = escape_depth(x, y, max_depth, log_colour)
 %
 % See also GENERATE_FRAME
 
-%   Abhranil Das and Alicia Downer, August 2017. Began as an adaptation of a MathWorks
+%   Abhranil Das and Alicia Downard, August 2017. Began as an adaptation of a MathWorks
 %   GPU demo; all it still shares with that demo is the Mandelbrot iteration itself.
 
     c = complex(x, y);
