@@ -18,19 +18,18 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
 %   rounding steps at the size of the coordinates, since linspace computes the same
 %   points in a different order (the tests allow 8 * eps(abs(center) + width)). A frame
 %   one pixel wide or tall has no spacing in that direction: FRAME_GRID puts its one
-%   column on the right edge, or its one row on the bottom edge, because linspace
-%   returns its end point when asked for one point, and every position in that direction
-%   maps there. pixel_coords must have exactly two elements, x then y. Anything else is
-%   refused with the error complex_at_pixel:not_two_elements, before any conversion;
-%   that includes the whole 2-by-3 CurrentPoint matrix, whose first two elements by
-%   linear index are both x, which the mouse-move readout once passed (B2.22). Below a
-%   width of 1e-11, center is converted to Advanpix multiprecision (mp) locally, so the
-%   result is an mp value; the offset from the centre stays double, which is ample for a
-%   distance of under one frame width. mp.Digits is first set by MULTIPRECISION_DIGITS,
-%   from the frame passed in, to the precision GENERATE_FRAME computes that frame with,
-%   so the point is resolved to the frame's pixels whatever frame was computed last
-%   (B3.9). Without Advanpix, USE_MULTIPRECISION warns once per session and the result
-%   stays double.
+%   column, or its one row, at the frame centre, and every position in that direction
+%   maps there, exactly (B3.7). pixel_coords must have exactly two elements, x then y.
+%   Anything else is refused with the error complex_at_pixel:not_two_elements, before
+%   any conversion; that includes the whole 2-by-3 CurrentPoint matrix, whose first two
+%   elements by linear index are both x, which the mouse-move readout once passed
+%   (B2.22). Below a width of 1e-11, center is converted to Advanpix multiprecision (mp)
+%   locally, so the result is an mp value; the offset from the centre stays double,
+%   which is ample for a distance of under one frame width. mp.Digits is first set by
+%   MULTIPRECISION_DIGITS, from the frame passed in, to the precision GENERATE_FRAME
+%   computes that frame with, so the point is resolved to the frame's pixels whatever
+%   frame was computed last (B3.9). Without Advanpix, USE_MULTIPRECISION warns once per
+%   session and the result stays double.
 %
 % Inputs
 %   pixel_coords  [x y] position in the frame, pixels, as the axes' CurrentPoint(1, 1:2)
@@ -63,12 +62,12 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
     if columns > 1
         real_offset = (pixel_coords(1) - (columns + 1) / 2) * width / (columns - 1);
     else
-        real_offset = width / 2;  % linspace(left, right, 1) is right
+        real_offset = 0;  % frame_grid's one column is at the centre
     end
     if rows > 1
         imag_offset = ((rows + 1) / 2 - pixel_coords(2)) * height / (rows - 1);
     else
-        imag_offset = -height / 2;  % linspace(top, bottom, 1) is bottom
+        imag_offset = 0;  % frame_grid's one row is at the centre
     end
     complex_coords = center + complex(real_offset, imag_offset);
 end

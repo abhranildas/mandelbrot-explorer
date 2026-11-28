@@ -5,7 +5,7 @@ classdef test_pixel_coordinates < mandelbrot_test_case
 %   COMPLEX_AT_PIXEL must invert FRAME_GRID: at every grid point it returns that point,
 %   to within a few rounding steps, and at the centre pixel of an odd-sized frame it
 %   returns the frame centre exactly (B1.3). A frame one pixel wide or tall maps every
-%   position in that direction to its one grid point. It takes exactly two elements,
+%   position in that direction to its one grid point, the frame centre (B3.7). It takes exactly two elements,
 %   [x y]; a whole 2-by-3 CurrentPoint matrix, or any other count, is an error (B2.22).
 %   Below a width of 1e-11 without Advanpix mp, it stays double and warns once per
 %   session. With mp, played by MANDELBROT_TEST_CASE's stand-in, its result is mp there,
@@ -127,6 +127,13 @@ classdef test_pixel_coordinates < mandelbrot_test_case
                     test_case.verifyEqual(z, complex(x(col), y(row)), 'AbsTol', tolerance, ...
                         sprintf('column %d, row %d', col, row));
                     test_case.verifyTrue(isfinite(z));
+                    % the one column or row is the frame centre, exactly (B3.7)
+                    if resolution(1) == 1
+                        test_case.verifyEqual(real(z), real(center), 'one column');
+                    end
+                    if resolution(2) == 1
+                        test_case.verifyEqual(imag(z), imag(center), 'one row');
+                    end
                 end
             end
             % positions off the grid in the thin direction land on the same point
