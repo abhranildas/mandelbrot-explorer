@@ -6,11 +6,14 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   that only the GUI can reach, and hides its figure straight away, except three that
 %   show it again: one needs a SizeChangedFcn called (B2.33), one measures the button
 %   groups once the window is drawn (B2.36), and one resizes it from the resolution
-%   menu (B2.37). The launch must open exactly one figure, undocked whatever the root
-%   default WindowStyle (B2.12), not resizable by hand (B2.37), and sized to hold the
-%   frame, resolution pixels, above the control row (B2.27). The row's layout is
-%   checked by each control's text Extent and by overlaps in figure pixels, which
-%   depend on the font MATLAB draws with here. A control is driven by
+%   menu (B2.37). One makes the launch window read 10 by 7 pixels smaller as soon as it
+%   is shown, as a session's first window sometimes stays, through a root default
+%   CreateFcn it restores afterwards, and checks that the launch gives the window back
+%   the size it asked for (B2.38). The launch must open exactly one figure, undocked
+%   whatever the root default WindowStyle (B2.12), not resizable by hand (B2.37), and
+%   sized to hold the frame, resolution pixels, above the control row (B2.27). The
+%   row's layout is checked by each control's text Extent and by overlaps in figure
+%   pixels, which depend on the font MATLAB draws with here. A control is driven by
 %   calling its callback the way MATLAB would, with a synthetic event, rather than by
 %   clicking it. Every figure the launch opened is closed when each test ends, and with
 %   it the window's state, an EXPLORER_STATE kept on the figure, so nothing is left to
@@ -824,6 +827,27 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             end
         end
 
+        function launch_window_drawn_smaller_gets_its_size_back(test_case)
+            % The first window MATLAB shows in a session sometimes keeps the outer edge
+            % it was sized with, from assumed borders, and reads 10 by 7 pixels smaller
+            % for good once drawn. The launch must then give it back the size it asked
+            % for, so that the frame is shown one pixel per pixel (B2.38). A test session
+            % has already shown figures, so the moment is made here: a root default
+            % CreateFcn, restored when the test ends, makes the new window read smaller
+            % as soon as it is made visible. start_gui then checks the layout.
+            old_create = get(groot, 'DefaultFigureCreateFcn');
+            test_case.addTeardown(@set, groot, 'DefaultFigureCreateFcn', old_create);
+            set(groot, 'DefaultFigureCreateFcn', @read_smaller_when_shown);
+            fig = start_gui(test_case);
+            test_case.assertTrue(isappdata(fig, 'asked_position'), ...
+                'the launch window read smaller when shown');
+            units = fig.Units;
+            fig.Units = 'pixels';
+            test_case.verifyEqual(fig.Position, getappdata(fig, 'asked_position'), ...
+                'AbsTol', 1e-6, 'the launch window is back where and as big as it asked');
+            fig.Units = units;
+        end
+
         function launch_defaults_are_the_former_launch_values(test_case)
             % With no inputs the GUI launches as it did before they were inputs (O2.4),
             % and passing every default explicitly changes nothing.
@@ -1170,6 +1194,28 @@ function read_smaller_once(fig, ~)
     fig.Units = 'pixels';
     setappdata(fig, 'asked_position', fig.Position);
     fig.Position = fig.Position + [4, 4, -8, -5];
+    fig.Units = units;
+end
+
+function read_smaller_when_shown(fig, ~)
+% READ_SMALLER_WHEN_SHOWN  CreateFcn: the first time fig is made visible, keep the
+%   position it was asked for, and make it read 5 pixels in from its left and bottom
+%   edges and 10 by 7 pixels smaller, the inside of a window that kept the outer edge
+%   MATLAB had sized it with, from borders 5 pixels too thin at the sides and bottom and
+%   2 at the top (B2.38).
+    addlistener(fig, 'Visible', 'PostSet', @(~, ~) read_smaller_once_shown(fig));
+end
+
+function read_smaller_once_shown(fig)
+% READ_SMALLER_ONCE_SHOWN  READ_SMALLER_WHEN_SHOWN's listener: shrink fig as it says,
+%   once, on the first change of Visible to 'on'.
+    if ~strcmp(fig.Visible, 'on') || isappdata(fig, 'asked_position')
+        return
+    end
+    units = fig.Units;
+    fig.Units = 'pixels';
+    setappdata(fig, 'asked_position', fig.Position);
+    fig.Position = fig.Position + [5, 5, -10, -7];
     fig.Units = units;
 end
 

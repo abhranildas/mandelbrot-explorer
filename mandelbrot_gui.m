@@ -541,14 +541,25 @@ function mandelbrot_gui(options)
     movegui(fig, 'center')
     fits_screen = launch_fits_screen();
 
-    % Make the window visible.
+    % Make the window visible, and let the window system draw it.
+    asked = getpixelposition(fig);  % the window as laid out above, pixels
     fig.Visible = 'on';
+    drawnow
 
     % A launch resolution too big for the screen, with the row below it, is fitted as a
     % resolution menu entry is: shown scaled down, with a warning (O2.4). One that fits,
-    % the default included, keeps the layout above.
+    % the default included, keeps the layout above. The first window MATLAB shows in a
+    % session is sized with assumed borders, 3 pixels at the sides and bottom and 29 at
+    % the top where this window system draws 8, 8 and 31, and once drawn it sometimes
+    % keeps that outer edge, reading its inside 10 by 7 pixels smaller, for good (B2.38).
+    % So a window drawn at any other size is given the position asked for again, once.
+    drawn = getpixelposition(fig);
     if ~fits_screen
         fit_figure_to_frame()
+    elseif any(abs(drawn(3:4) - asked(3:4)) > 0.5)
+        fig.Units = 'pixels';
+        fig.Position = asked;
+        fig.Units = 'normalized';
     end
 
     % Draw the first frame.
