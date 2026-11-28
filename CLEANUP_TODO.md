@@ -133,7 +133,7 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 - [ ] 🟡 **O3.5.** [`-mechanical`] `mandelbrot_gui.m` assigns 15 `uicontrol` handles it never reads (`checkcode` NASGU at lines 99, 104, 114, 119, 153, 163, 178, 184, 193, 198, 204, 209, 215, 220, 226). Either drop the unused left-hand side so each is a bare `uicontrol(...)` call, or leave them as documentation of what each control is; several are named by the commented-out block T11. Not a Stage 2 deletion, since the right-hand side must still run. Marginal, and best done with O2.1 once the surviving GUI is known. Found in step 0.2.3. Since O2.1 the survivor is known: `mandelbrot_gui`. (The NASGU lines have moved since; re-locate them with `checkcode`.)
 - [x] 🟡 **O3.6.** [`stage3`] Make the frame's pixels exactly square. `frame_grid` spaces its columns `width / (resolution(1) - 1)` apart but its rows `height / (resolution(2) - 1)`, with `height = width * resolution(2) / resolution(1)`, so unless the resolution is square a pixel is very slightly taller than wide or wider than tall (a factor of about 1.00076 at 1100 by 600), and the image is stretched by under one pixel across the whole frame. Square pixels would mean redefining the height as `width * (resolution(2) - 1) / (resolution(1) - 1)`, or spacing both directions alike. That changes every frame, so it needs a golden recapture, and it changes the row endpoints and spacing that `test_frame_grid/endpoints_on_frame_edges` and `test_frame_grid/even_spacing` pin; `complex_at_pixel`, the inverse since B1.3, must change with it in the same item. Marginal: the distortion is invisible at the app's resolutions. Found in B1.3, from O2.3's note on it. — **closed, not done (orchestrator default, 2026-11-28):** the distortion is under 0.1% and the fix changes every frame and the golden reference; listed in Q2.
 - [ ] 🟡 **O3.7.** [`-mechanical`] The Explore case of `set_app_mode` in `mandelbrot_gui` writes the real-part readout, `show_x_center.String = format_coordinate(real(location), ...)`, just before `draw_current_frame`, which overwrites it: `show_frame` in explore mode calls `explore_mouse_move`, which rewrites both readouts from the pointer. So the line has no visible effect. Delete it, or keep it only if a later change stops the redraw from refreshing the readouts. Marginal. Found in B2.15, by running it.
-- [ ] 🟡 **O3.8.** [`-mechanical`] The `figure` call near the top of `mandelbrot_gui` passes `'Color', 'k'` twice, once before `'Position'` and once after it. The second has no effect beyond the first. Delete one. Marginal. Found in B2.24, from reading.
+- [x] 🟡 **O3.8.** [`-mechanical`] The `figure` call near the top of `mandelbrot_gui` passes `'Color', 'k'` twice, once before `'Position'` and once after it. The second has no effect beyond the first. Delete one. Marginal. Found in B2.24, from reading.
 - [ ] 🟡 **O3.9.** [`-mechanical`] `mandelbrot_gui`'s nested callbacks declare `(src, event, handles)` and most read neither `src` nor `event`, while `handles` is never supplied (the GUI's own comment above them says so): Code Analyzer gives 25 INUSD warnings, now 25 of the GUI's 38 and of the repo's 38 since O2.2 cleared the GVMIS ones. Replace each unread argument with `~` and drop `handles`, which no caller passes. A signature change, if only in form, so not Stage 1; marginal. Found in O2.2, from the `checkcode` before/after.
 - [ ] 🟡 **O3.10.** [`-mechanical`] `test_mandelbrot_gui`'s `start_gui` checks the launched figure's size with an exact `verifyEqual`, while its axes check beside it allows `'AbsTol', 1e-6`. Launched at 64 by 48, `getpixelposition` reads the figure's height as 104 less 5.7e-14 pixels, so the check fails on a layout that is right (seen in O2.7, which then launched its cancel test at 200 by 120 instead). Give the size check the same tolerance. Marginal: the GUI is right, and no test launches that small. Found in O2.7, by running it.
 
@@ -1744,6 +1744,23 @@ Still accurate: the old string was at `fig.Name = ...` in `mandelbrot_gui.m`, fo
 Call sites, and why the list is exhaustive: `git grep -n -I -i preliminary` over every tracked file finds the title nowhere else but this plan, where it appears only in old log entries that record what the code did then, which stay as written. No test, header or README names the title.
 
 Checks, MATLAB R2024a (24.1.0.2537033). `buildtool`, exit status 0: 160 tests, 159 passed, 0 failed, 1 incomplete (the pending B2.36 test), verbatim summary line `Total Tests: 160 / Passed: 159 / Failed: 0 / Incomplete: 1`. Only a string literal changed, so no golden replay was needed for this item; it is run after the last item.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">O3.8 — duplicate figure Color</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Item O3.8: the `figure(...)` call in `mandelbrot_gui` passed `'Color', 'k'` twice, once after `'WindowStyle'` and once after `'Position'`. The second pair, after `'Position'`, was deleted; the first stays.
+
+Still accurate: both pairs were present at HEAD, found by name. Both set the same value, so the figure is the same.
+
+Call sites, and why the list is exhaustive: only a name-value pair in the one `figure` call changed, so no identifier or signature did, and `git grep -n "'Color', 'k'" mandelbrot_gui.m` now shows the figure call once.
+
+Checks, MATLAB R2024a (24.1.0.2537033). `buildtool`, exit status 0: `Total Tests: 160`, `Passed: 159`, `Failed: 0`, `Incomplete: 1` (the pending B2.36 test), 37 Code Analyzer warnings, as before. No golden replay yet; it is run after the last item.
 
 </div>
 
