@@ -19,7 +19,13 @@ function explore_click()
 %   frame's hard search cap is the current figure's application data
 %   'max_search_depth', which MANDELBROT_GUI's max-depth box sets on its own figure;
 %   where it is not set or empty, as on MANDELBROT's figure, generate_frame's default
-%   applies.
+%   applies. A click on a frame narrower than 1e-11, with Advanpix installed, gives an
+%   mp centre (COMPLEX_AT_PIXEL), and center keeps it, with every digit, while the
+%   frame stays below 1e-11; once the new width is 1e-11 or wider, center is turned
+%   back to double, so the view computes in double again, as before it went deep
+%   (B3.1). A centre from a wider frame stays double even when the zoom takes the
+%   width below 1e-11, since mp would add no digits to it; GENERATE_FRAME and
+%   COMPLEX_AT_PIXEL convert their own copies.
 %
 % Inputs
 %   none
@@ -29,7 +35,9 @@ function explore_click()
 %   depth_map         read, gpu mode only: the frame on screen, escape depths, iterations
 %                     (or log(depth + 1) if log_colour), NaN for the interior; show_frame
 %                     then writes the new frame there
-%   center            written: clicked point, complex-plane units
+%   center            written: clicked point, complex-plane units; mp below a width of
+%                     1e-11 if the click was on such a frame and Advanpix is installed,
+%                     otherwise double
 %   width             read and written: frame width, complex-plane units
 %   zoom_rect_frac    read: zoom rectangle as a fraction of the frame, also the zoom factor
 %   resolution        read: frame size [width height], pixels
@@ -40,7 +48,8 @@ function explore_click()
 %   max_search_depth  read: hard cap on the search for the frame's shallowest escape,
 %                     step index, or empty for generate_frame's default
 %
-% See also EXPLORE_MOUSE_MOVE, GENERATE_FRAME, PIXEL_TO_COMPLEX, SHOW_FRAME
+% See also EXPLORE_MOUSE_MOVE, GENERATE_FRAME, PIXEL_TO_COMPLEX, SHOW_FRAME,
+%          USE_MULTIPRECISION
 
     global depth_map center width zoom_rect_frac resolution depth_levels log_colour ...
         computation_mode
@@ -64,6 +73,10 @@ function explore_click()
         width = zoom_rect_frac * width;
     elseif strcmp(get(gcf, 'SelectionType'), 'alt')
         width = width / zoom_rect_frac;
+    end
+    % mp only while the frame needs its digits: zooming back out returns to double (B3.1)
+    if ~use_multiprecision(width)
+        center = double(center);
     end
     show_frame(generate_frame(width, center, resolution, depth_levels, log_colour, ...
         computation_mode, min_depth, getappdata(gcf, 'max_search_depth')));

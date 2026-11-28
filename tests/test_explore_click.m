@@ -15,7 +15,10 @@ classdef test_explore_click < mandelbrot_test_case
 %   (B2.10): depth_map must be the frame on screen after every draw, in a fresh session
 %   and after an earlier one, and after a colour-mode switch; a click must still zoom
 %   when depth_map is of another size, and at every corner and edge of the frame, where
-%   the hint's window would cross the edge.
+%   the hint's window would cross the edge. With mp installed, played by
+%   MANDELBROT_TEST_CASE's stand-in, a click on a frame below a width of 1e-11 must
+%   leave an mp centre while the width stays below it, and a double one once a zoom
+%   takes it back to 1e-11 or wider; a mouse move must never convert it (B3.1).
 %
 % See also EXPLORE_CLICK, SHOW_FRAME, COMPLEX_AT_PIXEL, GENERATE_FRAME, MANDELBROT_TEST_CASE
 
@@ -45,6 +48,45 @@ classdef test_explore_click < mandelbrot_test_case
             check_click(test_case, fig, [0.3, 0.6], 'normal', 0.1, 'cpu');
             check_click(test_case, fig, [0.7, 0.2], 'alt', 10, 'cpu');
             check_click(test_case, fig, [0.5, 0.5], 'normal', 0.1, 'cpu');
+        end
+
+        function deep_centre_is_mp_only_while_deep(test_case)
+            % With mp installed (a stand-in here), a click on a frame below 1e-11 gives an
+            % mp centre, kept while the width stays below it; a zoom back out to 1e-11
+            % or wider turns it back to double, and a mouse move never converts it (B3.1).
+            use_stand_in_mp(test_case);
+            global width center depth_map resolution depth_levels log_colour
+            fig = start_explorer(test_case, 'cpu');
+            setappdata(fig, 'max_search_depth', 3000);  % keeps the deep frames quick
+            width = 3e-11;
+            center = -0.743643887037151 + 0.131825904205330i;
+            depth_levels = 20;
+            show_frame(generate_frame(width, center, resolution, depth_levels, log_colour, ...
+                'cpu', [], 3000));
+            test_case.verifyClass(center, 'double', 'after a draw at width 3e-11');
+            % {SelectionType, figure point, new width, class of center after the click}
+            clicks = {
+                'normal', [0.3, 0.6], 3e-12, 'double'  % from a wider frame: no mp digits
+                'normal', [0.6, 0.4], 3e-13, 'mp'
+                'alt', [0.4, 0.5], 3e-12, 'mp'
+                'alt', [0.55, 0.45], 3e-11, 'double'  % zoomed back out
+                'alt', [0.5, 0.5], 3e-10, 'double'};
+            for k = 1:size(clicks, 1)
+                [selection_type, figure_point, new_width, expected_class] = clicks{k, :};
+                fig.CurrentPoint = figure_point;
+                fig.SelectionType = selection_type;
+                ax = findobj(fig, 'Type', 'axes');
+                pixel = ax.CurrentPoint(1, 1:2);
+                expected_center = complex_at_pixel(pixel, center, width, resolution);
+                callback = fig.WindowButtonDownFcn;
+                callback(fig, []);
+                label = sprintf('click %d, %s, to width %g', k, selection_type, new_width);
+                test_case.verifyEqual(width, new_width, 'RelTol', 4 * eps, label);
+                test_case.verifyClass(center, expected_class, label);
+                test_case.verifyEqual(double(center), double(expected_center), label);
+                test_case.verifyEqual(depth_map, generate_frame(width, center, resolution, ...
+                    depth_levels, log_colour, 'cpu', [], 3000), label);
+            end
         end
 
         function gpu_click_zooms_and_recentres(test_case)

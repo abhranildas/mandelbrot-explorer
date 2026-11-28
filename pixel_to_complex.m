@@ -3,10 +3,12 @@ function complex_coords = pixel_to_complex(pixel_coords)
 %   complex_coords = pixel_to_complex(pixel_coords)
 %
 %   Reads the current frame from the globals below and hands it to COMPLEX_AT_PIXEL,
-%   which does the conversion as the inverse of the grid in FRAME_GRID. Below a width
-%   of 1e-11 the global center is first converted in place to Advanpix multiprecision
-%   (mp), and stays mp afterwards. Without Advanpix, USE_MULTIPRECISION warns once per
-%   session and center is left double.
+%   which does the conversion as the inverse of the grid in FRAME_GRID. Nothing global
+%   is written. Below a width of 1e-11, COMPLEX_AT_PIXEL converts its own copy of the
+%   centre to Advanpix multiprecision (mp), so the result is mp while the global center
+%   keeps its class; until B3.1 this wrapper converted the global in place, so a mouse
+%   move over a deep frame left center mp. Without Advanpix, USE_MULTIPRECISION warns
+%   once per session and the result stays double.
 %
 % Inputs
 %   pixel_coords  [x y] position in the frame, pixels, as the axes' CurrentPoint(1, 1:2)
@@ -15,9 +17,7 @@ function complex_coords = pixel_to_complex(pixel_coords)
 % Output
 %   complex_coords  complex scalar, complex-plane units
 % Globals
-%   center      read: current frame centre, complex-plane units; written: below a
-%               width of 1e-11, converted in place to Advanpix multiprecision (mp),
-%               if it is installed
+%   center      read: current frame centre, complex-plane units
 %   width       read: current frame width, complex-plane units
 %   resolution  read: frame size [width height], pixels
 %
@@ -25,8 +25,5 @@ function complex_coords = pixel_to_complex(pixel_coords)
 %          USE_MULTIPRECISION
 
     global center width resolution
-    if use_multiprecision(width)
-        center = mp(center);
-    end
     complex_coords = complex_at_pixel(pixel_coords, center, width, resolution);
 end

@@ -4,7 +4,8 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
 %
 %   Puts the repo root on the path for the duration of each test class, so the tests
 %   run from any folder (the test runner changes to tests/ when that folder is not on
-%   the path). Also provides PENDING_BUG, which marks a test as waiting on an open bug.
+%   the path). Also provides PENDING_BUG, which marks a test as waiting on an open bug,
+%   and USE_STAND_IN_MP, which puts a stand-in for the Advanpix mp class on the path.
 %
 % See also TEST_ESCAPE_DEPTH, TEST_GENERATE_FRAME, TEST_FRAME_GRID,
 %          TEST_PIXEL_COORDINATES, TEST_DEPTH_TO_RGB, TEST_EXPLORE_CLICK,
@@ -38,6 +39,59 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
         % Output
         %   none
             test_case.assumeFail(sprintf('Pending %s: %s', bug_ids, expectation));
+        end
+
+        function use_stand_in_mp(test_case)
+        % USE_STAND_IN_MP  Put a stand-in for Advanpix mp on the path for this test.
+        %   use_stand_in_mp(test_case)
+        %
+        %   Advanpix is commercial and not installed here, so the code's mp path is
+        %   exercised with a stand-in: a class mp, a subclass of double, whose plus and
+        %   minus return mp, as Advanpix arithmetic does, and whose static Digits does
+        %   nothing. Its arithmetic is double, so it shows which class each value has and
+        %   which branch the code takes, not anything about Advanpix's precision. The
+        %   class is written to a temporary folder put on the path; both are removed,
+        %   and the class cleared, when the test ends. Call it before setting any global
+        %   that may come to hold an mp value, so that the global is restored first. If
+        %   which('mp') already finds a class, real Advanpix is installed and must not be
+        %   shadowed, so the test is filtered by assumption instead.
+        %
+        % Inputs
+        %   test_case  the running test
+        % Output
+        %   none
+            test_case.assumeTrue(isempty(which('mp')), ...
+                'Advanpix mp is installed, so the stand-in would shadow it.');
+            folder = test_case.applyFixture( ...
+                matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            lines = {
+                'classdef mp < double'
+                '% Stand-in for Advanpix mp, written by MANDELBROT_TEST_CASE/USE_STAND_IN_MP.'
+                '    methods'
+                '        function obj = mp(x)'
+                '            if nargin == 0'
+                '                x = 0;'
+                '            end'
+                '            obj = obj@double(double(x));'
+                '        end'
+                '        function c = plus(a, b)'
+                '            c = mp(double(a) + double(b));'
+                '        end'
+                '        function c = minus(a, b)'
+                '            c = mp(double(a) - double(b));'
+                '        end'
+                '    end'
+                '    methods (Static)'
+                '        function Digits(~)'
+                '        end'
+                '    end'
+                'end'};
+            file_id = fopen(fullfile(folder, 'mp.m'), 'w');
+            fprintf(file_id, '%s\n', lines{:});
+            fclose(file_id);
+            test_case.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
+            test_case.addTeardown(@clear, 'mp');  % runs before the path is restored
+            test_case.assertEqual(which('mp'), fullfile(folder, 'mp.m'));
         end
     end
 end

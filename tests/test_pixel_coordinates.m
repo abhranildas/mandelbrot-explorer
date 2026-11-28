@@ -10,7 +10,8 @@ classdef test_pixel_coordinates < mandelbrot_test_case
 %   wide or tall maps every position in that direction to its one grid point. Both take
 %   exactly two elements, [x y]; a whole 2-by-3 CurrentPoint matrix, or any other count,
 %   is an error (B2.22). Below a width of 1e-11 without Advanpix mp, both stay double and
-%   warn once per session.
+%   warn once per session. With mp, played by MANDELBROT_TEST_CASE's stand-in, the
+%   wrapper's result is mp there, and it still writes no global (B3.1).
 %
 % See also COMPLEX_AT_PIXEL, PIXEL_TO_COMPLEX, FRAME_GRID, MANDELBROT_TEST_CASE
 
@@ -45,7 +46,7 @@ classdef test_pixel_coordinates < mandelbrot_test_case
         end
 
         function wrapper_leaves_globals_alone(test_case, frame)
-            % above a width of 1e-11 nothing global is written (B3.1 is below it)
+            % above a width of 1e-11 nothing global is written (below it, with mp, too)
             [center, width, resolution] = frame{:};
             set_frame_globals(test_case, center, width, resolution);
             pixel_to_complex([3, 4]);
@@ -123,6 +124,28 @@ classdef test_pixel_coordinates < mandelbrot_test_case
             center_now = get_frame_globals();
             test_case.verifyClass(center_now, 'double');
             test_case.verifyEqual(center_now, center);
+        end
+
+        function wrapper_leaves_global_center_alone_below_threshold(test_case)
+            % With mp installed (a stand-in here), the wrapper's result is mp below a
+            % width of 1e-11, but the global center keeps its class and value (B3.1).
+            use_stand_in_mp(test_case);
+            center = -0.743643887037151 + 0.131825904205330i;
+            width = 1e-13;
+            resolution = [7, 5];
+            set_frame_globals(test_case, center, width, resolution);
+            for pixel = {[1, 1], [3, 4], (resolution + 1) / 2, resolution}
+                z = pixel_to_complex(pixel{1});
+                label = sprintf('pixel [%g %g]', pixel{1});
+                test_case.verifyClass(z, 'mp', label);
+                test_case.verifyEqual(double(z), ...
+                    double(complex_at_pixel(pixel{1}, center, width, resolution)), label);
+                [center_now, width_now, resolution_now] = get_frame_globals();
+                test_case.verifyClass(center_now, 'double', label);
+                test_case.verifyEqual(center_now, center, label);
+                test_case.verifyEqual(width_now, width, label);
+                test_case.verifyEqual(resolution_now, resolution, label);
+            end
         end
 
         function thin_frame_maps_to_its_grid(test_case, thin_frame)
