@@ -19,7 +19,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   it the window's state, an EXPLORER_STATE kept on the figure, so nothing is left to
 %   restore. Two windows open at once must keep views of their own: a click, a mouse
 %   move or a setting in one, made while the other is the current figure, must leave the
-%   other as it was (O2.2). GO! is pressed by three tests, each with a temporary folder
+%   other as it was (O2.2). GO! is pressed by four tests, each with a temporary folder
 %   as the current folder, and never with its save dialog, which would wait for a
 %   person: one launches with a movie_file and renders the shortest movie, 2 frames,
 %   and checks that GO! leaves the view alone, writes that one file, with its
@@ -31,8 +31,14 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   and that a file chosen in it is written, its extension replaced; and one presses the
 %   waitbar's Cancel from a timer while a movie of one block and two frames more is
 %   rendered, and checks that only the first block is written, to a closed file, and
-%   the waitbar closed (O2.7). Their parfor loops open a parallel pool if there is none,
-%   and the tests close that pool again. The frame widths GO! takes from the zoom level
+%   the waitbar closed (O2.7); and one puts a temporary WRITE_MOVIE first on the path,
+%   which records the frame renderer GO! hands it and writes nothing, and checks that
+%   each frame it renders is the frame SHOW_FRAME draws for it, read back from the
+%   screen, coloured from that frame's own COLOUR_SCALE and not with the colormap of the
+%   frame on screen (B3.8), and that the renderer holds only plain values, no handle
+%   object such as the window's state, to send to the parfor workers (B2.29, O2.2).
+%   Their parfor loops open a parallel pool if there is none, and the tests close that
+%   pool again. The frame widths GO! takes from the zoom level
 %   and movie time are tested by TEST_MOVIE_WIDTHS, its writing in blocks, with either
 %   profile, and its progress reports by TEST_WRITE_MOVIE, and its waitbar by
 %   TEST_MOVIE_WAITBAR. The GPU checkbox's tick is tested only where canUseGPU() is true;
@@ -435,7 +441,6 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             view_center = state.center;
             view_width = state.width;
             view_frame = drawn_frame(test_case, fig);
-            view_cmap = state.cmap;
 
             printed = fire_capturing_output(test_case, fig, ...
                 find_control(fig, 'go_button_callback'), go_warning);
@@ -458,18 +463,75 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'Explore after GO!: the same frame');
 
             % the movie's first frame is centred on the typed centre, not the view's;
-            % MPEG-4 and Motion JPEG are lossy, so it is compared by mean difference
+            % MPEG-4 and Motion JPEG are lossy, so it is compared by mean difference,
+            % each frame coloured from its own colour scale, as GO! colours it (B3.8)
             movie = read(VideoReader(movie_file));
             test_case.verifySize(movie, [state.resolution(2), state.resolution(1), 3, 2], ...
                 'the movie: two frames of the view''s size');
             search_cap = state.max_search_depth;
             first = double(movie(:, :, :, 1)) / 255;
-            difference = @(centre) mean(abs(first - depth_to_rgb(generate_frame( ...
-                view_width, centre, state.resolution, state.depth_levels, state.log_colour, ...
-                state.computation_mode, [], search_cap), view_cmap)), 'all');
+            cmap_name = state.cmap_name;
+            colour = @(frame) depth_to_rgb(frame, ...
+                escape_colormap(cmap_name, colour_scale(frame)));
+            difference = @(centre) mean(abs(first - colour(generate_frame(view_width, ...
+                centre, state.resolution, state.depth_levels, state.log_colour, ...
+                state.computation_mode, [], search_cap))), 'all');
             test_case.verifyLessThan(difference(complex(-0.75, 0.1)), ...
                 difference(view_center), ...
                 'movie frame 1 is nearer the typed centre''s frame than the view''s');
+        end
+
+        function go_colours_each_frame_as_explore_would(test_case)
+            % Each movie frame is coloured as SHOW_FRAME draws that frame, from its own
+            % colour scale, not with the colormap of the frame on screen when GO! is
+            % pressed (B3.8). The view and the movie are chosen so that their lengths
+            % differ: with log colour the view's map has 190 rows and the frames 160, 94
+            % and 80; without, 49 against 50. WRITE_MOVIE is a temporary one first on the
+            % path, which records the renderer GO! hands it and writes nothing.
+            [~, go_warning] = temporary_movie_folder(test_case, 'zoom');
+            shadow = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            file = fopen(fullfile(shadow.Folder, 'write_movie.m'), 'w');
+            fprintf(file, ['function [file_path, frames_written] = write_movie(', ...
+                'file_name, frame_rate, n_frames, render_frame, varargin)\n', ...
+                'setappdata(groot, ''test_write_movie_inputs'', ', ...
+                '{file_name, frame_rate, n_frames, render_frame});\n', ...
+                'file_path = file_name;\nframes_written = n_frames;\nend\n']);
+            fclose(file);
+            test_case.applyFixture(matlab.unittest.fixtures.PathFixture(shadow.Folder));
+            test_case.addTeardown(@() rmappdata_if_set(groot, {'test_write_movie_inputs'}));
+            movie_center = complex(-0.75, 0.1);
+            for log_colour = [0, 1]
+                [fig, state] = start_gui(test_case, 'resolution', [60, 40], 'width', 3, ...
+                    'center', -0.5, 'cmap_name', 'jet', 'log_colour', log_colour, ...
+                    'zoom_exponent', 2, 'movie_seconds', 0.1, 'movie_file', 'zoom');
+                select_button(fig, findall(fig, 'Type', 'uibuttongroup', 'Title', ''), ...
+                    'Movie');
+                enter_text(test_case, state.show_x_center, num2str(real(movie_center)), '');
+                enter_text(test_case, state.show_y_center, num2str(imag(movie_center)), '');
+                view_rows = size(state.cmap, 1);
+                fire_capturing_output(test_case, fig, ...
+                    find_control(fig, 'go_button_callback'), go_warning);
+                inputs = getappdata(groot, 'test_write_movie_inputs');
+                [frame_rate, n_frames, render_frame] = inputs{2:4};
+                label = sprintf('log_colour %d', log_colour);
+                test_case.assertEqual(n_frames, 3, label);
+                verify_plain_values(test_case, render_frame, label);
+                widths = movie_widths(state.width, state.zoom_exponent, ...
+                    state.movie_seconds, frame_rate);  % GO!'s, from its own inputs
+                rows = zeros(1, n_frames);
+                for k = 1:n_frames
+                    frame = generate_frame(widths(k), movie_center, state.resolution, ...
+                        state.depth_levels, state.log_colour, state.computation_mode, [], ...
+                        state.max_search_depth);
+                    rows(k) = colour_scale(frame);
+                    movie_frame = im2frame(render_frame(k));
+                    test_case.verifyEqual(movie_frame.cdata, ...
+                        shown_frame(frame, state.cmap_name), ...
+                        sprintf('%s, frame %d: as show_frame draws it', label, k));
+                end
+                test_case.verifyTrue(any(rows ~= view_rows), ...
+                    sprintf('%s: a frame whose colour scale is not the view''s', label));
+            end
         end
 
         function go_asks_where_to_save_the_movie(test_case)
@@ -1456,6 +1518,49 @@ function [movie_name, go_warning] = temporary_movie_folder(test_case, name)
     end
     if ~isempty(ver('parallel')) && isempty(gcp('nocreate'))
         test_case.addTeardown(@() delete(gcp('nocreate')));
+    end
+end
+
+function rgb = shown_frame(frame, cmap_name)
+% SHOWN_FRAME  frame as SHOW_FRAME draws it with the colormap cmap_name, read back from
+%   the screen, one sample per frame pixel, as TEST_COLOUR_SCALE reads it: drawn in a
+%   hidden figure of 6 screen pixels per frame pixel, with a state in movie mode, which
+%   colours a frame as explore mode does but sets no callbacks.
+    state = explorer_state();
+    state.app_mode = 'movie';
+    state.cmap_name = cmap_name;
+    [rows, cols] = size(frame);
+    fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Units', 'pixels', ...
+        'Position', [0, 0, 6 * cols, 6 * rows]);
+    closer = onCleanup(@() close(fig));
+    state.frame_axes = axes(fig, 'Position', [0, 0, 1, 1]);
+    show_frame(state, frame);
+    shot = getframe(state.frame_axes);
+    y = round(((1:rows) - 0.5) / rows * size(shot.cdata, 1) + 0.5);
+    x = round(((1:cols) - 0.5) / cols * size(shot.cdata, 2) + 0.5);
+    rgb = shot.cdata(y, x, :);
+    clear closer
+end
+
+function verify_plain_values(test_case, handle, label)
+% VERIFY_PLAIN_VALUES  Every value the function handle holds, and every value held by a
+%   function handle among them, must be a number, a logical or a char: no handle object,
+%   such as the window's EXPLORER_STATE or a graphics object, to go to the parfor
+%   workers with it (B2.29, O2.2).
+    info = functions(handle);
+    if ~isfield(info, 'workspace')
+        return  % a named function holds no values
+    end
+    for workspace = reshape(info.workspace, 1, [])
+        for name = reshape(fieldnames(workspace{1}), 1, [])
+            value = workspace{1}.(name{1});
+            if isa(value, 'function_handle')
+                verify_plain_values(test_case, value, [label, ', ', name{1}]);
+            else
+                test_case.verifyTrue(isnumeric(value) || islogical(value) || ...
+                    ischar(value), sprintf('%s: %s is a %s', label, name{1}, class(value)));
+            end
+        end
     end
 end
 

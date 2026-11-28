@@ -55,7 +55,9 @@ function mandelbrot_gui(options)
 %                        round(movie_seconds * 30) frames, the first width wide, each one
 %                        after it the same fraction of the one before, the last
 %                        10^zoom_exponent times narrower than the first (MOVIE_WIDTHS).
-%                        GO! first asks where to save the movie, with a save dialog
+%                        Each frame is coloured as explore mode would show it, with
+%                        ESCAPE_COLORMAP(cmap_name, n), n from COLOUR_SCALE of that frame
+%                        (B3.8). GO! first asks where to save the movie, with a save dialog
 %                        (UIPUTFILE) that offers movie.mp4 in the current folder, and
 %                        writes nothing if it is cancelled; launched with a movie_file,
 %                        it writes there instead, without asking (O2.7). The extension is
@@ -105,11 +107,12 @@ function mandelbrot_gui(options)
 %                        (below), to the chosen entry, lower-cased, and redraws the frame on
 %                        screen from depth_map without recomputing it. Every draw then
 %                        colours the escapes with ESCAPE_COLORMAP(cmap_name, n), n from
-%                        COLOUR_SCALE, and the movie with the cmap that draw installs. The
-%                        interior stays black whatever the map: gray and copper, which
-%                        start at black, lose that first row, and no offered map has a
-%                        black row anywhere else. The cmap_name input is selected at
-%                        launch: by default Hot, the colouring before the menu worked.
+%                        COLOUR_SCALE of the frame drawn, and GO! colours each movie frame
+%                        the same way, from its own COLOUR_SCALE. The interior stays
+%                        black whatever the map: gray and copper, which start at black,
+%                        lose that first row, and no offered map has a black row
+%                        anywhere else. The cmap_name input is selected at launch: by
+%                        default Hot, the colouring before the menu worked.
 %     colour levels      enter_color_levels sets depth_levels, how many steps past the
 %                        frame's shallowest escape to keep iterating, to the number typed,
 %                        a positive integer, and redraws the current view. The box starts
@@ -239,7 +242,7 @@ function mandelbrot_gui(options)
 %   depth_levels      the input; the colour-levels box writes it
 %   cmap              hot(depth_levels), the escapes' colormap (the interior is drawn
 %                     black); show_frame replaces it on every draw, the first one
-%                     included, and GO! reads it
+%                     included
 %   depth_map         read by the colormap menu: the frame on screen, which show_frame
 %                     stores
 %   log_colour        the input; the Colours buttons write it
@@ -247,7 +250,8 @@ function mandelbrot_gui(options)
 %                     checkbox writes it
 %   max_search_depth  the input; the max-depth box writes it, and every draw here, GO!
 %                     and explore_click read it
-%   cmap_name         the input; the colormap menu writes it, and show_frame reads it
+%   cmap_name         the input; the colormap menu writes it, and show_frame and GO!
+%                     read it
 %   zoom_rect_frac    the input
 %   zoom_rect_size    zoom_rect_frac * resolution; the resolution menu updates it
 %   app_mode          'explore'; the Explore / Movie buttons write it
@@ -658,7 +662,7 @@ function mandelbrot_gui(options)
 
         render_frame = movie_frame_renderer(widths, movie_center, state.resolution, ...
             state.depth_levels, state.log_colour, state.computation_mode, ...
-            state.max_search_depth, state.cmap);
+            state.max_search_depth, state.cmap_name);
 
         profile = movie_profile();  % MPEG-4, or Motion JPEG AVI with a warning (B3.2)
         file_name = movie_file_name(state.movie_file, profile);  % asks if not given
@@ -879,16 +883,20 @@ function mandelbrot_gui(options)
 end
 
 function render_frame = movie_frame_renderer(widths, movie_center, resolution, ...
-    depth_levels, log_colour, computation_mode, search_cap, cmap)
+    depth_levels, log_colour, computation_mode, search_cap, cmap_name)
 % MOVIE_FRAME_RENDERER  GO!'s frame k, as a function of k, for WRITE_MOVIE's parfor loops.
 %   render_frame = movie_frame_renderer(widths, movie_center, resolution, depth_levels, ...
-%       log_colour, computation_mode, search_cap, cmap)
+%       log_colour, computation_mode, search_cap, cmap_name)
 %
-%   Frame k is GENERATE_FRAME's frame of width widths(k) at movie_center, coloured by
-%   DEPTH_TO_RGB with cmap, one colormap for the whole movie. The handle is made here,
-%   in a local function rather than in GO!'s nested callback, so that it holds only
-%   these values, copied when it is made, and not the GUI's workspace, which would
-%   otherwise go to every parfor worker with it.
+%   Frame k is GENERATE_FRAME's frame of width widths(k) at movie_center, coloured as
+%   SHOW_FRAME would show it: by DEPTH_TO_RGB with ESCAPE_COLORMAP(cmap_name, n), n
+%   from COLOUR_SCALE of that frame, so each distinct escape depth of every frame has a
+%   row of its own, and the movie frame is pixel for pixel the frame explore mode
+%   draws, whatever frame was on screen when GO! was pressed (B2.25, B3.8). The handle
+%   is made here, in a local function rather than in GO!'s nested callback, so that it
+%   holds only these values, copied when it is made, plain numbers and a char, and not
+%   the GUI's workspace or its EXPLORER_STATE, which would otherwise go to every parfor
+%   worker with it (B2.29, O2.2).
 %
 % Inputs
 %   widths            1-by-n_frames frame widths, complex-plane units (MOVIE_WIDTHS)
@@ -899,13 +907,14 @@ function render_frame = movie_frame_renderer(widths, movie_center, resolution, .
 %   computation_mode  'cpu' or 'gpu'
 %   search_cap        hard cap on the search for the shallowest escape, step index, or
 %                     empty for GENERATE_FRAME's default
-%   cmap              n-by-3 RGB colormap for the escapes
+%   cmap_name         name of the escapes' colormap function, char (ESCAPE_COLORMAP)
 % Output
 %   render_frame      function handle, k -> the RGB image of frame k, resolution(2) by
 %                     resolution(1) by 3
 
-    render_frame = @(k) depth_to_rgb(generate_frame(widths(k), movie_center, resolution, ...
-        depth_levels, log_colour, computation_mode, [], search_cap), cmap);
+    colour = @(frame) depth_to_rgb(frame, escape_colormap(cmap_name, colour_scale(frame)));
+    render_frame = @(k) colour(generate_frame(widths(k), movie_center, resolution, ...
+        depth_levels, log_colour, computation_mode, [], search_cap));
 end
 
 function file_name = movie_file_name(movie_file, profile)
