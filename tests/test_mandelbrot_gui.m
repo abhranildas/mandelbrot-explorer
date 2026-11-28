@@ -220,6 +220,55 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'movie_seconds after "0.05"');
         end
 
+        function movie_boxes_are_labelled_and_explained(test_case)
+            % In Movie mode the zoom-level box sits under 'Zoom:' and the movie-time box
+            % under 'Seconds:', each label above its box and overlapping it across, and
+            % each box, GO!, the colour-levels and max-depth boxes and both colour
+            % buttons have a tooltip saying what they set or do (B2.34).
+            fig = start_gui(test_case);
+            select_button(fig, findall(fig, 'Type', 'uibuttongroup', 'Title', ''), 'Movie');
+            drawnow
+            labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
+            pairs = {'Zoom:', 'set_zoom_level'; 'Seconds:', 'set_movie_time'};
+            for row = pairs'
+                [text, callback_name] = row{:};
+                label = labelled(text);
+                test_case.assertSize(label, [1, 1], sprintf('one "%s" label', text));
+                box = find_control(fig, callback_name);
+                test_case.verifyEqual(char(label.Visible), 'on', sprintf('"%s" shown', text));
+                test_case.verifyGreaterThanOrEqual(label.Position(2), ...
+                    box.Position(2) + box.Position(4), sprintf('"%s" above its box', text));
+                across = min(label.Position(1) + label.Position(3), ...
+                    box.Position(1) + box.Position(3)) - max(label.Position(1), box.Position(1));
+                test_case.verifyGreaterThan(across, 0, sprintf('"%s" over its box', text));
+            end
+            % what each tooltip must mention
+            expected = {'set_zoom_level', {'zoom', 'power of ten', '10^value', 'view'};
+                'set_movie_time', {'length in seconds', '30 frames per second', '0.05 s'};
+                'go_button_callback', {'movie.mp4', 'current folder'};
+                'enter_color_levels', {'shallowest escape', 'positive integer'};
+                'enter_max_depth', {'Hard cap'}};
+            for row = expected'
+                [callback_name, phrases] = row{:};
+                tip = char(find_control(fig, callback_name).TooltipString);
+                for phrase = phrases
+                    test_case.verifySubstring(tip, phrase{1}, ...
+                        sprintf('%s: tooltip "%s"', callback_name, tip));
+                end
+            end
+            buttons = {'bright', 'Log colour scale'; 'smooth', 'Linear colour scale'};
+            for row = buttons'
+                [text, phrase] = row{:};
+                button = findall(fig, 'Type', 'uicontrol', 'Style', 'radiobutton', ...
+                    'String', text);
+                test_case.assertSize(button, [1, 1], sprintf('one "%s" button', text));
+                test_case.verifySubstring(char(button.TooltipString), phrase, ...
+                    sprintf('"%s": tooltip', text));
+            end
+            select_button(fig, findall(fig, 'Type', 'uibuttongroup', 'Title', ''), 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
+        end
+
         function resolution_menu_resizes_and_redraws(test_case)
             % Each entry WxH sets resolution to [W H], zoom_rect_size to match, fits the
             % figure to the frame one pixel per pixel (or scaled down, with a warning, if
@@ -409,28 +458,34 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             readouts = ismember(controls, [show_x_center, show_y_center]);
             at_launch = control_states(controls, readouts);
             labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
-            movie_only = [labelled('Set Center:'), labelled('10^ '), ...
-                find_control(fig, 'go_button_callback'), find_control(fig, 'set_zoom_level'), ...
-                find_control(fig, 'set_movie_time')];
+            movie_only = [labelled('Set Center:'), labelled('Zoom:'), labelled('10^ '), ...
+                labelled('Seconds:'), find_control(fig, 'go_button_callback'), ...
+                find_control(fig, 'set_zoom_level'), find_control(fig, 'set_movie_time')];
             position_label = labelled('Position:');
-            test_case.assertSize(movie_only, [1, 5], 'the five movie-only controls');
+            test_case.assertSize(movie_only, [1, 7], 'the seven movie-only controls');
             test_case.assertSize(position_label, [1, 1], 'one "Position:" label');
             visible = @(controls) arrayfun(@(h) char(h.Visible), controls, 'UniformOutput', false);
-            test_case.verifyEqual(visible(movie_only), repmat({'off'}, 1, 5), ...
+            tooltips = @() {char(show_x_center.TooltipString), char(show_y_center.TooltipString)};
+            test_case.verifyEqual(visible(movie_only), repmat({'off'}, 1, 7), ...
                 'launch: the movie-only controls hidden');
             test_case.verifyEqual(char(position_label.Visible), 'on', 'launch: "Position:" shown');
+            test_case.verifyTrue(all(cellfun(@isempty, tooltips())), 'launch: no readout tooltip');
 
             select_button(fig, group, 'Movie');
             in_movie = control_states(controls, readouts);
-            test_case.verifyEqual(visible(movie_only), repmat({'on'}, 1, 5), ...
+            test_case.verifyEqual(visible(movie_only), repmat({'on'}, 1, 7), ...
                 'Movie: the movie-only controls shown');
             test_case.verifyEqual(char(position_label.Visible), 'off', 'Movie: "Position:" hidden');
             test_case.verifyEqual({show_x_center.Style, show_y_center.Style}, ...
                 {'edit', 'edit'}, 'Movie: the centre boxes are editable');
+            test_case.verifyTrue(all(cellfun(@(tip) contains(tip, 'movie''s centre'), ...
+                tooltips())), 'Movie: the centre boxes say what they set (B2.34)');
             test_case.verifyNotEqual(in_movie, at_launch, 'Movie changes the controls');
 
             select_button(fig, group, 'Explore');
             drawnow  % the boxes turn back into text later, in Java; let that finish
+            test_case.verifyTrue(all(cellfun(@isempty, tooltips())), ...
+                'Explore after Movie: no tooltip on the readouts');
             again = control_states(controls, readouts);
             for k = 1:numel(controls)
                 test_case.verifyEqual(again(k), at_launch(k), sprintf( ...
@@ -858,8 +913,8 @@ function control = find_control(fig, callback_name)
 end
 
 function states = control_states(controls, skip_string)
-% CONTROL_STATES  Each control's Visible, Style, Callback (as text) and String, with the
-%   String left empty where skip_string is true.
+% CONTROL_STATES  Each control's Visible, Style, Callback (as text), String and
+%   TooltipString (as char, B2.34), with the String left empty where skip_string is true.
     for k = numel(controls):-1:1
         control = controls(k);
         callback = control.Callback;
@@ -871,7 +926,8 @@ function states = control_states(controls, skip_string)
             text = '';
         end
         states(k, 1) = struct('Visible', char(control.Visible), 'Style', control.Style, ...
-            'Callback', callback, 'String', {text});
+            'Callback', callback, 'String', {text}, ...
+            'TooltipString', char(control.TooltipString));
     end
 end
 
