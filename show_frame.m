@@ -8,8 +8,8 @@ function show_frame(frame)
 %   of its own, and every pixel takes the row DEPTH_TO_RGB gives it with the same
 %   colormap, as in a movie frame (B2.25). cmap_name is the current figure's
 %   application data 'cmap_name', which MANDELBROT_GUI sets on its own figure ('hot' at
-%   launch, then from its colormap menu); a figure without it, such as MANDELBROT's,
-%   gets 'hot'. The NaN pixels, the interior of the set, are then painted black by a
+%   launch, then from its colormap menu); a figure without it, one the GUI did not
+%   make, gets 'hot'. The NaN pixels, the interior of the set, are then painted black by a
 %   second, truecolor image laid over the first and opaque only on them (AlphaData); a
 %   frame with no escape is drawn all black. ESCAPE_COLORMAP never returns a row that
 %   is black, nor one that the screen's 8 bits draw black (B2.31), so the interior never

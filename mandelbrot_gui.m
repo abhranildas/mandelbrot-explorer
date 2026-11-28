@@ -173,7 +173,7 @@ function mandelbrot_gui
 % Figure application data (setappdata(fig, name, value) on the app's figure)
 %   The settings below live on the app's own figure, not in globals, so that they apply
 %   to this figure only: show_frame and explore_click read them from the figure they
-%   draw in, and a figure without them, such as MANDELBROT's, gets the defaults.
+%   draw in, and a figure without them, one this app did not make, gets the defaults.
 %   cmap_name         name of the escapes' colormap function, char, 'hot' at start; read
 %                     by show_frame
 %   max_search_depth  hard cap on the search for a frame's shallowest escape, step index,
@@ -183,7 +183,7 @@ function mandelbrot_gui
 %                     its last, 0.5 at start; read by GO!
 %   movie_seconds     the movie's length, seconds, 2 at start; read by GO!
 %
-% See also MANDELBROT, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
+% See also GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
 %          FORMAT_COORDINATE, ESCAPE_COLORMAP, COLOUR_SCALE, MOVIE_WIDTHS, WRITE_MOVIE,
 %          MOVIE_PROFILE
 
@@ -475,7 +475,6 @@ function mandelbrot_gui
                 set_movie_controls(false)
                 show_x_center.String = format_coordinate(real(location), ...
                     width / max(resolution(1) - 1, 1));
-                %%%%%% mandelbrot.m code %%%%%%
                 zoom_rect_size = zoom_rect_frac * resolution;
                 draw_current_frame()  % the same view: width and centre are kept (B2.15)
             case 'Movie'
@@ -486,7 +485,6 @@ function mandelbrot_gui
                 y_center = imag(center);
                 set(show_x_center, 'String', format_coordinate(x_center));
                 set(show_y_center, 'String', format_coordinate(y_center));
-                %%%%%% mandelbrot.m code %%%%%%
                 draw_current_frame()
         end
     end

@@ -40,7 +40,7 @@ function file_path = write_movie(file_name, frame_rate, n_frames, render_frame, 
 % Output
 %   file_path     full path of the file written, char, extension included
 %
-% See also MOVIE_PROFILE, MOVIE_CHUNKS, MOVIE_WIDTHS, MANDELBROT_GUI, MANDELBROT, VIDEOWRITER
+% See also MOVIE_PROFILE, MOVIE_CHUNKS, MOVIE_WIDTHS, MANDELBROT_GUI, VIDEOWRITER
 
     if nargin < 5 || isempty(chunk_size)
         chunk_size = 4 * pool_workers();

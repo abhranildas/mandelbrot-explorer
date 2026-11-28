@@ -95,7 +95,7 @@ classdef test_escape_colormap < mandelbrot_test_case
             y = round(((1:rows) - 0.5) / rows * size(shot.cdata, 1) + 0.5);
             x = round(((1:cols) - 0.5) / cols * size(shot.cdata, 2) + 0.5);
             screen = reshape(shot.cdata(y, x, :), [], 3);
-            % the movie frame as mandelbrot.m makes it
+            % the same frame as a movie frame, coloured with its own 1095-row map
             movie_frame = im2frame(depth_to_rgb(frame, escape_colormap('hot', 1095)));
             movie = reshape(movie_frame.cdata, [], 3);
             for drawn = {screen, 'screen'; movie, 'movie'}'

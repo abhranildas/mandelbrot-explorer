@@ -3,7 +3,7 @@ function golden = golden_harness(mode, golden_file)
 %   golden = golden_harness('capture', golden_file)
 %   golden = golden_harness('replay', golden_file)
 %
-%   Calls the compute core directly, never through mandelbrot.m or the GUI,
+%   Calls the compute core directly, never through the GUI,
 %   and either saves the outputs to GOLDEN_FILE ('capture') or reloads it and
 %   asserts isequal against a fresh run ('replay'). The repo draws no random
 %   numbers, so no seeding is needed.
@@ -14,7 +14,7 @@ function golden = golden_harness(mode, golden_file)
 %     pixel -> complex  a fixed set of pixel coordinates
 %     generate_frame    GPU path, only when canUseGPU() is true
 %
-%   Not covered: mandelbrot.m, the GUI and the explore-mode callbacks, which
+%   Not covered: the GUI and the explore-mode callbacks, which
 %   need a live figure. Their Stage 2 edits are verified by pattern check.
 %
 % Inputs

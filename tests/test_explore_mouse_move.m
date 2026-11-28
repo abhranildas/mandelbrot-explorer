@@ -3,7 +3,7 @@ classdef test_explore_mouse_move < mandelbrot_test_case
 %   results = runtests('tests/test_explore_mouse_move.m')
 %
 %   Each test builds the explore state at a small frame size, the way MANDELBROT_GUI
-%   does, or MANDELBROT when there are no coordinate boxes: the globals, a hidden figure
+%   does, with or without coordinate boxes: the globals, a hidden figure
 %   whose axes fill it, the boxes or none, and a first frame drawn with SHOW_FRAME in
 %   'explore' mode, which itself calls explore_mouse_move once. It then sets the
 %   figure's CurrentPoint (which moves the axes' CurrentPoint) and calls the
@@ -20,7 +20,7 @@ classdef test_explore_mouse_move < mandelbrot_test_case
 %          MANDELBROT_TEST_CASE
 
     properties (TestParameter)
-        % the coordinate boxes: none (mandelbrot.m), deleted (a closed GUI), or live (the GUI)
+        % the coordinate boxes: none (no GUI yet), deleted (a closed GUI), or live (the GUI)
         readout = {'none', 'deleted', 'live'}
         % the frame: {center, width}, at width 3 and at a depth where 6 digits show nothing
         frame = struct('shallow', {{-0.5 + 0.1i, 3}}, ...
@@ -68,7 +68,7 @@ function fig = start_explorer(test_case, readout, frame)
     set(groot, 'CurrentFigure', fig);
     set(gca, 'Position', [0, 0, 1, 1]);
     switch readout
-        case 'none'  % mandelbrot.m never assigns them
+        case 'none'  % never assigned, as before any GUI is opened in the session
             show_x_center = [];
             show_y_center = [];
         case 'deleted'  % left over from a mandelbrot_gui closed earlier in the session

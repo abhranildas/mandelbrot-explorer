@@ -18,8 +18,8 @@ function explore_click()
 %   cpu mode min_depth stays empty too; the CPU path does not use it (B2.2). The
 %   frame's hard search cap is the current figure's application data
 %   'max_search_depth', which MANDELBROT_GUI's max-depth box sets on its own figure;
-%   where it is not set or empty, as on MANDELBROT's figure, generate_frame's default
-%   applies. A click on a frame narrower than 1e-11, with Advanpix installed, gives an
+%   where it is not set or empty, as on a figure the GUI did not make, generate_frame's
+%   default applies. A click on a frame narrower than 1e-11, with Advanpix installed, gives an
 %   mp centre (COMPLEX_AT_PIXEL), and center keeps it, with every digit, while the
 %   frame stays below 1e-11; once the new width is 1e-11 or wider, center is turned
 %   back to double, so the view computes in double again, as before it went deep

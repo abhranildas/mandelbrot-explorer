@@ -12,8 +12,8 @@ function explore_mouse_move()
 %   the spacing of FRAME_GRID, so neighbouring pixels show different numbers at any zoom
 %   (B2.11); a frame one pixel wide or tall takes its whole width or height instead.
 %
-%   The readout is optional. A box whose global is empty, as in mandelbrot.m, which has
-%   no boxes, or whose handle is no longer valid, as when the GUI was closed earlier in
+%   The readout is optional. A box whose global is empty, as when no GUI has been opened
+%   in the session, or whose handle is no longer valid, as when the GUI was closed earlier in
 %   the session, is skipped; the zoom rectangle and location are updated either way
 %   (B2.5). The boxes are written with set, which does not move the keyboard focus.
 %

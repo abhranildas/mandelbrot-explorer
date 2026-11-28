@@ -17,7 +17,7 @@ function bounds = movie_chunks(n_frames, chunk_size)
 %               numbers of its first and last frame; n_blocks is
 %               ceil(n_frames / chunk_size), and bounds is 0-by-2 for no frames
 %
-% See also WRITE_MOVIE, MANDELBROT_GUI, MANDELBROT
+% See also WRITE_MOVIE, MANDELBROT_GUI
 
     is_count = @(value, least) isnumeric(value) && isscalar(value) && isreal(value) ...
         && value >= least && value == round(value) && isfinite(value);
