@@ -113,6 +113,15 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         z = zeros(size(c));  % (flattened) value array
         pixel_idx = 1:numel(z);  % (flattened) index array
 
+        % An escaped pixel's value is set to NaN, which stays NaN and never tests as
+        % escaped again, and the NaNs are deleted from the arrays only every
+        % compact_every steps, since deleting costs more than iterating them a few
+        % more steps (S3.1). In mp the arithmetic is the dearer part, so delete at once.
+        compact_every = 8;
+        if isa(c, 'mp')
+            compact_every = 1;
+        end
+
         % evolve values; while no pixel has escaped, stop after step index
         % max_search_depth, where the GPU path's search stops:
         depth = 0;
@@ -121,11 +130,15 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
             z = z.^2 + c;  % iterate function
             escaped = abs(z) > 2;  % logically index escaped values
             depth_map(pixel_idx(escaped)) = depth;  % set depth of escaped values
+            z(escaped) = nan;  % retire them
 
-            % remove escaped elements:
-            pixel_idx(escaped) = [];
-            z(escaped) = [];
-            c(escaped) = [];
+            % remove retired elements:
+            if mod(depth + 1, compact_every) == 0
+                retired = isnan(z);
+                pixel_idx(retired) = [];
+                z(retired) = [];
+                c(retired) = [];
+            end
 
             depth = depth + 1;
         end

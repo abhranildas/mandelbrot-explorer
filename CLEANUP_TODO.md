@@ -217,18 +217,18 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 </details>
 
 <details style="margin:0.7em 0 0.7em 1.5em">
-<summary><h3 style="display:inline; margin:0; font-size:1.05em">⬜ 0.5 · Stage 5 · Speed</h3></summary>
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">🚧 0.5 · Stage 5 · Speed</h3></summary>
 
 <div style="margin-left:1.5em">
 
 **Description.** Optimization candidates found during the survey (section 2) or anywhere in Stage 1–4, never made at the time — done last, once the code is structurally settled and correct, so a bug fix can't dissolve the optimization out from under it. Every item needs a before timing, golden-output equality, and an after timing; **if the speedup isn't worth the diff, the change is reverted and the null result recorded** — that is a completed item, not a failure. **Rating:** 🔴 large win, low risk · 🟠 real cost (moderate gain, or a large one that perturbs float/RNG/`parfor`-reduction order and needs a tolerance decision) · 🟡 small, speculative, or unverified — most items start here. Id `S<tier>.<n>`. Separate axis, **verification status** — Proven, Perturbing, or Unprofiled (**not implementable as recorded, whatever its tier**; the profile either promotes or closes it).
 
-**Status.** Apart from the timings logged under B1.2 and B2.3, no timing data exists for the per-frame compute, so every item below is Unprofiled.
+**Status.** `generate_frame` was profiled on 2026-11-28 (3.5): on the CPU the escape test `abs(z) > 2` is the largest line and deleting escaped pixels the second; S3.2 and S3.6, UI items, are still Unprofiled.
 
 **To-do.**
 
 - [ ] 🟠 **S2.1.** `generate_frame.m:35` — the escape test `abs(z) > 2` takes a square root on every pixel on every iteration, in what is certainly the hot loop; `real(z).^2 + imag(z).^2 > 4` avoids it. Perturbing: points whose modulus rounds to exactly 2 could flip, so it needs a tolerance decision (likely "identical depth arrays on the golden frames"). Unprofiled.
-- [ ] 🟡 **S3.1.** `generate_frame.m` — deleting escaped pixels with `I(I_esc)=[]` reallocates the working arrays on every iteration; compacting every k iterations instead should be output-identical. Unprofiled: profile the loop to see whether reallocation or arithmetic dominates.
+- [x] 🟡 **S3.1.** `generate_frame.m` — deleting escaped pixels with `I(I_esc)=[]` reallocates the working arrays on every iteration; compacting every k iterations instead should be output-identical. Unprofiled: profile the loop to see whether reallocation or arithmetic dominates. **Done** (3.5): Proven; escaped values are retired as NaN and deleted every 8 steps; ordinary 1100×600 CPU frames 32–44% faster (0.170 → 0.096 s at the launch view).
 - [ ] 🟡 **S3.2.** `show_frame.m:9` creates a new `imrect` on every redraw; create the rectangle once and only move it. Affects UI responsiveness, not compute. Unprofiled, and may be dissolved by O2.5 replacing `imrect`. **Since O2.5** the rectangle is a plain `rectangle`, still created on every `show_frame` call, with `imagesc`'s axes reset deleting the old one, so the item stands as recorded.
 - [ ] 🟡 **S3.3.** `generate_frame.m`, CPU loop — the `while` condition calls `nanmin(depth_map(:))` twice per iteration over the *whole* frame, while the arithmetic only touches the shrinking set of unescaped pixels. Escapes are recorded at a strictly increasing `depth`, so the frame minimum is fixed at the first escape and can be held in a scalar instead. (Since O2.5 the calls are `min(depth_map(:), [], 'omitnan')`, the same computation.) Proven in principle (no float or order change), Unprofiled: whether the full-frame scan matters next to the arithmetic is unmeasured. Found in step 0.1.2.
 - [ ] 🟡 **S3.4.** `generate_frame.m`, GPU path — the search for the frame's shallowest escape (B1.2) re-runs `escape_depth` from `z = 0` on every pass while it doubles the cap, so a frame with a deep shallowest escape, or none, pays for the earlier passes again: for a wholly interior frame with `min_depth` 0 and `depth_levels` 50 that is 9 passes, about 2.3 times the steps of one pass at the final cap. Measured at 600×400 on an RTX 4080: 0.53 s for a wholly interior frame, and 0.010 s against 0.005 s for a width-1e-6 frame without and with an exact `min_depth`. A resumable kernel (passing `z` and the step count in and out) or a better first guess would cut it. Proven in principle (each pixel's arithmetic is the same sequence), Unprofiled: on ordinary frames the whole call is milliseconds. Found in B1.2.
@@ -6524,7 +6524,142 @@ One entry per section 0.5 item, filled in as it's measured: the re-triage verdic
 
 | item | re-triage | before | after | output check | kept? |
 |---|---|---|---|---|---|
-|  |  |  |  |  |  |
+| S3.1 | stands: deletion was 30–40% of an ordinary CPU frame | CPU 1100×600, median of 5: 0.170 / 0.451 / 0.750 s (width 5 / 1e-3 / 1e-9); interior 21.2 s (of 3) | 0.096 / 0.276 / 0.513 s; interior 21.4 s | Proven: 136 + 42 full arrays `isequaln` HEAD, CPU = GPU 68 of 68, golden replay identical | yes |
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">Profile — where the CPU frame's time goes</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**Inputs.** Four frames at the GUI's 1100 by 600, `depth_levels` 50, log colour on, `min_depth` and `max_search_depth` left out, as `mandelbrot_gui`'s redraw calls it: the launch view (centre `-0.840018751752590 + 0.224304941677271i`, width 5), the same centre at width 1e-3 and at width 1e-9 (deep, still `double`), and the wholly interior frame `-0.1` at width 1e-3. Advanpix is not installed, so the `mp` path could only be run with the tests' stand-in. `profile` on one CPU call each, after a warm-up, at HEAD `d9c44dc`, R2024a (24.1.0.2537033), RTX 4080; the top lines of `generate_frame`, verbatim:
+
+```
+launch_w5   cpu: shallowest 0, NaN 76695 of 660000, median 0.173
+  profile total 0.182 s; top lines:
+   L128        50 calls    0.030 s  c(escaped) = [];
+   L127        50 calls    0.029 s  z(escaped) = [];
+   L122        50 calls    0.029 s  escaped = abs(z) > 2;  % logically index escaped values
+   L121        50 calls    0.018 s  z = z.^2 + c;  % iterate function
+   L131        50 calls    0.016 s  end
+   L120        50 calls    0.015 s  (depth < min(depth_map(:), [], 'omitnan') + depth_levels)
+   L126        50 calls    0.014 s  pixel_idx(escaped) = [];
+   L123        50 calls    0.012 s  depth_map(pixel_idx(escaped)) = depth;  % set depth of escaped values
+mid_w1e-3   cpu: shallowest 46, NaN 43786 of 660000, median 0.447
+  profile total 0.461 s; top lines:
+   L122        96 calls    0.125 s  escaped = abs(z) > 2;  % logically index escaped values
+   L121        96 calls    0.068 s  z = z.^2 + c;  % iterate function
+   L128        96 calls    0.067 s  c(escaped) = [];
+   L127        96 calls    0.065 s  z(escaped) = [];
+   L126        96 calls    0.046 s  pixel_idx(escaped) = [];
+   L131        96 calls    0.031 s  end
+   L123        96 calls    0.021 s  depth_map(pixel_idx(escaped)) = depth;  % set depth of escaped values
+   L120        50 calls    0.018 s  (depth < min(depth_map(:), [], 'omitnan') + depth_levels)
+deep_w1e-9  cpu: shallowest 168, NaN 73436 of 660000, median 0.795
+  profile total 0.802 s; top lines:
+   L122       218 calls    0.295 s  escaped = abs(z) > 2;  % logically index escaped values
+   L121       218 calls    0.159 s  z = z.^2 + c;  % iterate function
+   L128       218 calls    0.082 s  c(escaped) = [];
+   L127       218 calls    0.080 s  z(escaped) = [];
+   L126       218 calls    0.060 s  pixel_idx(escaped) = [];
+   L131       218 calls    0.052 s  end
+   L123       218 calls    0.035 s  depth_map(pixel_idx(escaped)) = depth;  % set depth of escaped values
+   L120        50 calls    0.018 s  (depth < min(depth_map(:), [], 'omitnan') + depth_levels)
+interior    cpu: shallowest NaN, NaN 660000 of 660000, times 21 s, median 21.018
+  profile total 21.420 s; top lines:
+   L122     10001 calls   11.962 s  escaped = abs(z) > 2;  % logically index escaped values
+   L121     10001 calls    5.692 s  z = z.^2 + c;  % iterate function
+   L131     10001 calls    1.944 s  end
+   L123     10001 calls    1.171 s  depth_map(pixel_idx(escaped)) = depth;  % set depth of escaped values
+   L126     10001 calls    0.301 s  pixel_idx(escaped) = [];
+   L127     10001 calls    0.164 s  z(escaped) = [];
+   L128     10001 calls    0.162 s  c(escaped) = [];
+```
+
+The profiler charges the `while` condition's two whole-frame `min` scans to its continuation line (L120) and to the loop's `end` (L131).
+
+**Where the time goes.** The escape test `abs(z) > 2` is the largest line on every frame but the launch view: 27%, 40% and 56% of the three frames with escapes, 56% of the interior one. Deleting escaped pixels from three arrays (L126–128) is the second: 40%, 39% and 28% of the frames with escapes, under 3% of the interior one, where nothing escapes. The iteration itself is 10–27%. The two `min` scans of the `while` condition (L120 + L131) are 17%, 11% and 9% of the frames with escapes, and 9% of the interior one. The interior frame takes 21 s on the CPU, 2.5 times B2.3's 8.5 s at 600 by 400, in proportion to its 2.75 times the pixels, and 1.39 s on the GPU.
+
+**Baseline timings**, the before of every item below: the four frames through `generate_frame`, one warm-up then the median of 5 timed calls (3 for the interior CPU frame), HEAD `d9c44dc`, verbatim:
+
+```
+time launch_w5   cpu: median   0.1698 s of 5  [0.192 0.169 0.17 0.172 0.164]
+time launch_w5   gpu: median   0.0081 s of 5  [0.00807 0.00787 0.00806 0.00801 0.00846]
+time mid_w1e-3   cpu: median   0.4511 s of 5  [0.459 0.441 0.457 0.451 0.45]
+time mid_w1e-3   gpu: median   0.0152 s of 5  [0.108 0.107 0.0152 0.0151 0.0152]
+time deep_w1e-9  cpu: median   0.7499 s of 5  [0.807 0.75 0.744 0.753 0.738]
+time deep_w1e-9  gpu: median   0.0430 s of 5  [0.0434 0.0431 0.043 0.043 0.041]
+time interior    cpu: median  21.1570 s of 3  [21.2 21.6 20.8]
+time interior    gpu: median   1.3857 s of 5  [1.39 1.39 1.39 1.39 1.39]
+```
+
+**The output check used for every item.** A scratch script computes full arrays, not checksums, on 17 frames: the four above, the harness's three, and B1.2's and B2.3's agreement frames (`0.3 + 0.5i`, the width-1e-10 frame, the three cusp frames with first escapes at 310, 3138 and 9929, the width-1e-8 frame near `-1.7499`, the all-escaping 7-by-5 frame, the 8-by-8 interior one), plus a seahorse-valley frame and one around the period-2 bulb. Each runs at `depth_levels` 50 and 7.5, log colour off and on, on the CPU and the GPU: 136 arrays, saved from HEAD and compared by `isequaln` after each change, with every CPU array also compared with its GPU twin. A second script adds seven frames that have a pixel row exactly on the real axis (odd row counts: the cardioid, the period-2 bulb, the whole set, the tip near `-1.75`) or are mostly interior (`0.251 - 0.5i`, `-0.1011 + 0.9563i`, `-0.75 + 0.05i`), at `depth_levels` 50 and 0, CPU, GPU and CPU with `max_search_depth` 300: 42 arrays, saved from a `git archive` copy of HEAD.
+
+**Re-triage.** S3.1, S3.3 and S3.5 stand as recorded; S3.3's `nanmin` is now `min(..., 'omitnan')`, the same scan. S3.4 stands: on the GPU, the interior frame's 1.39 s is all doubling passes. S2.1 stands, and is the largest single lever, but it cannot be shown output-identical, so it went to the user as Q8 rather than being implemented. S3.2 and S3.6 are UI items outside this profile and were not part of this batch.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">S3.1 — retire escaped pixels, delete every 8 steps</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What it was.** Every step, the CPU loop deleted the pixels that had just escaped from `pixel_idx`, `z` and `c`, three reallocations of arrays as large as the frame, 28–40% of an ordinary frame's time (profile above).
+
+**Variants measured**, in a scratch copy of the loop, each `isequaln` to `generate_frame` on the three ordinary frames: logical keeping (`z = z(~escaped)`) was 2.6 to 4.4 times slower than deleting; deleting only when `any(escaped)` changed nothing; retiring escaped values as NaN every step and deleting the NaNs every k steps won at every k tried, medians of 7, verbatim:
+
+```
+launch_w5   delete   median 0.177 s of 7
+launch_w5   every4   median 0.103 s of 7
+launch_w5   every8   median 0.101 s of 7
+launch_w5   every16  median 0.114 s of 7
+launch_w5   every32  median 0.152 s of 7
+mid_w1e-3   delete   median 0.457 s of 7
+mid_w1e-3   every4   median 0.301 s of 7
+mid_w1e-3   every8   median 0.273 s of 7
+mid_w1e-3   every16  median 0.265 s of 7
+mid_w1e-3   every32  median 0.261 s of 7
+deep_w1e-9  delete   median 0.754 s of 7
+deep_w1e-9  every4   median 0.570 s of 7
+deep_w1e-9  every8   median 0.520 s of 7
+deep_w1e-9  every16  median 0.509 s of 7
+deep_w1e-9  every32  median 0.517 s of 7
+```
+
+k = 8 is within 7% of the best on each frame.
+
+**The change.** After recording the escapes, `z(escaped) = nan` retires them, and only when `mod(depth + 1, compact_every) == 0` are the NaNs deleted from the three arrays. `compact_every` is 8, or 1 when the frame is in `mp`, since there the per-element arithmetic, which retired pixels would keep paying for up to 7 steps, is the dear part; with Advanpix not installed that case is reasoned, not measured.
+
+**Why it is output-identical (Proven).** A live value is never NaN: it was at most 2 in modulus before the step, so `z.^2 + c` is finite. A retired value stays NaN through `z.^2 + c`, and `abs(NaN) > 2` is false, so a retired pixel is never recorded again. Live pixels go through exactly the same elementwise arithmetic in the same order as before. The `while` condition reads only `depth_map`, which is written exactly as before.
+
+**After**, same four frames, same repeats, verbatim:
+
+```
+== S3.1 every 8 | 24.1.0.2537033 (R2024a) | generate_frame from G:\My Drive\coding projects\mandelbrot-explorer\generate_frame.m
+cpu vs gpu: 68 of 68 isequaln
+vs reference (HEAD d9c44dc): 136 of 136 arrays isequaln 
+time launch_w5   cpu: median   0.0957 s of 5  [0.0908 0.0909 0.0957 0.103 0.0974]
+time launch_w5   gpu: median   0.0063 s of 5  [0.00593 0.00641 0.00626 0.00611 0.00642]
+time mid_w1e-3   cpu: median   0.2763 s of 5  [0.276 0.272 0.284 0.263 0.277]
+time mid_w1e-3   gpu: median   0.0352 s of 5  [0.0356 0.0352 0.0352 0.0354 0.0279]
+time deep_w1e-9  cpu: median   0.5129 s of 5  [0.557 0.54 0.499 0.513 0.507]
+time deep_w1e-9  gpu: median   0.0432 s of 5  [0.0443 0.0434 0.0432 0.0425 0.0395]
+time interior    cpu: median  21.3768 s of 3  [21.8 21.4 20.9]
+time interior    gpu: median   1.3858 s of 5  [1.39 1.39 1.39 1.39 1.39]
+```
+
+and the second script: `vs reference (HEAD d9c44dc): 42 of 42 arrays isequaln`. The CPU frames with escapes are 44%, 39% and 32% faster (0.170 → 0.096, 0.451 → 0.276, 0.750 → 0.513 s). The interior frame is unchanged within noise, as expected: nothing escapes there. The GPU path is untouched; its mid-frame median moved between runs with the card's clock (HEAD's own run shows 0.108 s for two of its five calls).
+
+**Checks**, R2024a. Golden replay, verbatim: `golden_harness replay: all 12 entries identical`. `checkcode` on `generate_frame.m`: 0 messages. `buildtool`, exit status 0: `check` 40 files, 0 errors, 0 warnings; `test` 189 tests, 189 passed, 0 failed, 0 incomplete (the `mp` stand-in tests, which run this loop with `compact_every` 1, among them). Every touched line is 100 characters or fewer, LF endings.
+
+**Call sites.** No signature changed; the edit is inside `generate_frame`'s CPU branch. `git grep -n -I generate_frame` over every tracked file finds the callers listed under B2.3 and B3.4, none of which sees anything but the returned map.
+
+**New findings.** None.
+
+</div>
+
+</details>
 
 </div>
 
