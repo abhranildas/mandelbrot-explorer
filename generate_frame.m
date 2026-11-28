@@ -11,9 +11,12 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   frame's shallowest escape is at step index m, iteration stops after step index
 %   m + depth_levels - 1, and pixels that have not escaped by then count as interior. Both
 %   paths apply this same rule and return the same map. The CPU path iterates the
-%   whole frame until that step. The GPU path runs ESCAPE_DEPTH per pixel, first with
-%   a cap guessed from min_depth, doubling the cap until some pixel escapes, then once
-%   more with the cap the rule gives if the guess fell short. On both paths the search
+%   whole frame until that step. The GPU path runs ESCAPE_DEPTH's iteration per pixel,
+%   first with a cap guessed from min_depth, doubling the cap until some pixel escapes,
+%   then once more with the cap the rule gives if the guess fell short; each pass
+%   resumes every pixel from the value and step where the last one stopped, through
+%   the local kernel ESCAPE_DEPTH_FROM, a resumable copy of ESCAPE_DEPTH (S3.4), whose
+%   steps, and so whose depths, are the same. On both paths the search
 %   for the shallowest escape gives up after step index max_search_depth, 10000 unless
 %   given, a default set in one place, at the top of the function: a frame with no
 %   escape by then, such as one wholly inside the set, comes back all NaN, while a
@@ -159,9 +162,17 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 
         % Find the shallowest escape: try a cap, doubling it while no pixel escapes.
         % A pixel's depth does not depend on the cap, as long as the cap reaches it.
+        % Each pass resumes every pixel where the last one stopped (S3.4): z_re and
+        % z_im hold its value after step index done.
+        depth_map = nan(size(x_grid), 'gpuArray');
+        z_re = zeros(size(x_grid), 'gpuArray');
+        z_im = z_re;
+        done = -1;  % no step run yet
         cap = min(last_step(floor(max(min_depth, 0)), depth_levels), max_search_depth);
         while true
-            depth_map = arrayfun(@escape_depth, x_grid, y_grid, cap, false);
+            [depth_map, z_re, z_im] = arrayfun(@escape_depth_from, x_grid, y_grid, ...
+                z_re, z_im, depth_map, done + 1, cap);
+            done = cap;
             shallowest = gather(min(depth_map(:), [], 'omitnan'));
             if ~isnan(shallowest) || cap >= max_search_depth
                 break
@@ -173,7 +184,8 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         if ~isnan(shallowest)
             last_depth = last_step(shallowest, depth_levels);
             if last_depth > cap
-                depth_map = arrayfun(@escape_depth, x_grid, y_grid, last_depth, false);
+                depth_map = arrayfun(@escape_depth_from, x_grid, y_grid, z_re, z_im, ...
+                    depth_map, done + 1, last_depth);
             else
                 depth_map(depth_map > last_depth) = nan;
             end
@@ -192,4 +204,32 @@ function last = last_step(shallowest, depth_levels)
 %   The CPU loop runs step index depth while depth < shallowest + depth_levels, and
 %   always runs the step of the first escape itself.
     last = max(shallowest, ceil(shallowest + depth_levels) - 1);
+end
+
+function [depth, z_re, z_im] = escape_depth_from(x, y, z_re, z_im, depth, first, last)
+% ESCAPE_DEPTH_FROM  ESCAPE_DEPTH's iteration, resumed from a given value and step.
+%   For the point c = x + i*y, whose value after step index first - 1 is
+%   z_re + i*z_im (0 when first is 0), runs step indices first through last exactly
+%   as ESCAPE_DEPTH does, z = z * z + c, and returns the step index at which abs(z)
+%   first exceeds 2, or NaN, with the value it stopped at. A point already escaped
+%   (depth not NaN) is returned as it is. Scalar operations only, for GPU arrayfun;
+%   GENERATE_FRAME's GPU path runs it in passes, so no pass repeats an earlier one's
+%   steps (S3.4). Its steps are ESCAPE_DEPTH's, so its depths are too, which
+%   test_generate_frame's CPU and GPU agreement checks.
+    if ~isnan(depth)
+        return
+    end
+    c = complex(x, y);
+    z = complex(z_re, z_im);  % complex from the start, for GPU arrayfun
+    iter = first;
+    while iter <= last
+        z = z * z + c;
+        if abs(z) > 2
+            depth = iter;
+            break
+        end
+        iter = iter + 1;
+    end
+    z_re = real(z);
+    z_im = imag(z);
 end

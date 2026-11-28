@@ -5,10 +5,12 @@ function depth = escape_depth(x, y, max_depth, log_colour)
 %   Counts the steps before the complex value c = x + i*y jumps outside the circle of
 %   radius two on the complex plane. Each step maps z = z^2 + c, starting from z = 0,
 %   so step 0 tests z = c, exactly as the CPU path in GENERATE_FRAME counts: the same
-%   point gets the same step index on both paths. Scalar operations only, so that
-%   GENERATE_FRAME can run it per pixel as a GPU arrayfun kernel. For that reason z
-%   starts as complex(0, 0) rather than 0: GPU arrayfun will not let a variable change
-%   from real to complex inside the kernel.
+%   point gets the same step index on both paths. Scalar operations only, so that it
+%   can run per pixel as a GPU arrayfun kernel. For that reason z starts as
+%   complex(0, 0) rather than 0: GPU arrayfun will not let a variable change from real
+%   to complex inside the kernel. GENERATE_FRAME's GPU path runs the same steps through
+%   its local ESCAPE_DEPTH_FROM, a copy that can resume from a given value and step, so
+%   that its doubling passes need not start again from z = 0 (S3.4).
 %
 % Inputs
 %   x           real part of c, complex-plane units
