@@ -170,11 +170,10 @@ function mandelbrot_gui(options)
 %   keeps its size whatever the frame's. An earlier version made the controls scale with
 %   the window, by putting each in normalized units; they are now fixed in pixels, and
 %   the window is sized to the frame, because the frame is shown one screen pixel per
-%   frame pixel and each control is sized to its text, whose font does not scale. A
-%   window resized by hand is not laid out again: the row stays at the bottom left at
-%   its size, and the frame's axes stretch with the window, the aspect ratio not kept
-%   and the bottom edge at the same fraction of the height, so a shorter window draws
-%   the frame's lower edge under the row. Choosing a resolution lays it out again.
+%   frame pixel and each control is sized to its text, whose font does not scale. So
+%   the window cannot be resized by hand (its Resize property is 'off', B2.37), which
+%   would stretch the frame and slide it under the row with nothing to lay it out again;
+%   the resolution menu is the way to change its size.
 %
 % Inputs
 %   Name-value arguments, all optional, checked by the arguments block below; each name
@@ -310,10 +309,12 @@ function mandelbrot_gui(options)
 
     % WindowStyle must come before Position, which cannot be set on a docked figure. An
     % earlier version set this as a root default, DefaultFigureWindowStyle; it is now set
-    % on the app's own figure, so the session's defaults are untouched (B2.12).
+    % on the app's own figure, so the session's defaults are untouched (B2.12). The window
+    % cannot be resized by hand, since nothing would lay it out again; the resolution
+    % menu sets its size, which Resize 'off' does not stop code from doing (B2.37).
     fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Color', 'k', ...
         'Position', [0, 0, state.resolution(1), state.resolution(2)], ...
-        'MenuBar', 'none', 'NumberTitle', 'off');
+        'MenuBar', 'none', 'NumberTitle', 'off', 'Resize', 'off');
     frame_axes = axes(fig, 'Units', 'pixels');  % placed above the control row, below
     state.frame_axes = frame_axes;  % where show_frame draws, and the clicks are read
     setappdata(fig, 'explorer_state', state);  % the window's state, kept with it

@@ -3,13 +3,14 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   results = runtests('tests/test_mandelbrot_gui.m')
 %
 %   Each test launches mandelbrot_gui itself, since its callbacks are nested functions
-%   that only the GUI can reach, and hides its figure straight away, except two that
-%   show it again: one needs a SizeChangedFcn called (B2.33), and one measures the
-%   button groups once the window is drawn (B2.36). The launch must open exactly one
-%   figure, undocked whatever the root default WindowStyle (B2.12), and
-%   sized to hold the frame, resolution pixels, above the control row (B2.27). The
-%   row's layout is checked by each control's text Extent and by overlaps in figure
-%   pixels, which depend on the font MATLAB draws with here. A control is driven by
+%   that only the GUI can reach, and hides its figure straight away, except three that
+%   show it again: one needs a SizeChangedFcn called (B2.33), one measures the button
+%   groups once the window is drawn (B2.36), and one resizes it from the resolution
+%   menu (B2.37). The launch must open exactly one figure, undocked whatever the root
+%   default WindowStyle (B2.12), not resizable by hand (B2.37), and sized to hold the
+%   frame, resolution pixels, above the control row (B2.27). The row's layout is
+%   checked by each control's text Extent and by overlaps in figure pixels, which
+%   depend on the font MATLAB draws with here. A control is driven by
 %   calling its callback the way MATLAB would, with a synthetic event, rather than by
 %   clicking it. Every figure the launch opened is closed when each test ends, and with
 %   it the window's state, an EXPLORER_STATE kept on the figure, so nothing is left to
@@ -795,6 +796,34 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             end
         end
 
+        function window_is_sized_by_the_menu_not_by_hand(test_case)
+            % The window cannot be resized by hand, since nothing would lay it out again,
+            % but the resolution menu still resizes it, drawn on screen, and lays it out:
+            % the figure is the frame above the control row, and stays non-resizable
+            % (B2.37). Every launch checks Resize in start_gui; this checks the menu.
+            fig = start_gui(test_case);
+            fig.Visible = 'on';
+            drawnow
+            menu = find_control(fig, 'set_resolution');
+            launch_entry = menu.Value;
+            for k = [find(strcmp(menu.String, '352x240')), launch_entry]
+                label = menu.String{k};
+                menu.Value = k;
+                warning_id = fire_capturing_warning(fig, menu);
+                drawnow
+                test_case.verifyEqual(warning_id, '', [label, ': fits the screen']);
+                test_case.verifyEqual(char(fig.Resize), 'off', ...
+                    [label, ': still not resizable by hand']);
+                state = window_state(fig);
+                row = control_row(fig);
+                window = getpixelposition(fig);
+                test_case.verifyEqual(window(3:4), [max(state.resolution(1), row(1)), ...
+                    state.resolution(2) + row(2)], 'AbsTol', 1e-6, ...
+                    [label, ': the menu resized the window to the frame and the row']);
+                verify_frame_fits_figure(test_case, fig, label, warning_id);
+            end
+        end
+
         function launch_defaults_are_the_former_launch_values(test_case)
             % With no inputs the GUI launches as it did before they were inputs (O2.4),
             % and passing every default explicitly changes nothing.
@@ -981,9 +1010,10 @@ function [fig, state, launch_warning] = start_gui(test_case, varargin)
 % START_GUI  Launch mandelbrot_gui, with the name-value inputs varargin if any, check it
 %   opened one undocked figure, and hide it; return the figure, its state, the
 %   EXPLORER_STATE it keeps as application data, and the identifier of the last warning
-%   the launch gave, '' if none. The launch's output is captured, not printed. Unless
-%   that warning is mandelbrot_gui:frame_exceeds_screen, the frame must be laid out one
-%   pixel per pixel above the control row.
+%   the launch gave, '' if none. The launch's output is captured, not printed. The
+%   figure must not be resizable by hand (B2.37). Unless that warning is
+%   mandelbrot_gui:frame_exceeds_screen, the frame must be laid out one pixel per pixel
+%   above the control row.
     old_figures = findall(groot, 'Type', 'figure');
     test_case.addTeardown(@close_new_figures, old_figures);
     lastwarn('', '');
@@ -998,6 +1028,8 @@ function [fig, state, launch_warning] = start_gui(test_case, varargin)
     state = window_state(fig);
     test_case.assertClass(state, 'explorer_state', 'the figure keeps its state (O2.2)');
     test_case.verifyEqual(fig.WindowStyle, 'normal', 'the GUI figure is undocked (B2.12)');
+    test_case.verifyEqual(char(fig.Resize), 'off', ...
+        'the GUI figure cannot be resized by hand (B2.37)');
     if strcmp(launch_warning, 'mandelbrot_gui:frame_exceeds_screen')
         return  % scaled down to fit: the caller checks the layout
     end
