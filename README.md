@@ -43,7 +43,7 @@ Keep clicking: the explorer zooms smoothly down to widths of 10⁻²⁹⁰, swit
 
 - Zoom in to where the movie should end, then press the **movie-camera** button (bottom left, highlighted blue while pressed) to show the movie settings, right beside it; press it again to go back to exploring. While it is pressed, clicks do not zoom and the home button is off.
 - The movie starts from the whole set (width 5) and zooms into the current view. *Center* takes the zoom target (it starts at the current view's centre, every digit of it; type as many digits as a deep target needs) and *Seconds* the length, which starts at 1 s per decade of zoom (at least 2 s); clear the box to go back to that.
-- **Make Movie** asks where to save, renders the movie, colouring each frame as exploring would, and saves it as `.mp4` (or `.avi` where MPEG-4 is unavailable), with a progress bar whose Cancel keeps the frames written so far; its tooltip shows the zoom range. The view on screen is left as it was.
+- **Make Movie** asks where to save, renders the movie, colouring each frame as exploring would, and saves it as a crisp H.264 `.mp4` encoded by ffmpeg (or, without ffmpeg, a larger Motion JPEG `.avi`; see Requirements), with a progress bar whose Cancel keeps the frames written so far; its tooltip shows the zoom range. The view on screen is left as it was.
 
 <p>
 <img src="docs/images/seahorse.png" alt="Seahorse valley, hot colormap" width="49%">
@@ -64,6 +64,8 @@ Keep clicking: the explorer zooms smoothly down to widths of 10⁻²⁹⁰, swit
 | Toolbox | Adds | Without it |
 |---|---|---|
 | Parallel Computing Toolbox | GPU computation, and movies rendered on a parallel pool | the GPU box is greyed out and everything runs on the CPU; movie frames render one after another |
+
+- **ffmpeg (optional, recommended for movies).** With an ffmpeg that has libx264 on the path or in a usual install folder (found automatically, including a winget install that MATLAB was started before), Make Movie streams its frames to ffmpeg and writes H.264 `.mp4` at near-lossless quality: fine filaments stay sharp, where MATLAB's own MPEG-4 writer blurs and blocks them. Install it with `winget install Gyan.FFmpeg` (Windows), `brew install ffmpeg` (macOS) or `sudo apt install ffmpeg` (Linux). Without it, movies are written as Motion JPEG `.avi` at full quality (sharp, but several times larger), with a one-line notice once a session.
 
 Deep zoom uses the Java that ships inside MATLAB, so it does not run under `matlab -nojvm`; where Java's Nashorn script engine is missing (Java 15 or later, which MATLAB does not use by default) its reference orbits are about 40 times slower.
 

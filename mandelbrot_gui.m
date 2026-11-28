@@ -111,9 +111,11 @@ function mandelbrot_gui(options)
 %                        replaced. WRITE_MOVIE renders the frames in parfor loops and
 %                        writes them at 30 frames per second, a block of frames at a
 %                        time, so a long movie never has to fit in memory whole (B2.29).
-%                        Where VideoWriter has no MPEG-4 profile, as on Linux, the movie
-%                        is Motion JPEG, .avi, with a warning (MOVIE_PROFILE, B3.2), and
-%                        the dialog offers movie.avi. A waitbar (MOVIE_WAITBAR) shows
+%                        It encodes them as H.264 with ffmpeg, where an ffmpeg with
+%                        libx264 is found (FIND_FFMPEG), for crisp frames; without one,
+%                        the movie is Motion JPEG at Quality 100, .avi, with a notice
+%                        once a session that ffmpeg gives better movies (MOVIE_PROFILE),
+%                        and the dialog offers movie.avi. A waitbar (MOVIE_WAITBAR) shows
 %                        how many frames are written, after each block; its Cancel
 %                        button stops the movie once the block being rendered is
 %                        written, and the file keeps the frames written up to there, as
@@ -354,7 +356,7 @@ function mandelbrot_gui(options)
 %                     zoom-level box: the movie now zooms from the whole set to the view
 %   movie_file        where Make Movie writes its movie, without asking: a file name or
 %                     path, text, its extension replaced by the profile's (.mp4, or .avi
-%                     without MPEG-4), a relative one taken from the current folder when
+%                     without ffmpeg), a relative one taken from the current folder when
 %                     Make Movie is pressed; default '', which makes Make Movie ask with
 %                     a save dialog
 %   screenshot_folder where the screenshot button saves its images: a folder name or
@@ -368,7 +370,7 @@ function mandelbrot_gui(options)
 %   second, are not inputs.
 % Output
 %   none; the explorer runs in a new figure, and Make Movie writes a movie, .mp4, or .avi
-%   without MPEG-4, where the save dialog or the movie_file input says
+%   without ffmpeg, where the save dialog or the movie_file input says
 % State
 %   The window's state is one EXPLORER_STATE, a handle object made at launch and kept as
 %   the figure's application data 'explorer_state', so getappdata(fig, 'explorer_state')
@@ -617,7 +619,7 @@ function mandelbrot_gui(options)
     % (set_movie_controls)
     make_movie_tip = ['Render the zoom movie, from the whole set to the view, and ', ...
         'save it: asks where, offering movie.mp4 in the current folder (movie.avi ', ...
-        'where MPEG-4 is not available)'];
+        'where ffmpeg is not installed)'];
     seconds_width = movie_time_label.Position(3) + 3 + movie_time.Position(3);
     make_movie_button = uicontrol(fig, ...
         'Visible', 'off', 'Style', 'pushbutton', ...
@@ -895,8 +897,8 @@ function mandelbrot_gui(options)
     end
 
     % Make Movie button: render the zoom movie towards the movie centre and write it
-    % where the save dialog or the movie_file input says, .mp4, or .avi without MPEG-4
-    % (B3.2), with a waitbar that can stop it (O2.7), and print the file's path.
+    % where the save dialog or the movie_file input says, .mp4, or .avi without ffmpeg
+    % (MOVIE_PROFILE), with a waitbar that can stop it (O2.7), and print the file's path.
     function make_movie_callback(~, ~)
         % A part that is missing or not a decimal number falls back to the view's.
         view_parts = center_parts(state.center);
@@ -928,8 +930,9 @@ function mandelbrot_gui(options)
             state.max_search_depth, state.cmap_name, movie_reference(widths(end), ...
             movie_center, state.resolution, state.depth_levels, state.max_search_depth));
 
-        profile = movie_profile();  % MPEG-4, or Motion JPEG AVI with a warning (B3.2)
-        file_name = movie_file_name(state.movie_file, profile);  % asks if not given
+        % H.264 by ffmpeg, or Motion JPEG AVI with a notice (MOVIE_PROFILE)
+        [profile, extension] = movie_profile();
+        file_name = movie_file_name(state.movie_file, profile, extension);  % asks if need be
         if isempty(file_name)
             fprintf('Make Movie cancelled: no movie written.\n');
             return
@@ -948,7 +951,7 @@ function mandelbrot_gui(options)
             fprintf('Movie stopped after %d of %d frames, written to %s\n', ...
                 frames_written, n_frames, movie_file);
         else
-            fprintf('Movie written to %s\n', movie_file);  % .mp4, or .avi without MPEG-4
+            fprintf('Movie written to %s\n', movie_file);  % .mp4, or .avi without ffmpeg
         end
     end
 
@@ -1559,27 +1562,26 @@ function reference = movie_reference(last_width, movie_center, resolution, ...
         search_cap + depth_levels + 1);
 end
 
-function file_name = movie_file_name(movie_file, profile)
+function file_name = movie_file_name(movie_file, profile, extension)
 % MOVIE_FILE_NAME  Where Make Movie writes its movie, without an extension, asking if need be.
-%   file_name = movie_file_name(movie_file, profile)
+%   file_name = movie_file_name(movie_file, profile, extension)
 %
 %   With movie_file given, it is used as it is, without asking. Otherwise a save dialog
 %   (UIPUTFILE) asks for the file, offering movie and the profile's extension in the
 %   current folder, the file Make Movie always wrote before it asked (O2.7); it asks
 %   before overwriting a file that exists. Cancelling the dialog gives ''. Either way
 %   the extension is dropped, since VideoWriter adds the profile's own to a name without
-%   one and would add it after any other, giving movie.mov.mp4 for movie.mov.
+%   one, and WRITE_MOVIE adds it after any other, giving movie.mov.mp4 for movie.mov.
 %
 % Inputs
 %   movie_file  where to write, char, any extension; '' to ask
-%   profile     the VideoWriter profile the movie is written with, char
+%   profile     the profile the movie is written with (MOVIE_PROFILE), char
+%   extension   its file extension, '.mp4' or '.avi', char
 % Output
 %   file_name   path without an extension, char, as WRITE_MOVIE takes it; '' if the
 %               dialog was cancelled
 
     if isempty(movie_file)
-        profiles = VideoWriter.getProfiles();
-        extension = profiles(strcmp({profiles.Name}, profile)).FileExtensions{1};
         [name, folder] = uiputfile({['*', extension], sprintf('%s (*%s)', profile, ...
             extension)}, 'Save the movie as', fullfile(pwd, ['movie', extension]));
         if isequal(name, 0)

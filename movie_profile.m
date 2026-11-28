@@ -1,31 +1,45 @@
-function profile = movie_profile(available)
-% MOVIE_PROFILE  The VideoWriter profile a movie is written with: MPEG-4, or else Motion JPEG AVI.
-%   profile = movie_profile()
-%   profile = movie_profile(available)
+function [profile, extension] = movie_profile(ffmpeg)
+% MOVIE_PROFILE  How a movie is encoded: H.264 by ffmpeg, or else Motion JPEG AVI, with a notice.
+%   [profile, extension] = movie_profile()
+%   [profile, extension] = movie_profile(ffmpeg)
 %
-%   Returns 'MPEG-4' when VideoWriter has that profile, as it has on Windows and macOS,
-%   and 'Motion JPEG AVI' when it has not, as on Linux (B3.2), with a one-line warning,
-%   identifier movie_profile:no_mpeg4. VideoWriter adds the profile's own extension to
-%   a file name without one, so the movie 'movie' is then written to movie.avi, not
-%   movie.mp4. Motion JPEG AVI is available on every platform. WRITE_MOVIE calls this
-%   once per movie, unless its caller names a profile.
+%   Returns 'H.264 (ffmpeg)' and '.mp4' when an ffmpeg that can encode H.264 is found
+%   (FIND_FFMPEG): WRITE_MOVIE then pipes the frames to it, encoded by libx264 at CRF
+%   10, which keeps a fractal's fine edges crisp. Without one it returns 'Motion JPEG
+%   AVI' and '.avi', which VideoWriter has on every platform and WRITE_MOVIE writes at
+%   Quality 100, with a one-line warning, identifier movie_profile:no_ffmpeg, saying
+%   that installing ffmpeg gives better movies, once a session (clear movie_profile
+%   gives it again). VideoWriter's own 'MPEG-4', which Make Movie used before, is no
+%   longer chosen: its encoder (Windows Media Foundation, macOS AVFoundation) caps the
+%   bit rate, so even at Quality 100 it blurred and blocked the frames' edges, about
+%   30.5 dB PSNR on a deep zoom against 34 dB for Motion JPEG at Quality 100, and it is
+%   missing on Linux (B3.2). WRITE_MOVIE calls this once per movie, unless its caller
+%   names a profile, and so does Make Movie, for the file's extension.
 %
 % Inputs
-%   available  optional: names of the profiles to choose from, cell array of char; by
-%              default VideoWriter's own, {VideoWriter.getProfiles().Name}
+%   ffmpeg     optional: the ffmpeg to use, char, '' for none; by default FIND_FFMPEG's
 % Output
-%   profile    'MPEG-4' if it is in available, otherwise 'Motion JPEG AVI'
+%   profile    'H.264 (ffmpeg)' or 'Motion JPEG AVI', char
+%   extension  the movie file's extension, '.mp4' or '.avi', char
 %
-% See also WRITE_MOVIE, VIDEOWRITER
+% See also WRITE_MOVIE, FIND_FFMPEG, VIDEOWRITER
 
+    persistent warned  % the no-ffmpeg notice has been given this session
     if nargin < 1
-        available = {VideoWriter.getProfiles().Name};
+        ffmpeg = find_ffmpeg();
     end
-    if any(strcmp(available, 'MPEG-4'))
-        profile = 'MPEG-4';
-    else
-        profile = 'Motion JPEG AVI';
-        warning('movie_profile:no_mpeg4', ['VideoWriter has no MPEG-4 profile here, ', ...
-            'so the movie is written as Motion JPEG AVI (.avi).']);
+    if ~isempty(ffmpeg)
+        profile = 'H.264 (ffmpeg)';
+        extension = '.mp4';
+        return
+    end
+    profile = 'Motion JPEG AVI';
+    extension = '.avi';
+    if isempty(warned)
+        warned = true;
+        warning('movie_profile:no_ffmpeg', ['No ffmpeg with H.264 found, so the movie ', ...
+            'is written as Motion JPEG AVI (.avi); install ffmpeg (winget install ', ...
+            'Gyan.FFmpeg, brew install ffmpeg or apt install ffmpeg) for crisper, ', ...
+            'smaller .mp4 movies.']);
     end
 end

@@ -1,5 +1,5 @@
 classdef test_write_movie < mandelbrot_test_case
-% TEST_WRITE_MOVIE  Tests for WRITE_MOVIE, MOVIE_CHUNKS and MOVIE_PROFILE, the movie file.
+% TEST_WRITE_MOVIE  Tests for WRITE_MOVIE, MOVIE_CHUNKS, MOVIE_PROFILE and FIND_FFMPEG.
 %   results = runtests('tests/test_write_movie.m')
 %
 %   MOVIE_CHUNKS must cut frames 1 to n_frames into consecutive blocks of at most
@@ -11,18 +11,27 @@ classdef test_write_movie < mandelbrot_test_case
 %   movie's length, and stop after the block where that function returns true, leaving
 %   a closed file with the frames written up to there (O2.7). Each movie test but the
 %   progress count runs twice: with the profile WRITE_MOVIE chooses on this machine,
-%   MPEG-4 where VideoWriter has it, and with Motion JPEG AVI, the fallback where it has
-%   not (B3.2), so both are tested here whatever the platform; each checks that
-%   WRITE_MOVIE returns the full path of the file it wrote, with that profile's
-%   extension.
-%   MOVIE_PROFILE must choose MPEG-4 when it is among the profiles, and Motion JPEG AVI
-%   with the warning movie_profile:no_mpeg4 when it is not. The movies are small
+%   H.264 by ffmpeg where FIND_FFMPEG finds one, and with Motion JPEG AVI, the fallback
+%   where it does not, so both are tested here wherever ffmpeg is installed; each checks
+%   that WRITE_MOVIE returns the full path of the file it wrote, with that profile's
+%   extension. Where ffmpeg is found, FIND_FFMPEG must return a working one with
+%   libx264, the same on a second call; an H.264 movie of Mandelbrot frames, one of
+%   them of odd size, must decode (VIDEOREADER) to the frames rendered, above 38 dB
+%   PSNR in luma, where blur and blocking show, and above 28 dB in RGB, which yuv420p's
+%   halved colour resolution holds down at the colormap's sharp colour edges, with the
+%   right frame count, size (padded to even) and 30 frames per second;
+%   and an ffmpeg that cannot write its file must give the error
+%   write_movie:ffmpeg_failed. MOVIE_PROFILE must choose H.264 when given an ffmpeg,
+%   and Motion JPEG AVI without one, warning movie_profile:no_ffmpeg once a session;
+%   and with a temporary FIND_FFMPEG that finds none first on the path, WRITE_MOVIE
+%   must write an .avi, at Quality 100, closer to the frames than VideoWriter's
+%   default Quality 75, and warn once. The movies are small
 %   synthetic ones, 64 by 48 pixels, made of builtins only, so the frames need no repo
 %   function on the parfor workers; they are written in a temporary folder. Their parfor
 %   loops open a parallel pool if there is none, and the class closes that pool again
 %   when it ends.
 %
-% See also WRITE_MOVIE, MOVIE_CHUNKS, MOVIE_PROFILE, TEST_MOVIE_WAITBAR,
+% See also WRITE_MOVIE, MOVIE_CHUNKS, MOVIE_PROFILE, FIND_FFMPEG, TEST_MOVIE_WAITBAR,
 %          TEST_MANDELBROT_GUI, MANDELBROT_TEST_CASE
 
     properties (TestParameter)
@@ -141,31 +150,118 @@ classdef test_write_movie < mandelbrot_test_case
             test_case.verifyFalse(isfile(file), 'the closed file can be deleted');
         end
 
-        function profile_is_mpeg4_where_available(test_case)
-            for available = {{'Motion JPEG AVI', 'MPEG-4', 'Uncompressed AVI'}, {'MPEG-4'}}
-                label = strjoin(available{1}, ', ');
-                chosen = test_case.verifyWarningFree(@() movie_profile(available{1}), label);
-                test_case.verifyEqual(chosen, 'MPEG-4', label);
-            end
+        function profile_is_h264_with_ffmpeg(test_case)
+            [chosen, extension] = test_case.verifyWarningFree( ...
+                @() movie_profile(fullfile('C:', 'ffmpeg', 'bin', 'ffmpeg.exe')), ...
+                'an ffmpeg given');
+            test_case.verifyEqual({chosen, extension}, {'H.264 (ffmpeg)', '.mp4'});
         end
 
-        function profile_falls_back_to_avi_with_a_warning(test_case)
-            % as on Linux (B3.2), and with no profiles at all
-            for available = {{'Archival', 'Motion JPEG AVI', 'Uncompressed AVI'}, {}}
-                label = strjoin(available{1}, ', ');
-                chosen = test_case.verifyWarning(@() movie_profile(available{1}), ...
-                    'movie_profile:no_mpeg4', label);
-                test_case.verifyEqual(chosen, 'Motion JPEG AVI', label);
-            end
+        function profile_falls_back_to_avi_and_warns_once(test_case)
+            clear('movie_profile');  % a new session's notice
+            test_case.addTeardown(@() clear('movie_profile'));
+            [chosen, extension] = test_case.verifyWarning(@() movie_profile(''), ...
+                'movie_profile:no_ffmpeg', 'no ffmpeg: a notice');
+            test_case.verifyEqual({chosen, extension}, {'Motion JPEG AVI', '.avi'});
+            [chosen, extension] = test_case.verifyWarningFree(@() movie_profile(''), ...
+                'no ffmpeg again: no second notice');
+            test_case.verifyEqual({chosen, extension}, {'Motion JPEG AVI', '.avi'});
         end
 
         function profile_follows_this_machine(test_case)
-            has_mpeg4 = any(strcmp({VideoWriter.getProfiles().Name}, 'MPEG-4'));
             test_case.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
-                'movie_profile:no_mpeg4'));
-            expected = {'Motion JPEG AVI', 'MPEG-4'};
-            test_case.verifyEqual(movie_profile(), expected{1 + has_mpeg4}, ...
-                'MPEG-4 exactly when VideoWriter.getProfiles() lists it');
+                'movie_profile:no_ffmpeg'));
+            expected = {'Motion JPEG AVI', 'H.264 (ffmpeg)'};
+            test_case.verifyEqual(movie_profile(), expected{1 + ~isempty(find_ffmpeg())}, ...
+                'H.264 exactly when FIND_FFMPEG finds an ffmpeg');
+        end
+
+        function find_ffmpeg_finds_a_working_one(test_case)
+            ffmpeg = find_ffmpeg();
+            test_case.assumeNotEmpty(ffmpeg, 'No ffmpeg with libx264 installed here.');
+            test_case.verifyTrue(isfile(ffmpeg), 'an existing file');
+            [status, listed] = system(sprintf('"%s" -hide_banner -encoders', ffmpeg));
+            test_case.verifyEqual(status, 0, 'it runs');
+            test_case.verifySubstring(listed, 'libx264', 'it encodes H.264');
+            test_case.verifyEqual(find_ffmpeg(), ffmpeg, 'the same on a second call');
+        end
+
+        function h264_movie_decodes_to_the_rendered_frames(test_case)
+            test_case.assumeNotEmpty(find_ffmpeg(), 'No ffmpeg with libx264 installed here.');
+            test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            center = -0.743643887037151 + 0.131825904205330i;
+            for frame_size = {[660, 360], [661, 361]}  % even, and odd: padded to even
+                resolution = frame_size{1};
+                label = sprintf('%dx%d', resolution);
+                widths = 0.01 * 0.9 .^ (0:5);
+                frames = zeros(resolution(2), resolution(1), 3, numel(widths), 'uint8');
+                for k = 1:numel(widths)
+                    depths = generate_frame(widths(k), center, resolution, 50, 1, 'cpu');
+                    shot = im2frame(depth_to_rgb(depths, escape_colormap('hot', ...
+                        colour_scale(depths))));
+                    frames(:, :, :, k) = shot.cdata;
+                end
+                file = write_movie(['crisp_', label], 30, numel(widths), ...
+                    @(k) frames(:, :, :, k), 3, 'H.264 (ffmpeg)');
+                test_case.verifyEqual(file, fullfile(pwd, ['crisp_', label, '.mp4']), label);
+                reader = VideoReader(file);
+                test_case.verifyEqual(reader.FrameRate, 30, 'AbsTol', 1e-6, [label, ': fps']);
+                movie = read(reader);
+                test_case.assertSize(movie, [2 * ceil(resolution([2, 1]) / 2), 3, ...
+                    numel(widths)], [label, ': every frame, padded to even']);
+                shown = movie(1:resolution(2), 1:resolution(1), :, :);
+                % luma as the encoder made it: BT.601 weights at this height, not 709
+                luma = @(rgb) double(rgb) .* reshape([0.299, 0.587, 0.114], 1, 1, 3);
+                error_power = mean((sum(luma(shown), 3) - sum(luma(frames), 3)) .^ 2, 'all');
+                test_case.verifyGreaterThan(10 * log10(255 ^ 2 / error_power), 38, ...
+                    [label, ': luma PSNR against the frames rendered, dB']);
+                error_power = mean((double(shown) - double(frames)) .^ 2, 'all');
+                test_case.verifyGreaterThan(10 * log10(255 ^ 2 / error_power), 28, ...
+                    [label, ': RGB PSNR, dB, held down by yuv420p''s halved colour']);
+            end
+        end
+
+        function ffmpeg_failure_is_an_error(test_case)
+            test_case.assumeNotEmpty(find_ffmpeg(), 'No ffmpeg with libx264 installed here.');
+            folder = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            nowhere = fullfile(folder.Folder, 'no_such_folder', 'movie');
+            render_frame = @(k) repmat(uint8(20 * k), 48, 64, 3);
+            test_case.verifyError(@() write_movie(nowhere, 30, 4, render_frame, 2, ...
+                'H.264 (ffmpeg)'), 'write_movie:ffmpeg_failed', ...
+                'ffmpeg cannot write into a folder that does not exist');
+        end
+
+        function without_ffmpeg_avi_at_full_quality(test_case)
+            shadow = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            file = fopen(fullfile(shadow.Folder, 'find_ffmpeg.m'), 'w');
+            fprintf(file, 'function ffmpeg = find_ffmpeg()\nffmpeg = '''';\nend\n');
+            fclose(file);
+            test_case.applyFixture(matlab.unittest.fixtures.PathFixture(shadow.Folder));
+            test_case.assertEmpty(find_ffmpeg(), 'the shadow find_ffmpeg is first on the path');
+            clear('movie_profile');  % a new session's notice
+            test_case.addTeardown(@() clear('movie_profile'));
+            test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            % a pattern with edges, which Motion JPEG's quality shows on
+            render_frame = @(k) repmat(uint8(mod((1:48)' * 7 + 13 * (1:64) + 5 * k, ...
+                256)), 1, 1, 3);
+            written = test_case.verifyWarning(@() write_movie('fallback', 30, 4, ...
+                render_frame, 2), 'movie_profile:no_ffmpeg', 'the notice');
+            test_case.verifyEqual(written, fullfile(pwd, 'fallback.avi'), 'an .avi');
+            again = test_case.verifyWarningFree(@() write_movie('again', 30, 4, ...
+                render_frame, 2), 'no second notice');
+            test_case.verifyEqual(again, fullfile(pwd, 'again.avi'), 'an .avi again');
+            video = VideoWriter('quality_75', 'Motion JPEG AVI');  % the default Quality
+            open(video);
+            for k = 1:4
+                writeVideo(video, render_frame(k));
+            end
+            close(video);
+            expected = cat(4, render_frame(1), render_frame(2), render_frame(3), ...
+                render_frame(4));
+            error_of = @(name) mean((double(read(VideoReader(name))) - ...
+                double(expected)) .^ 2, 'all');
+            test_case.verifyLessThan(error_of('fallback.avi'), ...
+                error_of('quality_75.avi') / 2, 'Quality 100: well under Quality 75''s error');
         end
     end
 end
@@ -188,17 +284,17 @@ end
 function extension = in_temporary_folder(test_case, profile)
 % IN_TEMPORARY_FOLDER  Write the test's movies in a temporary folder that is deleted
 %   afterwards, and return the extension WRITE_MOVIE gives a file name with profile:
-%   '.avi', or with '' (its own choice) '.mp4' where VideoWriter has MPEG-4 and '.avi',
-%   with its fallback warning silenced, where it has not.
+%   '.avi', or with '' (its own choice) '.mp4' where FIND_FFMPEG finds an ffmpeg and
+%   '.avi', with its fallback notice silenced, where it does not.
     test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
     if isempty(profile)
-        if any(strcmp({VideoWriter.getProfiles().Name}, 'MPEG-4'))
+        if ~isempty(find_ffmpeg())
             extension = '.mp4';
             return
         end
-        % the fallback's warning is tested by profile_falls_back_to_avi_with_a_warning
+        % the fallback's notice is tested by profile_falls_back_to_avi_and_warns_once
         test_case.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
-            'movie_profile:no_mpeg4'));
+            'movie_profile:no_ffmpeg'));
     end
     extension = '.avi';
 end

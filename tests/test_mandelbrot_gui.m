@@ -26,8 +26,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   temporary folder as the current folder, and never with its save dialog, which would
 %   wait for a person: one launches with a movie_file and renders the shortest movie, 2
 %   frames, and checks that Make Movie leaves the view alone, writes that one file, with
-%   its extension replaced by the profile's, .mp4, or .avi where VideoWriter has no
-%   MPEG-4 (B3.2), prints that file's path, closes its waitbar, and that the movie is
+%   its extension replaced by the profile's, .mp4, or .avi where no ffmpeg is found
+%   (MOVIE_PROFILE), prints that file's path, closes its waitbar, and that the movie is
 %   centred on the typed centre; one puts a temporary uiputfile first on the path, which
 %   records what it was asked and answers as the test says, and checks that the dialog
 %   offers movie.mp4 (or .avi) in the current folder, that cancelling it writes nothing,
@@ -584,7 +584,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % Make Movie renders a 2-frame movie towards a typed centre and leaves the view's
             % centre, width and frame as they were, in Movie and back in Explore (B2.28)
             % Launched with a movie_file, Make Movie writes there without asking, the extension
-            % replaced by the profile's: zoom.mp4, or zoom.avi without MPEG-4 with a
+            % replaced by the profile's: zoom.mp4, or zoom.avi without ffmpeg with a
             % warning (B3.2), relative to the current folder, a temporary one (O2.7)
             [movie_name, movie_warning] = temporary_movie_folder(test_case, 'zoom');
             movie_file = fullfile(pwd, movie_name);
@@ -620,7 +620,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'Explore after Make Movie: the same frame');
 
             % the movie's first frame is centred on the typed centre, not the view's;
-            % MPEG-4 and Motion JPEG are lossy, so it is compared by mean difference,
+            % H.264 and Motion JPEG are lossy, so it is compared by mean difference,
             % each frame coloured from its own colour scale, as Make Movie colours it (B3.8)
             movie = read(VideoReader(movie_file));
             test_case.verifySize(movie, [state.resolution(2), state.resolution(1), 3, 2], ...
@@ -692,7 +692,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
         function make_movie_asks_where_to_save_the_movie(test_case)
             % Launched without a movie_file, Make Movie asks with a save dialog that offers
-            % movie.mp4 (movie.avi without MPEG-4) in the current folder; cancelling it
+            % movie.mp4 (movie.avi without ffmpeg) in the current folder; cancelling it
             % writes nothing, and a file chosen in it is written, the extension replaced
             % by the profile's (O2.7). The dialog is a temporary uiputfile first on the
             % path, which records its inputs and returns the answer the test sets.
@@ -2399,13 +2399,15 @@ function [movie_name, movie_warning] = temporary_movie_folder(test_case, name)
 % TEMPORARY_MOVIE_FOLDER  Make a temporary folder the current folder for a test that
 %   presses Make Movie, close again any parallel pool Make Movie's parfor loops open, and return the
 %   file name Make Movie gives a movie called name, with the profile's extension, and the
-%   warning Make Movie gives: name.mp4 and none, or name.avi and movie_profile:no_mpeg4 where
-%   VideoWriter has no MPEG-4 (B3.2).
+%   warning Make Movie gives: name.mp4 and none where FIND_FFMPEG finds an ffmpeg, or
+%   name.avi and movie_profile:no_ffmpeg where it does not, its once-a-session notice
+%   made new for the test (MOVIE_PROFILE).
     test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
-    if any(strcmp({VideoWriter.getProfiles().Name}, 'MPEG-4'))
+    if ~isempty(find_ffmpeg())
         [movie_name, movie_warning] = deal([name, '.mp4'], '');
     else
-        [movie_name, movie_warning] = deal([name, '.avi'], 'movie_profile:no_mpeg4');
+        clear('movie_profile');
+        [movie_name, movie_warning] = deal([name, '.avi'], 'movie_profile:no_ffmpeg');
     end
     if ~isempty(ver('parallel')) && isempty(gcp('nocreate'))
         test_case.addTeardown(@() delete(gcp('nocreate')));
