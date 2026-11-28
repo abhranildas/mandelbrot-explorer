@@ -531,7 +531,7 @@ function mandelbrot_gui(options)
     fig.Units = 'normalized';
 
     % Assign a name to appear in the window title.
-    fig.Name = 'Preliminary Mandelbrot App';
+    fig.Name = 'Mandelbrot Explorer';
 
     % Move the window to the center of the screen.
     movegui(fig, 'center')
