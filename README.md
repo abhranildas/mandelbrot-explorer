@@ -6,7 +6,7 @@ An interactive Mandelbrot set explorer for MATLAB. Click to zoom, as deep as 10�
 
 ![A zoom movie made with the explorer's Make Movie button](docs/images/zoom.gif)
 
-*Zoom movie from the explorer itself: 10⁵× into a chain of mini-Mandelbrots on the real axis near −1.7497, rendered by Make Movie and converted to GIF.*
+*Zoom movie from the explorer itself: from the whole set down to a width of 10⁻³⁰ in Seahorse Valley, a 10³⁰× zoom, rendered by Make Movie and converted to GIF.*
 
 ## Getting started
 
@@ -50,6 +50,10 @@ Keep clicking: the explorer zooms smoothly down to widths of 10⁻²⁹⁰, swit
 </p>
 
 *Left: Seahorse Valley at width 2×10⁻³. Right: mini-Mandelbrots on the real axis near −1.7497, width 4×10⁻⁵, jet colormap.*
+
+![A spiral at width 1e-60, computed by perturbation on the GPU](docs/images/deep.png)
+
+*A spiral in Seahorse Valley at width 10⁻⁶⁰, still sharp: computed by perturbation in 0.4 s on the GPU.*
 
 ## Requirements
 
