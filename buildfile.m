@@ -8,8 +8,7 @@ function plan = buildfile
 %
 %   check  Code Analyzer over the explorer's own code, the root .m files and tests/.
 %          Fails on any error; warnings are reported but do not fail it (the task's
-%          default WarningThreshold of Inf), since the GUI still carries warnings:
-%          unused control handles (O3.5) and unused callback arguments. tools/
+%          default WarningThreshold of Inf). tools/
 %          is left out on purpose: it is the cleanup's own scaffolding, pinned to
 %          R2024a and to the undocumented mtree API, verified by its own runs and not
 %          part of the explorer.

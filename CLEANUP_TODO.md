@@ -134,7 +134,7 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 - [x] 🟡 **O3.6.** [`stage3`] Make the frame's pixels exactly square. `frame_grid` spaces its columns `width / (resolution(1) - 1)` apart but its rows `height / (resolution(2) - 1)`, with `height = width * resolution(2) / resolution(1)`, so unless the resolution is square a pixel is very slightly taller than wide or wider than tall (a factor of about 1.00076 at 1100 by 600), and the image is stretched by under one pixel across the whole frame. Square pixels would mean redefining the height as `width * (resolution(2) - 1) / (resolution(1) - 1)`, or spacing both directions alike. That changes every frame, so it needs a golden recapture, and it changes the row endpoints and spacing that `test_frame_grid/endpoints_on_frame_edges` and `test_frame_grid/even_spacing` pin; `complex_at_pixel`, the inverse since B1.3, must change with it in the same item. Marginal: the distortion is invisible at the app's resolutions. Found in B1.3, from O2.3's note on it. — **closed, not done (orchestrator default, 2026-11-28):** the distortion is under 0.1% and the fix changes every frame and the golden reference; listed in Q2.
 - [x] 🟡 **O3.7.** [`-mechanical`] The Explore case of `set_app_mode` in `mandelbrot_gui` writes the real-part readout, `show_x_center.String = format_coordinate(real(location), ...)`, just before `draw_current_frame`, which overwrites it: `show_frame` in explore mode calls `explore_mouse_move`, which rewrites both readouts from the pointer. So the line has no visible effect. Delete it, or keep it only if a later change stops the redraw from refreshing the readouts. Marginal. Found in B2.15, by running it.
 - [x] 🟡 **O3.8.** [`-mechanical`] The `figure` call near the top of `mandelbrot_gui` passes `'Color', 'k'` twice, once before `'Position'` and once after it. The second has no effect beyond the first. Delete one. Marginal. Found in B2.24, from reading.
-- [ ] 🟡 **O3.9.** [`-mechanical`] `mandelbrot_gui`'s nested callbacks declare `(src, event, handles)` and most read neither `src` nor `event`, while `handles` is never supplied (the GUI's own comment above them says so): Code Analyzer gives 25 INUSD warnings, now 25 of the GUI's 38 and of the repo's 38 since O2.2 cleared the GVMIS ones. Replace each unread argument with `~` and drop `handles`, which no caller passes. A signature change, if only in form, so not Stage 1; marginal. Found in O2.2, from the `checkcode` before/after.
+- [x] 🟡 **O3.9.** [`-mechanical`] `mandelbrot_gui`'s nested callbacks declare `(src, event, handles)` and most read neither `src` nor `event`, while `handles` is never supplied (the GUI's own comment above them says so): Code Analyzer gives 25 INUSD warnings, now 25 of the GUI's 38 and of the repo's 38 since O2.2 cleared the GVMIS ones. Replace each unread argument with `~` and drop `handles`, which no caller passes. A signature change, if only in form, so not Stage 1; marginal. Found in O2.2, from the `checkcode` before/after.
 - [ ] 🟡 **O3.10.** [`-mechanical`] `test_mandelbrot_gui`'s `start_gui` checks the launched figure's size with an exact `verifyEqual`, while its axes check beside it allows `'AbsTol', 1e-6`. Launched at 64 by 48, `getpixelposition` reads the figure's height as 104 less 5.7e-14 pixels, so the check fails on a layout that is right (seen in O2.7, which then launched its cancel test at 200 by 120 instead). Give the size check the same tolerance. Marginal: the GUI is right, and no test launches that small. Found in O2.7, by running it.
 
 </div>
@@ -1799,6 +1799,27 @@ Call sites, and why the list is exhaustive: the grep above is the whole repo, wi
 `checkcode` on `mandelbrot_gui.m`, before to after: 37 to 25 messages; NASGU 12 to 0; INUSD 25 to 25 (O3.9's).
 
 Checks, MATLAB R2024a (24.1.0.2537033). `buildtool`, exit status 0: `Total Tests: 160`, `Passed: 159`, `Failed: 0`, `Incomplete: 1` (the pending B2.36 test), `Warnings: 25 (Threshold: Inf)`. Golden replay is run after the last item.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">O3.9 — unused callback arguments</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Item O3.9: replaced the unread callback arguments of `mandelbrot_gui`'s 12 nested callbacks with `~`, and dropped `handles`, which no caller supplies.
+
+The item said 25 INUSD warnings; re-run at HEAD, the count was still 25, at `set_app_mode` (reads `event`; `src`, `handles` unused), `go_button_callback` (all three), `enter_x_callback`, `enter_y_callback`, `set_zoom_level`, `set_movie_time`, `set_color_map`, `enter_color_levels`, `enter_max_depth`, `set_gpu_mode` and `set_resolution` (read `src`; `event`, `handles` unused), and `set_color_mode` (reads `event`). Which argument each flag meant was taken from the warning's column. New signatures: `(~, event)` for `set_app_mode` and `set_color_mode`, `(~, ~)` for `go_button_callback`, `(src, ~)` for the other nine.
+
+Dropping `handles` was the item's own text; the brief said to keep arity, and the item's reasoning prevailed since the GUI's comment above the callbacks already says `handles` is never supplied. Callbacks set as function handles are called with `(src, event)` only. The comment block above the callbacks now says that a callback that does not read an argument takes `~`.
+
+Call sites, and why the list is exhaustive: `git grep -n -E` over every tracked `.m` file for the 12 callback names shows no call of any of them outside their `Callback` or `SelectionChangedFcn` assignments in `mandelbrot_gui.m`; the tests reach them by finding the control, whose callback MATLAB calls with two arguments (`find_control` and the `test_mandelbrot_gui` uses of `set_color_map` and the like are string labels, not calls). The `handles` word appears nowhere else in the repo's code.
+
+`checkcode` on `mandelbrot_gui.m`, before to after: 25 to 0 messages (INUSD 25 to 0); the file is now clean, and the repo's Code Analyzer total is 0. The help text of `buildfile.m`'s `check` task said the GUI still carried warnings, unused control handles (O3.5) and unused callback arguments; that comment-only sentence was removed, as it is no longer true.
+
+Checks, MATLAB R2024a (24.1.0.2537033). `buildtool`, exit status 0: `Warnings: 0 (Threshold: Inf)`, `Total Tests: 160`, `Passed: 159`, `Failed: 0`, `Incomplete: 1` (the pending B2.36 test). Golden replay is run after the last item.
 
 </div>
 

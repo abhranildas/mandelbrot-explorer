@@ -563,12 +563,12 @@ function mandelbrot_gui(options)
     %              EventName  'SelectionChanged' (read only)
     %              OldValue   handle of the previously selected object, or empty
     %              NewValue   handle of the currently selected object
-    %   handles  never supplied: a callback set as a function handle is called with src
-    %            and event only, and none of these callbacks reads it
+    %   A callback that does not read src or event takes ~ in its place; each callback is
+    %   called with these two arguments only.
 
     % Radio Button Functionality
     % Explore / Movie buttons: switch app_mode, rearrange the controls, and redraw.
-    function set_app_mode(src, event, handles)
+    function set_app_mode(~, event)
         % Determine the selected data set.
         % Set current data to the selected data set.
         switch get(event.NewValue, 'String')
@@ -620,7 +620,7 @@ function mandelbrot_gui(options)
     % GO! button: render the zoom movie towards the movie centre and write it where the
     % save dialog or the movie_file input says, .mp4, or .avi without MPEG-4 (B3.2),
     % with a waitbar that can stop it (O2.7), and print the file's path.
-    function go_button_callback(src, event, handles)
+    function go_button_callback(~, ~)
         % A part that is missing or not a finite real number falls back to the view's.
         if ~is_center_part(state.x_center)
             state.x_center = real(state.center);
@@ -662,17 +662,17 @@ function mandelbrot_gui(options)
     end
 
     % Centre real-part box, movie mode: store the typed value in x_center, if it is valid.
-    function enter_x_callback(src, event, handles)
+    function enter_x_callback(src, ~)
         state.x_center = read_center_part(src, state.x_center, 'real');
     end
 
     % Centre imaginary-part box, movie mode: store the typed value in y_center, if valid.
-    function enter_y_callback(src, event, handles)
+    function enter_y_callback(src, ~)
         state.y_center = read_center_part(src, state.y_center, 'imaginary');
     end
 
     % Colours buttons: set log_colour from the selected button's label, and redraw.
-    function set_color_mode(src, event, handles)
+    function set_color_mode(~, event)
         get_color_mode = get(event.NewValue, 'String');
         if strcmp(get_color_mode, 'bright')
             state.log_colour = 1;
@@ -683,7 +683,7 @@ function mandelbrot_gui(options)
     end
 
     % Zoom-level box, movie mode: store the movie's whole zoom, a power of ten, if valid.
-    function set_zoom_level(src, event, handles)
+    function set_zoom_level(src, ~)
         state.zoom_exponent = read_setting(src, state.zoom_exponent, ...
             @is_positive_number, false, 'mandelbrot_gui:invalid_zoom_level', ...
             'the zoom level, a power of ten, must be a finite positive number');
@@ -691,7 +691,7 @@ function mandelbrot_gui(options)
 
     % Movie-time box, movie mode: store the movie's length in seconds, if valid: it must
     % give GO! at least 2 frames.
-    function set_movie_time(src, event, handles)
+    function set_movie_time(src, ~)
         state.movie_seconds = read_setting(src, state.movie_seconds, ...
             @(value) is_positive_number(value) && round(value * movie_frame_rate) >= 2, ...
             false, 'mandelbrot_gui:invalid_movie_time', ...
@@ -701,7 +701,7 @@ function mandelbrot_gui(options)
     end
 
     % Colormap menu: set the escapes' colormap from the chosen entry, and recolour.
-    function set_color_map(src, event, handles)
+    function set_color_map(src, ~)
         choice = get(src, 'Value');
         if ~(is_positive_integer(choice) && choice <= numel(cmap_list))
             previous = find(strcmpi(cmap_list, state.cmap_name));
@@ -719,7 +719,7 @@ function mandelbrot_gui(options)
     end
 
     % Colour-levels box: set depth_levels to the typed value, if valid, and redraw.
-    function enter_color_levels(src, event, handles)
+    function enter_color_levels(src, ~)
         [state.depth_levels, accepted] = read_setting(src, state.depth_levels, ...
             @is_positive_integer, false, 'mandelbrot_gui:invalid_color_levels', ...
             'the colour levels must be a positive integer, iterations');
@@ -729,7 +729,7 @@ function mandelbrot_gui(options)
     end
 
     % Max-depth box: set the hard search cap to the typed value, if valid, and redraw.
-    function enter_max_depth(src, event, handles)
+    function enter_max_depth(src, ~)
         [cap, accepted] = read_setting(src, state.max_search_depth, ...
             @is_positive_integer, true, 'mandelbrot_gui:invalid_max_depth', ...
             'the max depth must be a positive integer, or empty for the default');
@@ -740,7 +740,7 @@ function mandelbrot_gui(options)
     end
 
     % GPU checkbox: compute on the GPU when ticked and a GPU is usable, and redraw.
-    function set_gpu_mode(src, event, handles)
+    function set_gpu_mode(src, ~)
         previous_mode = state.computation_mode;
         if get(src, 'Value') && ~canUseGPU()
             set(src, 'Value', 0);
@@ -766,7 +766,7 @@ function mandelbrot_gui(options)
     end
 
     % Resolution menu: set resolution from the chosen entry, refit the figure, and redraw.
-    function set_resolution(src, event, handles)
+    function set_resolution(src, ~)
         choice = get(src, 'Value');
         if ~(is_positive_integer(choice) && choice <= size(resolution_list, 1))
             previous = find(ismember(resolution_list, state.resolution, 'rows'));
