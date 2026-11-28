@@ -123,14 +123,20 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         end
 
         % evolve values; while no pixel has escaped, stop after step index
-        % max_search_depth, where the GPU path's search stops:
+        % max_search_depth, where the GPU path's search stops. Escapes are recorded at
+        % increasing depth, so the frame's shallowest escape, the minimum of depth_map,
+        % is the step of the first one, held here rather than rescanned (S3.3):
         depth = 0;
-        while (isnan(min(depth_map(:), [], 'omitnan')) && depth <= max_search_depth) || ...
-            (depth < min(depth_map(:), [], 'omitnan') + depth_levels)
+        shallowest = nan;
+        while (isnan(shallowest) && depth <= max_search_depth) || ...
+            (depth < shallowest + depth_levels)
             z = z.^2 + c;  % iterate function
             escaped = abs(z) > 2;  % logically index escaped values
             depth_map(pixel_idx(escaped)) = depth;  % set depth of escaped values
             z(escaped) = nan;  % retire them
+            if isnan(shallowest) && any(escaped)
+                shallowest = depth;
+            end
 
             % remove retired elements:
             if mod(depth + 1, compact_every) == 0

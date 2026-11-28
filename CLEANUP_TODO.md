@@ -230,7 +230,7 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 - [ ] 🟠 **S2.1.** `generate_frame.m:35` — the escape test `abs(z) > 2` takes a square root on every pixel on every iteration, in what is certainly the hot loop; `real(z).^2 + imag(z).^2 > 4` avoids it. Perturbing: points whose modulus rounds to exactly 2 could flip, so it needs a tolerance decision (likely "identical depth arrays on the golden frames"). Unprofiled.
 - [x] 🟡 **S3.1.** `generate_frame.m` — deleting escaped pixels with `I(I_esc)=[]` reallocates the working arrays on every iteration; compacting every k iterations instead should be output-identical. Unprofiled: profile the loop to see whether reallocation or arithmetic dominates. **Done** (3.5): Proven; escaped values are retired as NaN and deleted every 8 steps; ordinary 1100×600 CPU frames 32–44% faster (0.170 → 0.096 s at the launch view).
 - [ ] 🟡 **S3.2.** `show_frame.m:9` creates a new `imrect` on every redraw; create the rectangle once and only move it. Affects UI responsiveness, not compute. Unprofiled, and may be dissolved by O2.5 replacing `imrect`. **Since O2.5** the rectangle is a plain `rectangle`, still created on every `show_frame` call, with `imagesc`'s axes reset deleting the old one, so the item stands as recorded.
-- [ ] 🟡 **S3.3.** `generate_frame.m`, CPU loop — the `while` condition calls `nanmin(depth_map(:))` twice per iteration over the *whole* frame, while the arithmetic only touches the shrinking set of unescaped pixels. Escapes are recorded at a strictly increasing `depth`, so the frame minimum is fixed at the first escape and can be held in a scalar instead. (Since O2.5 the calls are `min(depth_map(:), [], 'omitnan')`, the same computation.) Proven in principle (no float or order change), Unprofiled: whether the full-frame scan matters next to the arithmetic is unmeasured. Found in step 0.1.2.
+- [x] 🟡 **S3.3.** `generate_frame.m`, CPU loop — the `while` condition calls `nanmin(depth_map(:))` twice per iteration over the *whole* frame, while the arithmetic only touches the shrinking set of unescaped pixels. Escapes are recorded at a strictly increasing `depth`, so the frame minimum is fixed at the first escape and can be held in a scalar instead. (Since O2.5 the calls are `min(depth_map(:), [], 'omitnan')`, the same computation.) Proven in principle (no float or order change), Unprofiled: whether the full-frame scan matters next to the arithmetic is unmeasured. Found in step 0.1.2. **Done** (3.5): Proven; the shallowest escape is held in a scalar; 1100×600 CPU frames 7–19% faster after S3.1 (0.096 → 0.077 s at the launch view), the interior frame 3%.
 - [ ] 🟡 **S3.4.** `generate_frame.m`, GPU path — the search for the frame's shallowest escape (B1.2) re-runs `escape_depth` from `z = 0` on every pass while it doubles the cap, so a frame with a deep shallowest escape, or none, pays for the earlier passes again: for a wholly interior frame with `min_depth` 0 and `depth_levels` 50 that is 9 passes, about 2.3 times the steps of one pass at the final cap. Measured at 600×400 on an RTX 4080: 0.53 s for a wholly interior frame, and 0.010 s against 0.005 s for a width-1e-6 frame without and with an exact `min_depth`. A resumable kernel (passing `z` and the step count in and out) or a better first guess would cut it. Proven in principle (each pixel's arithmetic is the same sequence), Unprofiled: on ordinary frames the whole call is milliseconds. Found in B1.2.
 - [ ] 🟡 **S3.5.** `generate_frame.m`, CPU path — a frame with no escape runs every pixel through all 10001 steps of the hard cap (B2.3): 8.5 s for a 600-by-400 frame wholly inside the set (median of 3, R2024a), against 0.53 s on the GPU, and the GUI's 1100-by-600 frame has 2.75 times the pixels. Explore mode freezes for that long on any click that lands deep in the interior. S3.3's two full-frame `min` scans per step are part of the cost. Candidates: mark pixels interior up front with the closed-form main-cardioid and period-2-bulb tests, or detect periodic orbits. Either is Perturbing unless shown exact, since a pixel within rounding of the boundary could be marked interior where the float iteration escapes before the cap. A lower cap (Q2) is the other lever, but it changes deep frames. Unprofiled: how the 8.5 s splits between the arithmetic, the `min` scans and the array compaction (S3.1) is unmeasured. Found in B2.3.
 - [ ] 🟡 **S3.6.** `mandelbrot_gui`'s `set_app_mode` recomputes the frame on every switch of mode, through `draw_current_frame`, only so that `show_frame` swaps the mouse callbacks and the zoom rectangle; the view's settings are unchanged, so the frame is the one already on screen, `depth_map`. Redrawing with `show_frame(depth_map)`, as the colormap menu does, would skip the compute, which is up to 8.5 s on the CPU for a frame wholly inside the set (S3.5). Not output-identical in one case: after GO! has moved `center` (B2.28), the switch back to Explore today draws the movie centre, which `depth_map` does not hold, so settle B2.28 first. Unprofiled. Found in B2.15, from reading. Note from B2.28: GO! no longer writes `center`, so that case is gone and the frame on screen is always the view's settings' frame.
@@ -6525,6 +6525,7 @@ One entry per section 0.5 item, filled in as it's measured: the re-triage verdic
 | item | re-triage | before | after | output check | kept? |
 |---|---|---|---|---|---|
 | S3.1 | stands: deletion was 30–40% of an ordinary CPU frame | CPU 1100×600, median of 5: 0.170 / 0.451 / 0.750 s (width 5 / 1e-3 / 1e-9); interior 21.2 s (of 3) | 0.096 / 0.276 / 0.513 s; interior 21.4 s | Proven: 136 + 42 full arrays `isequaln` HEAD, CPU = GPU 68 of 68, golden replay identical | yes |
+| S3.3 | stands: `min(..., 'omitnan')` is the same whole-frame scan | after S3.1: 0.096 / 0.276 / 0.513 s; interior 21.4 s | 0.077 / 0.236 / 0.478 s; interior 20.7 s | Proven: 136 + 42 arrays `isequaln` HEAD, CPU = GPU 68 of 68, golden replay identical | yes |
 
 <details style="margin:0.7em 0 0.7em 1.5em">
 <summary><h5 style="display:inline; margin:0; font-size:0.92em">Profile — where the CPU frame's time goes</h5></summary>
@@ -6654,6 +6655,44 @@ and the second script: `vs reference (HEAD d9c44dc): 42 of 42 arrays isequaln`. 
 **Checks**, R2024a. Golden replay, verbatim: `golden_harness replay: all 12 entries identical`. `checkcode` on `generate_frame.m`: 0 messages. `buildtool`, exit status 0: `check` 40 files, 0 errors, 0 warnings; `test` 189 tests, 189 passed, 0 failed, 0 incomplete (the `mp` stand-in tests, which run this loop with `compact_every` 1, among them). Every touched line is 100 characters or fewer, LF endings.
 
 **Call sites.** No signature changed; the edit is inside `generate_frame`'s CPU branch. `git grep -n -I generate_frame` over every tracked file finds the callers listed under B2.3 and B3.4, none of which sees anything but the returned map.
+
+**New findings.** None.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">S3.3 — the shallowest escape in a scalar</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What it was.** The CPU loop's `while` condition took `min(depth_map(:), [], 'omitnan')` twice per step over the whole frame, 660000 elements at 1100 by 600, though the loop's arithmetic only touches the pixels still live. Re-triage: the `nanmin` of the original item became this call in O2.5; same scan, item stands.
+
+**The change.** A scalar `shallowest`, NaN until the first step with an escape, then that step index, set by `if isnan(shallowest) && any(escaped)` right after the escapes are recorded; the condition reads `(isnan(shallowest) && depth <= max_search_depth) || (depth < shallowest + depth_levels)`. The comment above the loop says why the scalar equals the minimum.
+
+**Why it is output-identical (Proven).** Each pixel's depth is written once, at the step it escapes, and steps run in increasing `depth`, so the minimum of the recorded depths is the step of the first escape from then on, and NaN before it, exactly as `min(..., 'omitnan')` returns for an all-NaN map. The condition therefore takes the same value at every step, and the loop runs the same steps. No arithmetic changed.
+
+**Before** is S3.1's after (same four frames, same repeats). **After**, verbatim:
+
+```
+== S3.3 scalar shallowest | 24.1.0.2537033 (R2024a) | generate_frame from G:\My Drive\coding projects\mandelbrot-explorer\generate_frame.m
+cpu vs gpu: 68 of 68 isequaln
+vs reference (HEAD d9c44dc): 136 of 136 arrays isequaln 
+time launch_w5   cpu: median   0.0773 s of 5  [0.0797 0.106 0.074 0.0773 0.076]
+time launch_w5   gpu: median   0.0056 s of 5  [0.00542 0.00563 0.00563 0.0061 0.00626]
+time mid_w1e-3   cpu: median   0.2363 s of 5  [0.233 0.251 0.234 0.236 0.242]
+time mid_w1e-3   gpu: median   0.0464 s of 5  [0.0467 0.0468 0.0464 0.0281 0.0281]
+time deep_w1e-9  cpu: median   0.4783 s of 5  [0.535 0.501 0.472 0.475 0.478]
+time deep_w1e-9  gpu: median   0.0431 s of 5  [0.0439 0.0433 0.043 0.0431 0.04]
+time interior    cpu: median  20.7477 s of 3  [20.7 20.8 20.7]
+time interior    gpu: median   1.3865 s of 5  [1.39 1.39 1.39 1.39 1.39]
+vs reference (HEAD d9c44dc): 42 of 42 arrays isequaln 
+```
+
+The last line is the second script's. 0.096 → 0.077 s (19%), 0.276 → 0.236 s (14%), 0.513 → 0.478 s (7%); the interior frame 21.4 → 20.7 s (3%), less than the profiler's 1.9 s for the scans, which overstated them. The diff is six lines, so the gain is worth it. The GPU path is untouched.
+
+**Checks**, R2024a. Golden replay, verbatim: `golden_harness replay: all 12 entries identical`. `checkcode` on `generate_frame.m`: 0 messages. `buildtool`, exit status 0: `check` 40 files, 0 errors, 0 warnings; `test` 189 tests, 189 passed, 0 failed, 0 incomplete. Every touched line is 100 characters or fewer, LF endings. No signature changed, so no call site is affected (same `git grep` as S3.1).
 
 **New findings.** None.
 
