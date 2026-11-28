@@ -23,14 +23,17 @@ function explore_click(state)
 %   generate_frame takes as omitted. In cpu mode min_depth stays empty too; the CPU path
 %   does not use it (B2.2). The frame's hard search cap is state.max_search_depth, which
 %   MANDELBROT_GUI's max-depth box sets; where it is empty, the default, generate_frame's
-%   own default applies. A click on a frame narrower than 1e-11, with Advanpix
-%   installed, gives an mp centre (COMPLEX_AT_PIXEL), and center keeps it, with every
-%   digit, while the frame stays below 1e-11; once the new width is 1e-11 or wider,
-%   center is turned back to double, so the view computes in double again, as before it
-%   went deep (B3.1). A centre from a wider frame stays double even when the zoom takes
-%   the width below 1e-11, since mp would add no digits to it; GENERATE_FRAME and
-%   COMPLEX_AT_PIXEL convert their own copies. Everything is read from and written to
-%   state, so a click in one window leaves every other window as it was (O2.2).
+%   own default applies. A click on a deep frame, one USE_PERTURBATION sends to the
+%   perturbation path, gives the clicked point as decimal text (COMPLEX_AT_PIXEL), every
+%   digit to a ten-thousandth of a pixel, and center keeps it as text while the new
+%   frame is deep too; once it is not, center is turned back to double, so the view
+%   computes on the direct path again, as before it went deep (B3.1). A centre from a
+%   shallower frame stays double even when the zoom takes the frame deep, since text
+%   would add no digits to it; GENERATE_FRAME reads either. A zoom in that would take
+%   the width below 1e-290, the deepest GENERATE_FRAME computes, keeps the width and
+%   only recentres, with the warning explore_click:too_deep. Everything is read from
+%   and written to state, so a click in one window leaves every other window as it was
+%   (O2.2).
 %
 % Inputs
 %   state  the window's EXPLORER_STATE, a handle object:
@@ -40,8 +43,9 @@ function explore_click(state)
 %                              interior; show_frame then writes the new frame there
 %            center            read, and written once the new frame is computed: frame
 %                              centre, complex-plane units; the clicked point after the
-%                              click, mp below a width of 1e-11 if the click was on
-%                              such a frame and Advanpix is installed, otherwise double
+%                              click, as decimal text, a 1-by-2 string, if the click
+%                              was on a deep frame and the new frame is deep too,
+%                              otherwise double
 %            width             read, and written once the new frame is computed: frame
 %                              width, complex-plane units
 %            zoom_rect_frac    read: zoom rectangle as a fraction of the frame, also the
@@ -57,7 +61,7 @@ function explore_click(state)
 %   none; the new frame is stored in state and drawn in its axes
 %
 % See also EXPLORER_STATE, EXPLORE_MOUSE_MOVE, GENERATE_FRAME, COMPLEX_AT_PIXEL,
-%          SHOW_FRAME, USE_MULTIPRECISION
+%          SHOW_FRAME, USE_PERTURBATION, CENTER_PARTS
 
     frame_axes = state.frame_axes;
     pixel_coords = get(frame_axes, 'CurrentPoint');
@@ -83,12 +87,19 @@ function explore_click(state)
     fig = ancestor(frame_axes, 'figure');
     if strcmp(get(fig, 'SelectionType'), 'normal')
         width = state.zoom_rect_frac * width;
+        if ~(width >= 1e-290)
+            width = state.width;
+            warning('explore_click:too_deep', ['Width %g is the deepest zoom: a ' ...
+                'frame narrower than 1e-290 would underflow double. Recentred only.'], ...
+                width);
+        end
     elseif strcmp(get(fig, 'SelectionType'), 'alt')
         width = width / state.zoom_rect_frac;
     end
-    % mp only while the frame needs its digits: zooming back out returns to double (B3.1)
-    if ~use_multiprecision(width)
-        center = double(center);
+    % text only while the frame needs its digits: zooming back out returns to double
+    % (B3.1)
+    if ~use_perturbation(center, width, resolution)
+        [~, center] = center_parts(center);
     end
     % the frame first, and the new view written only once it is computed, so a compute
     % that fails or is stopped leaves the view with the frame on screen (B2.39)

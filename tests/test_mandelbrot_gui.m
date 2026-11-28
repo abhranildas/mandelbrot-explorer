@@ -89,9 +89,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             [fig, state] = start_gui(test_case);
             view_center = state.center;
             switch_mode(fig, 'Movie');
-            test_case.verifyEqual(state.x_center, real(view_center), ...
+            % the parts as decimal text, which read back as the view's centre exactly
+            test_case.verifyEqual(str2double(state.x_center), real(view_center), ...
                 'x_center on entering Movie');
-            test_case.verifyEqual(state.y_center, imag(view_center), ...
+            test_case.verifyEqual(str2double(state.y_center), imag(view_center), ...
                 'y_center on entering Movie');
             test_case.verifyEqual(str2double(state.show_x_center.String), real(view_center), ...
                 'real-part box shows x_center in full');
@@ -101,21 +102,25 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             for typed = {'abc', '', 'Inf', 'NaN', '1+2i'}
                 enter_text(test_case, state.show_x_center, typed{1}, ...
                     'mandelbrot_gui:invalid_center');
-                test_case.verifyEqual(state.x_center, real(view_center), ...
+                test_case.verifyEqual(str2double(state.x_center), real(view_center), ...
                     sprintf('x_center kept after "%s"', typed{1}));
                 test_case.verifyEqual(str2double(state.show_x_center.String), ...
                     real(view_center), sprintf('real-part box reverted after "%s"', typed{1}));
             end
             enter_text(test_case, state.show_y_center, 'oops', 'mandelbrot_gui:invalid_center');
-            test_case.verifyEqual(state.y_center, imag(view_center), ...
+            test_case.verifyEqual(str2double(state.y_center), imag(view_center), ...
                 'y_center kept after "oops"');
             test_case.verifyEqual(str2double(state.show_y_center.String), imag(view_center), ...
                 'imaginary-part box reverted after "oops"');
 
             enter_text(test_case, state.show_x_center, '-0.75', '');
             enter_text(test_case, state.show_y_center, '0.1', '');
-            test_case.verifyEqual(state.x_center, -0.75, 'x_center after "-0.75"');
-            test_case.verifyEqual(state.y_center, 0.1, 'y_center after "0.1"');
+            test_case.verifyEqual(state.x_center, '-0.75', 'x_center after "-0.75"');
+            test_case.verifyEqual(state.y_center, '0.1', 'y_center after "0.1"');
+            % every digit typed is kept, past what a double holds
+            deep_part = '-0.743643887037158704752191506114774';
+            enter_text(test_case, state.show_x_center, ['  ', deep_part, ' '], '');
+            test_case.verifyEqual(state.x_center, deep_part, 'x_center keeps every digit');
         end
 
         function colour_buttons_sit_inside_their_group(test_case)
@@ -848,15 +853,15 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 end
             end
 
-            % a part of 0.0012345..., at a width of 1e-16: 19 decimals, cut to fit
-            test_case.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
-                'use_multiprecision:no_advanpix'));
+            % a part of 0.0012345..., at a width of 1e-16, a deep frame whose readout is
+            % decimal text: 19 decimals, cut to fit
             state.center = complex(0.0012345678901234, 0.0012345678901234);
             state.width = 1e-16;
             move_pointer(fig, [0.5, 0.5]);
             spacing = [state.width, state.width * state.resolution(2) / ...
                 state.resolution(1)] ./ (state.resolution - 1);
-            parts = [real(state.location), imag(state.location)];
+            parts = state.location;
+            test_case.assertClass(parts, 'string', 'a deep frame''s location is text');
             for p = 1:2
                 full_text = format_coordinate(parts(p), spacing(p));
                 label = sprintf('box %d, "%s"', p, full_text);
@@ -876,7 +881,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             drawnow
             typed = '-0.0012345678901234567';
             enter_text(test_case, state.show_x_center, typed, '');
-            test_case.verifyEqual(state.x_center, str2double(typed), 'the centre, in full');
+            test_case.verifyEqual(state.x_center, typed, 'the centre, in full');
             test_case.verifyEqual(state.show_x_center.String, typed, 'the box keeps it all');
             verify_row_layout(test_case, fig, 'Movie, a centre typed in full');
             switch_mode(fig, 'Explore');
@@ -1415,10 +1420,12 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % A value that breaks its input's rule is refused by the arguments block, with
             % the argument's name first in the message, and no window opens (O2.4).
             bad = {
-                'center', NaN, 'MATLAB:validators:mustBeFinite'
-                'center', 'a', 'MATLAB:validators:mustBeNumeric'
-                'center', [1, 2], 'MATLAB:validation:IncompatibleSize'
-                'width', 0, 'MATLAB:validators:mustBePositive'
+                'center', NaN, 'center_parts:invalid'
+                'center', 'a', 'center_parts:invalid'
+                'center', '1 + 2', 'center_parts:invalid'
+                'center', [1, 2], 'center_parts:invalid'
+                'width', 0, 'MATLAB:validators:mustBeGreaterThanOrEqual'
+                'width', 1e-291, 'MATLAB:validators:mustBeGreaterThanOrEqual'
                 'width', Inf, 'MATLAB:validators:mustBeFinite'
                 'width', 1i, 'MATLAB:validators:mustBeReal'
                 'resolution', [1100, 600.5], 'MATLAB:validators:mustBeInteger'
@@ -1992,22 +1999,31 @@ end
 
 function verify_plain_values(test_case, handle, label)
 % VERIFY_PLAIN_VALUES  Every value the function handle holds, and every value held by a
-%   function handle among them, must be a number, a logical or a char: no handle object,
-%   such as the window's EXPLORER_STATE or a graphics object, to go to the parfor
-%   workers with it (B2.29, O2.2).
+%   function handle among them, must be a number, a logical, a char or a string, or a
+%   struct of such values, as the movie's reference orbit is: no handle object, such as
+%   the window's EXPLORER_STATE or a graphics object, nor a Java object, to go to the
+%   parfor workers with it (B2.29, O2.2).
     info = functions(handle);
     if ~isfield(info, 'workspace')
         return  % a named function holds no values
     end
     for workspace = reshape(info.workspace, 1, [])
-        for name = reshape(fieldnames(workspace{1}), 1, [])
-            value = workspace{1}.(name{1});
-            if isa(value, 'function_handle')
-                verify_plain_values(test_case, value, [label, ', ', name{1}]);
-            else
-                test_case.verifyTrue(isnumeric(value) || islogical(value) || ...
-                    ischar(value), sprintf('%s: %s is a %s', label, name{1}, class(value)));
-            end
+        verify_plain_struct(test_case, workspace{1}, label);
+    end
+end
+
+function verify_plain_struct(test_case, values, label)
+% VERIFY_PLAIN_STRUCT  VERIFY_PLAIN_VALUES for each field of a scalar struct.
+    for name = reshape(fieldnames(values), 1, [])
+        value = values.(name{1});
+        if isa(value, 'function_handle')
+            verify_plain_values(test_case, value, [label, ', ', name{1}]);
+        elseif isstruct(value) && isscalar(value)
+            verify_plain_struct(test_case, value, [label, ', ', name{1}]);
+        else
+            test_case.verifyTrue(isnumeric(value) || islogical(value) || ...
+                ischar(value) || isstring(value), ...
+                sprintf('%s: %s is a %s', label, name{1}, class(value)));
         end
     end
 end

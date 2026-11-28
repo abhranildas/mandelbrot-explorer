@@ -49,10 +49,13 @@ function mandelbrot_gui(options)
 %                        (set_movie_controls), shows the automatic movie length in the
 %                        movie-time box if movie_seconds is empty, and redraws the
 %                        current frame, which leaves no zoom rectangle and no mouse
-%                        callback, so a click does not zoom (SHOW_FRAME). A number typed
-%                        in a box and entered is stored in x_center or y_center by
-%                        enter_x_callback or enter_y_callback if it is a finite real
-%                        number; anything else is refused with a warning
+%                        callback, so a click does not zoom (SHOW_FRAME). The boxes
+%                        show the centre as decimal text, every digit a deep view's
+%                        centre has (CENTER_PARTS). A number typed in a box and entered
+%                        is stored in x_center or y_center, as the text typed, every
+%                        digit kept, by enter_x_callback or enter_y_callback if it is
+%                        one finite decimal number, such as -0.74364388703715 or
+%                        1.5e-30; anything else is refused with a warning
 %                        (mandelbrot_gui:invalid_center), and the box goes back to the
 %                        stored value. Released again, it switches back to explore mode:
 %                        it turns the centre boxes back into readouts (a readout too
@@ -67,8 +70,9 @@ function mandelbrot_gui(options)
 %                        without computing it again (S3.6). It replaced a pair of
 %                        Explore / Movie radio buttons.
 %     Make Movie         make_movie_callback renders a movie zooming in on
-%                        complex(x_center, y_center) (a part that is empty or not a
-%                        finite real number is taken from center) from the whole set to
+%                        x_center + i y_center, to every digit typed (a part that is
+%                        empty or not a decimal number is taken from center), from the
+%                        whole set to
 %                        the view: its first frame is movie_start_width wide, 5, the
 %                        whole set, or the launch width if that is wider, and its last
 %                        is as wide as the view, so it zooms 10^z times, z =
@@ -76,7 +80,11 @@ function mandelbrot_gui(options)
 %                        below. The movie centre is Make Movie's own: it leaves center,
 %                        width and the frame on screen as they were, so the view is
 %                        unchanged (B2.28): round(seconds * 30) frames, each one after
-%                        the first the same fraction of the one before (MOVIE_WIDTHS). A
+%                        the first the same fraction of the one before (MOVIE_WIDTHS).
+%                        Where its last frame is deep (USE_PERTURBATION), the centre's
+%                        orbit is computed once, at that frame's precision and search
+%                        cap (REFERENCE_ORBIT), and every deep frame uses it, so the
+%                        frames share one orbit rather than each computing its own. A
 %                        view no narrower than movie_start_width gives no zoom: Make
 %                        Movie then warns (mandelbrot_gui:no_zoom) and writes nothing.
 %                        Before the whole-set start, the movie zoomed from the view's
@@ -169,10 +177,8 @@ function mandelbrot_gui(options)
 %                        memory (B2.29).
 %     GPU checkbox       set_gpu_mode sets computation_mode to 'gpu' when ticked and to
 %                        'cpu' when cleared, and redraws the current view if the mode
-%                        changed. Both modes draw the same frame; a frame computed in
-%                        Advanpix mp is drawn on the CPU in either, with one warning per
-%                        session, since the GPU computes in double only (B3.4), and
-%                        the box stays ticked. It starts ticked when the GUI launches on
+%                        changed. Both modes draw the same frame, deep frames included
+%                        (PERTURBATION_FRAME). It starts ticked when the GUI launches on
 %                        the GPU, which by default it does whenever canUseGPU() is true;
 %                        a computation_mode input of 'cpu' launches it cleared. Ticked
 %                        while canUseGPU() is false, it clears itself, warns
@@ -217,7 +223,7 @@ function mandelbrot_gui(options)
 %   its text's Extent, a radio button or checkbox with 16 pixels more for its glyph, and
 %   each menu at least as wide as its widest entry's Extent with 19 pixels more for its
 %   arrow (B2.32), except a centre box in movie mode, an edit box that holds the centre
-%   in full, '%.17g', and scrolls it if it is wider (a readout too long for its box is
+%   in full, every digit, and scrolls it if it is wider (a readout too long for its box is
 %   cut to fit, B3.11); and no two visible controls overlap, in either mode. Every
 %   position is fixed in pixels, so the row keeps its size whatever the frame's. An
 %   earlier version made the controls scale with the window, by putting each in
@@ -235,10 +241,15 @@ function mandelbrot_gui(options)
 %   A value that breaks its rule is refused with an error before any window opens, the
 %   arguments block's "Invalid value for '<name>' argument." followed by the rule.
 %   center            frame centre, complex-plane units: a finite numeric scalar, real
-%                     or complex; default -0.840018751752590 + 0.224304941677271i
-%   width             frame width, complex-plane units: a finite positive real scalar;
-%                     default 5. Below 1e-11 the frame is computed in Advanpix mp
-%                     (GENERATE_FRAME); the centre is taken in double either way
+%                     or complex, or, for a deep start, decimal text with more digits
+%                     than a double holds, in any form CENTER_PARTS takes, such as
+%                     '-0.743643887037151 + 0.131825904205330i'; default
+%                     -0.840018751752590 + 0.224304941677271i. Text is kept as text,
+%                     every digit, if the launch frame is deep (USE_PERTURBATION), and
+%                     otherwise rounded to double, as EXPLORE_CLICK keeps a centre
+%   width             frame width, complex-plane units: a finite positive real scalar,
+%                     1e-290 or more; default 5. A deep frame is computed by
+%                     perturbation (GENERATE_FRAME)
 %   resolution        frame size [width height], pixels: two positive integers, a row or
 %                     a column; default [1100 600]. Any size: one not on the resolution
 %                     menu is added to it (above)
@@ -273,8 +284,8 @@ function mandelbrot_gui(options)
 %                     button is pressed; default 'screenshots', so fullfile(pwd,
 %                     'screenshots') at the time of the click
 %   Text values may be char or string. Each value is stored as double, or as lower-case
-%   char for cmap_name and computation_mode, and as char for movie_file and
-%   screenshot_folder. The launch
+%   char for cmap_name and computation_mode, as char for movie_file and
+%   screenshot_folder, and center as above. The launch
 %   mode, always explore, Zoom Movie released, and Make Movie's frame rate, 30 per
 %   second, are not inputs.
 % Output
@@ -287,10 +298,10 @@ function mandelbrot_gui(options)
 %   and pass it to show_frame, explore_click and explore_mouse_move, which install the
 %   mouse callbacks with it; no global variable is used (O2.2). At launch:
 %   resolution        the input; the resolution menu writes it
-%   center            the input; read by Make Movie, as the default for a movie centre
-%                     part not typed, and never written by it
-%   location          equal to center; read on switching to explore mode, for the
-%                     real-part readout
+%   center            the input, double or decimal text (above); read by Make Movie,
+%                     as the default for a movie centre part not typed, and never
+%                     written by it
+%   location          equal to center
 %   width             the input; kept on a switch of mode; read by Make Movie, as the
 %                     movie's last width
 %   movie_start_width max(5, the width input): Make Movie's first width, the whole set
@@ -315,9 +326,9 @@ function mandelbrot_gui(options)
 %   show_x_center     the box showing the real part of location
 %   show_y_center     the box showing the imaginary part of location
 %   x_center          written on switching to movie mode, by enter_x_callback and by
-%                     Make Movie; read by Make Movie
+%                     Make Movie; read by Make Movie; decimal text, char
 %   y_center          written on switching to movie mode, by enter_y_callback and by
-%                     Make Movie; read by Make Movie
+%                     Make Movie; read by Make Movie; decimal text, char
 %   movie_seconds     the input; the movie-time box writes it, and Make Movie reads it,
 %                     empty for automatic
 %   movie_file        the input; Make Movie reads it, and asks where to save if it is
@@ -332,9 +343,9 @@ function mandelbrot_gui(options)
     % the GUI launched with before these were inputs (O2.4), except computation_mode's,
     % the GPU whenever one is usable
     arguments
-        options.center (1, 1) {mustBeNumeric, mustBeFinite} = ...
-            -0.840018751752590 + 0.224304941677271i
-        options.width (1, 1) {mustBeNumeric, mustBeReal, mustBeFinite, mustBePositive} = 5
+        options.center {must_be_center} = -0.840018751752590 + 0.224304941677271i
+        options.width (1, 1) {mustBeNumeric, mustBeReal, mustBeFinite, ...
+            mustBeGreaterThanOrEqual(options.width, 1e-290)} = 5
         options.resolution (1, 2) {mustBeNumeric, mustBeReal, mustBeInteger, ...
             mustBePositive} = [1100, 600]
         options.depth_levels (1, 1) {mustBeNumeric, mustBeReal, mustBeInteger, ...
@@ -357,12 +368,17 @@ function mandelbrot_gui(options)
 
     % overall parameters, from the inputs:
     state.resolution = double(options.resolution);  % in pixels
-    state.center = double(options.center);  % frame centre
+    initial_width = double(options.width);  % initial frame width on complex plane
+    % frame centre: text, every digit, only where the frame needs them, as explore_click
+    [center_text, state.center] = center_parts(options.center);
+    if ~isnumeric(options.center) && use_perturbation(center_text, initial_width, ...
+            state.resolution)
+        state.center = center_text;
+    end
     state.location = state.center;
     state.depth_levels = double(options.depth_levels);  % adaptive number of depth levels
     state.log_colour = double(options.log_colour);  % 1: logarithmic colour map
     state.cmap = hot(state.depth_levels);  % colour map for the escapes; interior is black
-    initial_width = double(options.width);  % initial frame width on complex plane
     state.app_mode = 'explore';  % 'explore' or 'movie'
     state.computation_mode = lower(char(options.computation_mode));  % 'cpu' or 'gpu'
     if strcmp(state.computation_mode, 'gpu') && ~canUseGPU()
@@ -447,14 +463,12 @@ function mandelbrot_gui(options)
 
     % The two centre boxes are 120 pixels wide, sized for the readouts explore mode
     % writes rather than for full precision: every readout down to a frame width of
-    % 1e-12, past the double-precision limit of 1e-11, at every resolution entry, at most
-    % 19 characters such as '-0.8400187517525900', 113 pixels in the default font, and
-    % every double readout of a part of magnitude 1/16 or more at any zoom, such as
-    % '-0.33191198118970400', 119. A longer readout, of a part nearer zero at a deeper
-    % zoom or in mp, is cut to fit by explore_mouse_move, in full in the box's tooltip
+    % 1e-12 at every resolution entry, at most 19 characters such as
+    % '-0.8400187517525900', 113 pixels in the default font. A longer readout, of a
+    % deeper zoom, is cut to fit by explore_mouse_move, in full in the box's tooltip
     % (B3.11). They were 145 wide, enough for any '%.17g' text (B2.26). In movie mode,
-    % as edit boxes, they hold the centre in full, '%.17g', which reads back as the same
-    % double; a text wider than the box scrolls in it.
+    % as edit boxes, they hold the centre in full, as decimal text; a text wider than
+    % the box scrolls in it.
     show_x_center = uicontrol(fig, ...
         'Visible', 'on', 'Style', 'text', ...
         'Position', [227, 8, 120, 20]);
@@ -654,10 +668,11 @@ function mandelbrot_gui(options)
             state.app_mode = 'movie';
             set_movie_controls(true)
             % the movie centre starts as the view's, shown in full in the boxes
-            state.x_center = real(state.center);
-            state.y_center = imag(state.center);
-            set(show_x_center, 'String', format_coordinate(state.x_center));
-            set(show_y_center, 'String', format_coordinate(state.y_center));
+            parts = center_parts(state.center);
+            state.x_center = char(parts(1));
+            state.y_center = char(parts(2));
+            set(show_x_center, 'String', state.x_center);
+            set(show_y_center, 'String', state.y_center);
             redraw_frame_on_screen()
         else
             state.app_mode = 'explore';
@@ -721,15 +736,16 @@ function mandelbrot_gui(options)
     % where the save dialog or the movie_file input says, .mp4, or .avi without MPEG-4
     % (B3.2), with a waitbar that can stop it (O2.7), and print the file's path.
     function make_movie_callback(~, ~)
-        % A part that is missing or not a finite real number falls back to the view's.
+        % A part that is missing or not a decimal number falls back to the view's.
+        view_parts = center_parts(state.center);
         if ~is_center_part(state.x_center)
-            state.x_center = real(state.center);
+            state.x_center = char(view_parts(1));
         end
         if ~is_center_part(state.y_center)
-            state.y_center = imag(state.center);
+            state.y_center = char(view_parts(2));
         end
-        % the movie's own centre: the view's center is left alone (B2.28)
-        movie_center = complex(state.x_center, state.y_center);
+        % the movie's own centre, every digit: the view's center is left alone (B2.28)
+        movie_center = string({state.x_center, state.y_center});
         % from the whole set down to the view's width, over the movie time
         zoom_exponent = log10(state.movie_start_width / state.width);
         if ~(zoom_exponent > 0)
@@ -747,7 +763,8 @@ function mandelbrot_gui(options)
 
         render_frame = movie_frame_renderer(widths, movie_center, state.resolution, ...
             state.depth_levels, state.log_colour, state.computation_mode, ...
-            state.max_search_depth, state.cmap_name);
+            state.max_search_depth, state.cmap_name, movie_reference(widths(end), ...
+            movie_center, state.resolution, state.depth_levels, state.max_search_depth));
 
         profile = movie_profile();  % MPEG-4, or Motion JPEG AVI with a warning (B3.2)
         file_name = movie_file_name(state.movie_file, profile);  % asks if not given
@@ -1043,10 +1060,10 @@ function mandelbrot_gui(options)
 end
 
 function render_frame = movie_frame_renderer(widths, movie_center, resolution, ...
-    depth_levels, log_colour, computation_mode, search_cap, cmap_name)
+    depth_levels, log_colour, computation_mode, search_cap, cmap_name, reference)
 % MOVIE_FRAME_RENDERER  Make Movie's frame k, as a function of k, for WRITE_MOVIE's parfor loops.
 %   render_frame = movie_frame_renderer(widths, movie_center, resolution, depth_levels, ...
-%       log_colour, computation_mode, search_cap, cmap_name)
+%       log_colour, computation_mode, search_cap, cmap_name, reference)
 %
 %   Frame k is GENERATE_FRAME's frame of width widths(k) at movie_center, coloured as
 %   SHOW_FRAME would show it: by DEPTH_TO_RGB with ESCAPE_COLORMAP(cmap_name, n), n from
@@ -1056,11 +1073,14 @@ function render_frame = movie_frame_renderer(widths, movie_center, resolution, .
 %   is made here, in a local function rather than in Make Movie's nested callback, so
 %   that it holds only these values, copied when it is made, plain numbers and a char,
 %   and not the GUI's workspace or its EXPLORER_STATE, which would otherwise go to every
-%   parfor worker with it (B2.29, O2.2).
+%   parfor worker with it (B2.29, O2.2). The deep frames share reference, the movie
+%   centre's orbit, which goes to each worker with the handle, as plain arrays, so no
+%   worker computes an orbit of its own.
 %
 % Inputs
 %   widths            1-by-n_frames frame widths, complex-plane units (MOVIE_WIDTHS)
-%   movie_center      the movie's centre, complex scalar, complex-plane units
+%   movie_center      the movie's centre, complex-plane units, a complex scalar or
+%                     decimal text (CENTER_PARTS)
 %   resolution        frame size [width height], pixels
 %   depth_levels      how far past the shallowest escape to keep iterating, iterations
 %   log_colour        logical; if true, depths are coloured on a log scale
@@ -1068,13 +1088,50 @@ function render_frame = movie_frame_renderer(widths, movie_center, resolution, .
 %   search_cap        hard cap on the search for the shallowest escape, step index, or
 %                     empty for GENERATE_FRAME's default
 %   cmap_name         name of the escapes' colormap function, char (ESCAPE_COLORMAP)
+%   reference         the centre's orbit for the deep frames, a struct from
+%                     REFERENCE_ORBIT (MOVIE_REFERENCE), or empty if none is deep
 % Output
 %   render_frame      function handle, k -> the RGB image of frame k, resolution(2) by
 %                     resolution(1) by 3
 
     colour = @(frame) depth_to_rgb(frame, escape_colormap(cmap_name, colour_scale(frame)));
     render_frame = @(k) colour(generate_frame(widths(k), movie_center, resolution, ...
-        depth_levels, log_colour, computation_mode, [], search_cap));
+        depth_levels, log_colour, computation_mode, [], search_cap, reference));
+end
+
+function reference = movie_reference(last_width, movie_center, resolution, ...
+    depth_levels, search_cap)
+% MOVIE_REFERENCE  One orbit of the movie centre for all of Make Movie's deep frames.
+%   reference = movie_reference(last_width, movie_center, resolution, depth_levels, ...
+%       search_cap)
+%
+%   The movie's frames all share its centre, so their deep frames can share its orbit.
+%   It is computed here, once, in the client, for the movie's last, narrowest frame:
+%   with the most bits any frame needs, and for the most steps, since the default
+%   search cap only grows as the width shrinks (DEFAULT_SEARCH_DEPTH). GENERATE_FRAME
+%   then uses it for every deep frame, each of which needs no more (its FITS_FRAME).
+%   Empty if the last frame is not deep, since then no frame is.
+%
+% Inputs
+%   last_width    width of the movie's last frame, complex-plane units
+%   movie_center  the movie's centre, complex-plane units, a complex scalar or decimal
+%                 text (CENTER_PARTS)
+%   resolution    frame size [width height], pixels
+%   depth_levels  how far past the shallowest escape to keep iterating, iterations
+%   search_cap    hard cap on the search for the shallowest escape, step index, or
+%                 empty for GENERATE_FRAME's default
+% Output
+%   reference     struct from REFERENCE_ORBIT, or empty
+
+    reference = [];
+    if ~use_perturbation(movie_center, last_width, resolution)
+        return
+    end
+    if isempty(search_cap)
+        search_cap = default_search_depth(last_width);
+    end
+    reference = reference_orbit(movie_center, frame_spacing(last_width, resolution), ...
+        search_cap + depth_levels + 1);
 end
 
 function file_name = movie_file_name(movie_file, profile)
@@ -1223,27 +1280,28 @@ function value = read_center_part(box, previous, part_name)
 % READ_CENTER_PART  The number typed in a centre box, or the previous one if it is not valid.
 %   value = read_center_part(box, previous, part_name)
 %
-%   Reads the box's String with str2double. A finite real number is returned as it is.
-%   Anything else (text, an empty box, Inf, NaN, a complex number) is refused: the box
-%   is reset to previous, written in full by FORMAT_COORDINATE ('%.17g'), a warning
-%   with the identifier mandelbrot_gui:invalid_center says what was ignored, and
-%   previous is returned.
+%   Reads the box's String. One finite decimal number, such as -0.74364388703715 or
+%   1.5e-30, spaces around it allowed, is returned as the text typed, trimmed, so every
+%   digit is kept, however many a deep zoom needs (CENTER_PARTS). Anything else (other
+%   text, an empty box, Inf, NaN, a complex number) is refused: the box is reset to
+%   previous, a warning with the identifier mandelbrot_gui:invalid_center says what
+%   was ignored, and previous is returned.
 %
 % Inputs
 %   box        handle of the edit box that was typed in
-%   previous   the stored part before this entry, complex-plane units
+%   previous   the stored part before this entry, decimal text, complex-plane units
 %   part_name  'real' or 'imaginary', for the warning
 % Output
-%   value      the part to store, complex-plane units
+%   value      the part to store, decimal text, char, complex-plane units
 
     typed = get(box, 'String');
-    value = str2double(typed);
+    value = strtrim(char(typed));
     if ~is_center_part(value)
         value = previous;
-        set(box, 'String', format_coordinate(value));
+        set(box, 'String', value);
         warning('mandelbrot_gui:invalid_center', ...
-            'Ignored "%s": the centre''s %s part must be a finite real number; kept %s.', ...
-            typed, part_name, format_coordinate(value));
+            'Ignored "%s": the centre''s %s part must be a finite decimal number; kept %s.', ...
+            typed, part_name, value);
     end
 end
 
@@ -1254,9 +1312,16 @@ function valid = is_center_part(value)
 % Inputs
 %   value  anything
 % Output
-%   valid  true if value is a finite, real, numeric scalar
+%   valid  true if value is text holding one finite decimal number (CENTER_PARTS)
 
-    valid = isnumeric(value) && isscalar(value) && isreal(value) && isfinite(value);
+    valid = is_text(value);
+    if valid
+        try
+            center_parts({char(value), '0'});
+        catch
+            valid = false;
+        end
+    end
 end
 
 function [value, accepted] = read_setting(box, previous, is_valid, allow_empty, ...
@@ -1370,6 +1435,22 @@ function rate = frames_per_second()
 %   rate  30, frames per second
 
     rate = 30;
+end
+
+function must_be_center(value)
+% MUST_BE_CENTER  Error unless value can be the center input.
+%   must_be_center(value)
+%
+%   A finite number, real or complex, or decimal text in any form CENTER_PARTS takes.
+%   A validator for the arguments block of MANDELBROT_GUI, which prefixes its message
+%   with the argument's name.
+%
+% Inputs
+%   value  anything
+% Output
+%   none; errors with the identifier center_parts:invalid
+
+    center_parts(value);
 end
 
 function must_be_log_colour(value)

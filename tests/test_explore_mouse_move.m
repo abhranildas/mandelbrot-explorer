@@ -14,11 +14,11 @@ classdef test_explore_mouse_move < mandelbrot_test_case
 %   than a tenth of one (B2.11), at a shallow and at a deep zoom. location must equal
 %   COMPLEX_AT_PIXEL at the pointer's pixel, CurrentPoint(1, 1:2), in both its real and
 %   its imaginary part, so the imaginary part follows the pointer's y (B2.22). Live boxes
-%   are the GUI's, 120 pixels wide, since a readout is fitted to its box. Below a width
-%   of about 1e-17 every readout must fit its box: in double, a part near zero in
-%   scientific notation, with no tooltip, and with a stand-in mp, whose text follows
-%   the spacing alone, cut to the longest start that fits, ending in an ellipsis, with
-%   the full text in the tooltip (B3.11). The state belongs to the test's own figure,
+%   are the GUI's, 120 pixels wide, since a readout is fitted to its box. On deep frames,
+%   where the location is decimal text (COMPLEX_AT_PIXEL), every readout must fit its
+%   box: a part near zero in scientific notation, with no tooltip, and a part written
+%   to a spacing of 1e-30, cut to the longest start that fits, ending in an ellipsis,
+%   with the full text in the tooltip (B3.11). The state belongs to the test's own figure,
 %   which is closed when each test ends, so nothing is left to restore.
 %
 % See also EXPLORE_MOUSE_MOVE, SHOW_FRAME, EXPLORER_STATE, COMPLEX_AT_PIXEL,
@@ -43,11 +43,11 @@ classdef test_explore_mouse_move < mandelbrot_test_case
 
         function deep_readout_fits_its_box(test_case)
             % Below a frame width of about 1e-17 a readout can outgrow its box (B3.11).
-            % In double, a real part near zero is shown in scientific notation, which
-            % fits, and one at 1e-14, whose fixed-point text fits, stays in fixed
-            % point; neither has a tooltip, and the imaginary part, near 1, fits as is.
-            test_case.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
-                'use_multiprecision:no_advanpix'));
+            % Both frames are deep, so the location is decimal text: a real part near
+            % zero is shown in scientific notation, which fits, and one at 1e-14, whose
+            % fixed-point text fits, stays in fixed point, neither with a tooltip; the
+            % imaginary part, near 1, fits as is at 1e-14 and is cut to fit at 1e-25,
+            % every digit in its tooltip.
             % {center, width, real part's notation}
             frames = {3e-21 + 1i, 1e-25, 'scientific'; 3e-21 + 1i, 1e-14, 'fixed'};
             for k = 1:size(frames, 1)
@@ -56,27 +56,36 @@ classdef test_explore_mouse_move < mandelbrot_test_case
                     [location, spacing, label] = move_to(fig, state, figure_point{1});
                     verify_fits(test_case, state.show_x_center, label);
                     verify_fits(test_case, state.show_y_center, label);
+                    test_case.assertClass(location, 'string', label);
                     test_case.verifyEqual(state.show_x_center.String, format_coordinate( ...
-                        real(location), spacing(1), frames{k, 3}), [label, ', real part']);
-                    test_case.verifyEqual(state.show_y_center.String, format_coordinate( ...
-                        imag(location), spacing(2)), [label, ', imaginary part']);
-                    test_case.verifyEqual({state.show_x_center.TooltipString, ...
-                        state.show_y_center.TooltipString}, {'', ''}, [label, ', tooltips']);
+                        location(1), spacing(1), frames{k, 3}), [label, ', real part']);
+                    test_case.verifyEqual(state.show_x_center.TooltipString, '', ...
+                        [label, ', real part''s tooltip']);
+                    full_text = format_coordinate(location(2), spacing(2));
+                    shown = state.show_y_center.String;
+                    if strcmp(shown, full_text)
+                        test_case.verifyEqual(state.show_y_center.TooltipString, '', ...
+                            [label, ', imaginary part, whole, no tooltip']);
+                    else
+                        test_case.verifyEqual(shown(end), char(8230), [label, ', cut']);
+                        test_case.verifyTrue(startsWith(full_text, shown(1:end - 1)), label);
+                        test_case.verifyEqual(state.show_y_center.TooltipString, full_text, ...
+                            [label, ', imaginary part in full in the tooltip']);
+                    end
                 end
             end
         end
 
-        function deep_mp_readout_is_cut_to_fit(test_case)
-            % In mp the text follows the spacing alone, past what any box holds: it is
-            % cut to fit, ending in an ellipsis, and the tooltip carries it in full
-            % (B3.11). The stand-in mp writes as many digits as asked for.
-            use_stand_in_mp(test_case);
+        function deep_text_readout_is_cut_to_fit(test_case)
+            % On a deep frame the location is decimal text, written to the spacing alone,
+            % past what any box holds: it is cut to fit, ending in an ellipsis, and the
+            % tooltip carries it in full (B3.11).
             deep_frame = {-0.743643887037151 + 0.131825904205330i, 1e-30};
             [fig, state] = start_explorer(test_case, 'live', deep_frame);
             for figure_point = {[15, 30], [45, 10]}
                 [location, spacing, label] = move_to(fig, state, figure_point{1});
-                test_case.assertClass(location, 'mp', label);
-                parts = {real(location), imag(location)};
+                test_case.assertClass(location, 'string', label);
+                parts = {location(1), location(2)};
                 boxes = [state.show_x_center, state.show_y_center];
                 for p = 1:2
                     box = boxes(p);

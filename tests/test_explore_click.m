@@ -15,13 +15,14 @@ classdef test_explore_click < mandelbrot_test_case
 %   reads from depth_map (B2.10): depth_map must be the frame on screen after every draw,
 %   from an empty state and from one holding a stale frame, and after a colour-mode
 %   switch; a click must still zoom when depth_map is of another size, and at every
-%   corner and edge of the frame, where the hint's window would cross the edge. With mp
-%   installed, played by MANDELBROT_TEST_CASE's stand-in, a click on a frame below a
-%   width of 1e-11 must leave an mp centre while the width stays below it, and a double
-%   one once a zoom takes it back to 1e-11 or wider; a mouse move must never convert it
-%   (B3.1). A click whose compute fails, played by MANDELBROT_TEST_CASE's stand-in
-%   GENERATE_FRAME that errors, must leave the centre, the width, depth_map and the frame
-%   on screen as they were, and the next click must zoom from them (B2.39).
+%   corner and edge of the frame, where the hint's window would cross the edge. A click
+%   on a deep frame (USE_PERTURBATION) must leave a centre as decimal text while the
+%   new frame is deep, and a double once a zoom takes it back out (B3.1); two clicks at
+%   a width of 1e-20 must move the centre by exactly the clicked pixels' offsets, to a
+%   ten-thousandth of a pixel. A click whose compute fails, played by
+%   MANDELBROT_TEST_CASE's stand-in GENERATE_FRAME that errors, must leave the centre,
+%   the width, depth_map and the frame on screen as they were, and the next click must
+%   zoom from them (B2.39).
 %
 % See also EXPLORE_CLICK, SHOW_FRAME, EXPLORER_STATE, COMPLEX_AT_PIXEL, GENERATE_FRAME,
 %          MANDELBROT_TEST_CASE
@@ -55,44 +56,87 @@ classdef test_explore_click < mandelbrot_test_case
             check_click(test_case, fig, state, [0.5, 0.5], 'normal', 0.1, 'cpu');
         end
 
-        function deep_centre_is_mp_only_while_deep(test_case)
-            % With mp installed (a stand-in here), a click on a frame below 1e-11 gives an
-            % mp centre, kept while the width stays below it; a zoom back out to 1e-11
-            % or wider turns it back to double, and a mouse move never converts it (B3.1).
-            use_stand_in_mp(test_case);
+        function deep_centre_is_text_only_while_deep(test_case)
+            % A click on a deep frame (USE_PERTURBATION; at 60x40 pixels, 3e-11 wide is
+            % deep and 3e-10 is not) gives a centre as decimal text, kept while the new
+            % frame is deep; a zoom back out turns it back to double, and a click on a
+            % shallower frame gives a double even when the zoom takes it deep (B3.1).
             [fig, state] = start_explorer(test_case, 'cpu');
             state.max_search_depth = 3000;  % keeps the deep frames quick
-            state.width = 3e-11;
+            state.width = 3e-10;
             state.center = -0.743643887037151 + 0.131825904205330i;
             state.depth_levels = 20;
             show_frame(state, generate_frame(state.width, state.center, state.resolution, ...
                 state.depth_levels, state.log_colour, 'cpu', [], 3000));
-            test_case.verifyClass(state.center, 'double', 'after a draw at width 3e-11');
+            test_case.verifyClass(state.center, 'double', 'after a draw at width 3e-10');
             % {SelectionType, figure point, new width, class of center after the click}
             clicks = {
-                'normal', [0.3, 0.6], 3e-12, 'double'  % from a wider frame: no mp digits
-                'normal', [0.6, 0.4], 3e-13, 'mp'
-                'alt', [0.4, 0.5], 3e-12, 'mp'
-                'alt', [0.55, 0.45], 3e-11, 'double'  % zoomed back out
-                'alt', [0.5, 0.5], 3e-10, 'double'};
+                'normal', [0.3, 0.6], 3e-11, 'double'  % from a shallower frame
+                'normal', [0.6, 0.4], 3e-12, 'string'
+                'alt', [0.4, 0.5], 3e-11, 'string'
+                'alt', [0.55, 0.45], 3e-10, 'double'  % zoomed back out
+                'alt', [0.5, 0.5], 3e-9, 'double'};
             for k = 1:size(clicks, 1)
                 [selection_type, figure_point, new_width, expected_class] = clicks{k, :};
-                fig.CurrentPoint = figure_point;
-                fig.SelectionType = selection_type;
-                ax = findobj(fig, 'Type', 'axes');
-                pixel = ax.CurrentPoint(1, 1:2);
-                expected_center = complex_at_pixel(pixel, state.center, state.width, ...
-                    state.resolution);
-                callback = fig.WindowButtonDownFcn;
-                callback(fig, []);
+                expected_center = click_at(fig, figure_point, selection_type, state);
                 label = sprintf('click %d, %s, to width %g', k, selection_type, new_width);
                 test_case.verifyEqual(state.width, new_width, 'RelTol', 4 * eps, label);
                 test_case.verifyClass(state.center, expected_class, label);
-                test_case.verifyEqual(double(state.center), double(expected_center), label);
+                [~, expected_value] = center_parts(expected_center);
+                [~, value] = center_parts(state.center);
+                test_case.verifyEqual(value, expected_value, label);
                 test_case.verifyEqual(state.depth_map, generate_frame(state.width, ...
                     state.center, state.resolution, state.depth_levels, state.log_colour, ...
                     'cpu', [], 3000), label);
             end
+        end
+
+        function deep_clicks_keep_every_digit(test_case)
+            % Two zooming clicks on a frame 1e-20 wide, far below what a double resolves
+            % at this centre, must each move the centre by the clicked pixel's offset,
+            % (pixel - (resolution + 1) / 2) times the pixel spacing, to a
+            % ten-thousandth of a pixel, in decimal, exactly.
+            [fig, state] = start_explorer(test_case, 'cpu');
+            state.max_search_depth = 3000;
+            state.depth_levels = 20;
+            state.width = 1e-20;
+            state.center = "-0.743643887037158704752191506114774 + " + ...
+                "0.131825904205311970493132056385139i";
+            start = center_parts(state.center);
+            show_frame(state, generate_frame(state.width, state.center, state.resolution, ...
+                state.depth_levels, state.log_colour, 'cpu', [], 3000));
+            moves = {[0.3, 0.6], 1e-20; [0.7, 0.25], 1e-21};
+            for k = 1:size(moves, 1)
+                [figure_point, width] = moves{k, :};
+                before = center_parts(state.center);
+                fig.CurrentPoint = figure_point;
+                fig.SelectionType = 'normal';
+                ax = findobj(fig, 'Type', 'axes');
+                pixel = ax.CurrentPoint(1, 1:2);
+                callback = fig.WindowButtonDownFcn;
+                callback(fig, []);
+                label = sprintf('click %d', k);
+                test_case.assertClass(state.center, 'string', label);
+                after = center_parts(state.center);
+                spacing = width ./ (state.resolution - 1) .* ...
+                    [1, state.resolution(2) / state.resolution(1)];
+                offset = [pixel(1) - (state.resolution(1) + 1) / 2, ...
+                    (state.resolution(2) + 1) / 2 - pixel(2)] .* spacing;
+                for p = 1:2
+                    moved = java.math.BigDecimal(char(after(p))).subtract( ...
+                        java.math.BigDecimal(char(before(p)))).doubleValue();
+                    test_case.verifyEqual(moved, offset(p), 'AbsTol', spacing(p) * 1e-4, ...
+                        sprintf('%s, part %d moved by the pixel offset', label, p));
+                end
+                test_case.verifyEqual(state.width, width / 10, 'RelTol', 4 * eps, label);
+            end
+            % the digits that set the view apart from its double neighbours survive
+            [~, start_value] = center_parts(start);
+            [~, end_value] = center_parts(state.center);
+            test_case.verifyLessThan(abs(end_value - start_value), 1e-19, ...
+                'two clicks moved the centre by under a frame width');
+            test_case.verifyGreaterThan(strlength(center_parts(state.center)), 22, ...
+                'the centre keeps more digits than a double');
         end
 
         function failed_click_leaves_the_view_and_the_frame(test_case, click)
@@ -240,4 +284,15 @@ function image_handle = drawn_image(fig)
     images = findobj(fig, 'Type', 'image');
     image_handle = images(arrayfun(@(candidate) ismatrix(candidate.CData), images));
     assert(isscalar(image_handle), 'no single depth image');
+end
+
+function expected_center = click_at(fig, figure_point, selection_type, state)
+% CLICK_AT  Click at figure_point (normalized), returning the centre the click should give.
+    fig.CurrentPoint = figure_point;
+    fig.SelectionType = selection_type;
+    ax = findobj(fig, 'Type', 'axes');
+    pixel = ax.CurrentPoint(1, 1:2);
+    expected_center = complex_at_pixel(pixel, state.center, state.width, state.resolution);
+    callback = fig.WindowButtonDownFcn;
+    callback(fig, []);
 end

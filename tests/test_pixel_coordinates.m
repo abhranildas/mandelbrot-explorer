@@ -8,9 +8,9 @@ classdef test_pixel_coordinates < mandelbrot_test_case
 %   position in that direction to its one grid point, the frame centre (B3.7). It takes
 %   exactly two elements, [x y]; a whole 2-by-3 CurrentPoint matrix, or any other count,
 %   is an error (B2.22).
-%   Below a width of 1e-11 without Advanpix mp, it stays double and warns once per
-%   session. With mp, played by MANDELBROT_TEST_CASE's stand-in, its result is mp there,
-%   and the caller's centre keeps its class (B3.1). Until O2.2 these tests also covered
+%   On a deep frame (USE_PERTURBATION) its result is decimal text, the centre plus the
+%   offset, exactly, to a ten-thousandth of a pixel, and the caller's centre keeps its
+%   class (B3.1). Until O2.2 these tests also covered
 %   PIXEL_TO_COMPLEX, a wrapper that read the frame from globals; the callbacks now call
 %   COMPLEX_AT_PIXEL with the window's state, and the wrapper is gone.
 %
@@ -18,7 +18,7 @@ classdef test_pixel_coordinates < mandelbrot_test_case
 %          MANDELBROT_TEST_CASE
 
     properties (TestParameter)
-        % {center, width, resolution}, all above the 1e-11 multiprecision threshold
+        % {center, width, resolution}, none deep enough for the perturbation path
         frame = struct( ...
             'whole_set', {{-0.5, 3, [60, 40]}}, ...
             'deep', {{-0.840018751752592 + 0.224304941677260i, 1e-6, [40, 30]}}, ...
@@ -27,7 +27,7 @@ classdef test_pixel_coordinates < mandelbrot_test_case
         odd_frame = struct( ...
             'small', {{-1.25, 0.5, [7, 5]}}, ...
             'tall', {{0.3 - 0.2i, 0.123456789, [33, 57]}}, ...
-            'wide', {{-0.743643887037151 + 0.131825904205330i, 2e-9, [1101, 601]}})
+            'wide', {{-0.743643887037151 + 0.131825904205330i, 2e-8, [1101, 601]}})
         % {center, width, resolution}, one pixel wide or tall
         thin_frame = struct( ...
             'one_column', {{-0.5 + 0.25i, 3, [1, 5]}}, ...
@@ -76,45 +76,49 @@ classdef test_pixel_coordinates < mandelbrot_test_case
             test_case.verifyEqual(real(z_lower), real(z), 'one pixel down, same real');
         end
 
-        function deep_zoom_without_advanpix(test_case)
-            % Below a width of 1e-11 without Advanpix mp, the result stays double, with
-            % one warning per session.
-            test_case.assumeTrue(isempty(which('mp')), ...
-                'Advanpix mp is installed, so the fallback cannot be exercised.');
-            clear('use_multiprecision');  % reset its once-per-session warning
-            test_case.addTeardown(@clear, 'use_multiprecision');
+        function deep_frame_gives_text(test_case)
+            % On a deep frame (USE_PERTURBATION) the result is decimal text, the centre
+            % plus the pixel's offset, exactly, to a ten-thousandth of a pixel: at the
+            % grid points, within that of FRAME_GRID's points; the caller's centre keeps
+            % its class and value (B3.1).
             center = -0.743643887037151 + 0.131825904205330i;
             width = 1e-13;
             resolution = [7, 5];
-            z = test_case.verifyWarning( ...
-                @() complex_at_pixel((resolution + 1) / 2, center, width, resolution), ...
-                'use_multiprecision:no_advanpix');
-            test_case.verifyClass(z, 'double');
-            test_case.verifyEqual(z, center);
             [x, y] = frame_grid(center, width, resolution);
-            z_corner = test_case.verifyWarningFree( ...
-                @() complex_at_pixel(resolution, center, width, resolution));
-            test_case.verifyClass(z_corner, 'double');
-            test_case.verifyEqual(z_corner, complex(x(end), y(end)), ...
-                'AbsTol', 8 * eps(abs(center) + width));
-        end
-
-        function mp_below_threshold_leaves_center_alone(test_case)
-            % With mp installed (a stand-in here), the result is mp below a width of
-            % 1e-11, from a centre converted locally: the caller's center keeps its class
-            % and value (B3.1).
-            use_stand_in_mp(test_case);
-            center = -0.743643887037151 + 0.131825904205330i;
-            width = 1e-13;
-            resolution = [7, 5];
             for pixel = {[1, 1], [3, 4], (resolution + 1) / 2, resolution}
                 z = complex_at_pixel(pixel{1}, center, width, resolution);
                 label = sprintf('pixel [%g %g]', pixel{1});
-                test_case.verifyClass(z, 'mp', label);
+                test_case.verifyClass(z, 'string', label);
+                test_case.verifySize(z, [1, 2], label);
                 test_case.verifyClass(center, 'double', label);
+                [~, value] = center_parts(z);
+                grid_point = complex(interp1(1:7, x, pixel{1}(1)), ...
+                    interp1(1:5, y, pixel{1}(2)));
+                test_case.verifyEqual(value, grid_point, 'AbsTol', ...
+                    8 * eps(abs(center)), label);
             end
             z = complex_at_pixel((resolution + 1) / 2, center, width, resolution);
-            test_case.verifyEqual(double(z), center, 'the centre pixel');
+            [~, value] = center_parts(z);
+            test_case.verifyEqual(value, center, 'the centre pixel');
+        end
+
+        function deep_text_centre_keeps_its_digits(test_case)
+            % A centre given as text keeps every digit the frame resolves: at 1.5e-30 the
+            % centre pixel is the centre's text rounded to 4 decimals past the spacing,
+            % and one pixel right is the spacing more, exactly.
+            center = ["-0.7436438870371587047521915061147741234567", ...
+                "0.1318259042053119704931320563851393"];
+            resolution = [11, 5];
+            width = 1.5e-30;  % a spacing of 1.5e-31, so 35 decimals
+            z = complex_at_pixel([6, 3], center, width, resolution);
+            test_case.verifyEqual(z, ["-0.74364388703715870475219150611477412", ...
+                "0.1318259042053119704931320563851393"], 'the centre pixel');
+            right = complex_at_pixel([7, 3], center, width, resolution);
+            step = java.math.BigDecimal(char(right(1))).subtract( ...
+                java.math.BigDecimal(char(z(1))));
+            test_case.verifyEqual(char(step.stripTrailingZeros().toString()), '1.5E-31', ...
+                'one pixel right is one spacing more');
+            test_case.verifyEqual(right(2), z(2), 'the same row');
         end
 
         function thin_frame_maps_to_its_grid(test_case, thin_frame)

@@ -20,8 +20,9 @@ classdef explorer_state < handle
 %
 % Properties
 %   The view
-%   center            frame centre, complex scalar, complex-plane units; double, or
-%                     Advanpix mp after a click on a frame narrower than 1e-11 (B3.1)
+%   center            frame centre, complex-plane units: a complex double, or, while the
+%                     frame is deep (USE_PERTURBATION), its parts as decimal text, a
+%                     1-by-2 string with every digit (CENTER_PARTS, EXPLORE_CLICK, B3.1)
 %   width             frame width, complex-plane units
 %   resolution        frame size [width height], pixels
 %   depth_levels      how far past the frame's shallowest escape to keep iterating,
@@ -41,7 +42,8 @@ classdef explorer_state < handle
 %   cmap              the colormap installed for the escapes, n-by-3 RGB
 %   zoom_rect         handle of the zoom rectangle, a rectangle object, explore mode
 %                     only; in movie mode the deleted handle of the last one, or empty
-%   location          complex-plane coordinate under the pointer, complex scalar
+%   location          complex-plane coordinate under the pointer, complex scalar, or
+%                     on a deep frame a 1-by-2 string of decimal text (COMPLEX_AT_PIXEL)
 %   The window's graphics, set when it is built
 %   frame_axes        handle of the axes the frame is drawn in
 %   show_x_center     handle of the box showing the real part of location, or empty
@@ -49,8 +51,10 @@ classdef explorer_state < handle
 %   show_y_center     handle of the box showing the imaginary part of location, or
 %                     empty (default) for none
 %   The movie, read by Make Movie
-%   x_center          real part of the movie centre, complex-plane units
-%   y_center          imaginary part of the movie centre, complex-plane units
+%   x_center          real part of the movie centre, complex-plane units, decimal text,
+%                     char, every digit typed
+%   y_center          imaginary part of the movie centre, complex-plane units, decimal
+%                     text, char
 %   movie_start_width the movie's first width, complex-plane units: the whole set, 5, or
 %                     the launch width if wider; its last is the view's width
 %   movie_seconds     the movie's length, seconds, or empty (default) for automatic, 1 s

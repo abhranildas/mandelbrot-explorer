@@ -12,12 +12,13 @@ function explore_mouse_move(state)
 %   width / (resolution(1) - 1) across and height / (resolution(2) - 1) down, the spacing
 %   of FRAME_GRID, so neighbouring pixels show different numbers at any zoom (B2.11); a
 %   frame one pixel wide or tall takes its whole width or height instead. A text wider
-%   than its box, which a deep zoom can give, near zero or in mp, is written in
-%   scientific notation, to the same digit, if that is shorter; if it still does not
-%   fit, the box shows as much of it as fits, ending in an ellipsis, and the box's
-%   tooltip carries it in full; a text that fits has no tooltip (B3.11). The centre is
-%   only read: below a width of 1e-11 COMPLEX_AT_PIXEL converts its own copy to mp, and
-%   state.center keeps its class (B3.1).
+%   than its box, which a deep zoom can give, is written in scientific notation, to
+%   the same digit, if that is shorter; if it still does not fit, the box shows as much
+%   of it as fits, ending in an ellipsis, and the box's tooltip carries it in full; a
+%   text that fits has no tooltip (B3.11). On a deep frame (USE_PERTURBATION)
+%   COMPLEX_AT_PIXEL gives the location as decimal text, every digit to a ten-thousandth
+%   of a pixel, and each part is written from that text, so neighbouring pixels show
+%   different numbers at any depth. The centre is only read, and keeps its form (B3.1).
 %
 %   The readout is optional. A box that is empty in state, as in a figure the GUI did not
 %   make, or whose handle is no longer valid, is skipped; the zoom rectangle and location
@@ -29,11 +30,13 @@ function explore_mouse_move(state)
 %            frame_axes      read: the axes the frame is drawn in
 %            zoom_rect       read: handle of the zoom rectangle, a rectangle object
 %            zoom_rect_size  read: zoom rectangle size [width height], pixels
-%            center          read: frame centre, complex-plane units
+%            center          read: frame centre, complex-plane units, a complex scalar or
+%                            decimal text (CENTER_PARTS)
 %            width           read: frame width, complex-plane units
 %            resolution      read: frame size [width height], pixels
 %            location        written: complex-plane coordinate under the pointer,
-%                            complex scalar
+%                            complex scalar, or on a deep frame a 1-by-2 string of its
+%                            parts as decimal text (COMPLEX_AT_PIXEL)
 %            show_x_center   read: handle of the box showing real(location), whose String
 %                            and TooltipString are set, or empty for none
 %            show_y_center   read: handle of the box showing imag(location), whose String
@@ -60,8 +63,13 @@ function explore_mouse_move(state)
     % the readout's precision: one pixel, across and down
     height = width * resolution(2) / resolution(1);
     spacing = [width, height] ./ max(resolution - 1, 1);
-    show_readout(state.show_x_center, real(location), spacing(1));
-    show_readout(state.show_y_center, imag(location), spacing(2));
+    if isstring(location)
+        [real_part, imag_part] = deal(location(1), location(2));  % a deep frame's text
+    else
+        [real_part, imag_part] = deal(real(location), imag(location));
+    end
+    show_readout(state.show_x_center, real_part, spacing(1));
+    show_readout(state.show_y_center, imag_part, spacing(2));
 end
 
 function show_readout(box, value, spacing)
@@ -77,7 +85,7 @@ function show_readout(box, value, spacing)
 %
 % Inputs
 %   box      handle of a uicontrol, or empty; an empty or deleted handle is skipped
-%   value    the number to show, complex-plane units
+%   value    the number to show, complex-plane units, a double or decimal text
 %   spacing  pixel spacing in value's direction, complex-plane units, the precision
 %            FORMAT_COORDINATE writes value to
 % Output
@@ -108,7 +116,7 @@ function cut_to_fit(box, full_text)
 %   cut_to_fit(box, full_text)
 %
 %   Keeps the sign, the leading digits and any exponent, and replaces the digits after
-%   the ones kept with an ellipsis, char(8230), written ... here: '-0.7436438870371509909...',
+%   the ones kept with an ellipsis, char(8230), written ... here: '-0.74364388703715099...',
 %   or '1.23456789012345...e-25' when full_text has an exponent. At least one character of
 %   the mantissa is kept, even if that does not fit.
 %

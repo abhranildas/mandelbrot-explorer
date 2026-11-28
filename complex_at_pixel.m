@@ -2,8 +2,7 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
 % COMPLEX_AT_PIXEL  Complex-plane coordinate of a pixel position in a given frame.
 %   complex_coords = complex_at_pixel(pixel_coords, center, width, resolution)
 %
-%   Everything comes in as an argument and nothing else is read or written, but for
-%   Advanpix's precision, mp.Digits, below 1e-11 (see below); the explore
+%   Everything comes in as an argument and nothing else is read or written; the explore
 %   callbacks pass the frame on screen from their window's EXPLORER_STATE
 %   (EXPLORE_CLICK, EXPLORE_MOUSE_MOVE). It is the inverse of FRAME_GRID, which
 %   GENERATE_FRAME draws from: pixel (k, j) maps to the grid point of column k and row
@@ -23,26 +22,30 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
 %   Anything else is refused with the error complex_at_pixel:not_two_elements, before
 %   any conversion; that includes the whole 2-by-3 CurrentPoint matrix, whose first two
 %   elements by linear index are both x, which the mouse-move readout once passed
-%   (B2.22). Below a width of 1e-11, center is converted to Advanpix multiprecision (mp)
-%   locally, so the result is an mp value; the offset from the centre stays double,
-%   which is ample for a distance of under one frame width. mp.Digits is first set by
-%   MULTIPRECISION_DIGITS, from the frame passed in, to the precision GENERATE_FRAME
-%   computes that frame with, so the point is resolved to the frame's pixels whatever
-%   frame was computed last (B3.9). Without Advanpix, USE_MULTIPRECISION warns once per
-%   session and the result stays double.
+%   (B2.22). A deep frame, one USE_PERTURBATION sends to the perturbation path, has
+%   pixels closer together than a double resolves; there the result is the centre's
+%   decimal text plus the offset, added exactly in java.math.BigDecimal and rounded to
+%   4 decimals past the frame's pixel spacing (FRAME_SPACING), a ten-thousandth of a
+%   pixel or finer, and returned as text, a 1-by-2 string of the real and imaginary
+%   parts (CENTER_PARTS), so a click recentres a deep frame without losing a digit
+%   however deep it goes. The offset stays double, which is ample for a distance of
+%   under one frame width. Every other frame gives a double, from the centre rounded
+%   to double, exactly as before there was a deep path.
 %
 % Inputs
 %   pixel_coords  [x y] position in the frame, pixels, as the axes' CurrentPoint(1, 1:2)
 %                 gives it: x rightward from the left edge, y downward from the top;
 %                 exactly two elements
-%   center        frame centre, complex scalar, complex-plane units
+%   center        frame centre, complex-plane units: a complex scalar, or decimal text
+%                 in any form CENTER_PARTS takes
 %   width         frame width, complex-plane units
 %   resolution    frame size [width height], pixels
 % Output
-%   complex_coords  complex scalar, complex-plane units
+%   complex_coords  complex scalar, complex-plane units; for a deep frame a 1-by-2
+%                   string, the real and imaginary parts as decimal text
 %
 % See also FRAME_GRID, GENERATE_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
-%          USE_MULTIPRECISION, MULTIPRECISION_DIGITS
+%          USE_PERTURBATION, CENTER_PARTS
 
     if numel(pixel_coords) ~= 2
         error('complex_at_pixel:not_two_elements', ...
@@ -50,10 +53,8 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
             'CurrentPoint, pass CurrentPoint(1, 1:2).'], ...
             char(join(string(size(pixel_coords)), '-by-')));
     end
-    if use_multiprecision(width)
-        mp.Digits(multiprecision_digits(center, width, resolution));  % as generate_frame
-        center = mp(center);
-    end
+    deep = use_perturbation(center, width, resolution);
+    [parts, center] = center_parts(center);
     columns = resolution(1);
     rows = resolution(2);
     height = width * rows / columns;
@@ -69,5 +70,21 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
     else
         imag_offset = 0;  % frame_grid's one row is at the centre
     end
-    complex_coords = center + complex(real_offset, imag_offset);
+    if ~deep
+        complex_coords = center + complex(real_offset, imag_offset);
+        return
+    end
+    % to a ten-thousandth of a pixel, in decimal, exactly
+    decimals = ceil(-log10(frame_spacing(width, resolution))) + 4;
+    complex_coords = [add_offset(parts(1), real_offset, decimals), ...
+        add_offset(parts(2), imag_offset, decimals)];
+end
+
+function text = add_offset(part, offset, decimals)
+% ADD_OFFSET  part + offset, exactly, rounded to decimals places, as decimal text.
+%   part is decimal text and offset a double, whose exact binary value is added; the
+%   sum is rounded half to even and written without trailing zeros or an exponent.
+    total = java.math.BigDecimal(char(part)).add(java.math.BigDecimal(offset));
+    total = total.setScale(decimals, java.math.RoundingMode.HALF_EVEN).stripTrailingZeros();
+    text = string(total.toPlainString());
 end

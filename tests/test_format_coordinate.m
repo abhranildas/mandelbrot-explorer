@@ -7,8 +7,9 @@ classdef test_format_coordinate < mandelbrot_test_case
 %   neighbouring pixels differ, never more digits than double resolves, and no minus
 %   sign on a zero. Without one, it must be '%.17g', which reads back exactly (B2.11).
 %   In scientific notation the text must keep the same last digit, and be shorter near
-%   zero at a deep zoom (B3.11). The mp path is tested with a stand-in mp, since
-%   Advanpix is not installed here.
+%   zero at a deep zoom (B3.11). A coordinate given as decimal text, as a deep frame's
+%   is, must be written to the spacing alone, every digit it asks for, and as a double
+%   would be where the double holds the digits.
 %
 % See also FORMAT_COORDINATE, TEST_EXPLORE_MOUSE_MOVE, MANDELBROT_TEST_CASE
 
@@ -106,19 +107,39 @@ classdef test_format_coordinate < mandelbrot_test_case
             end
         end
 
-        function mp_follows_the_spacing(test_case)
-            % with a stand-in mp, whose num2str writes as many digits as asked: the
-            % significant digits follow the spacing, past double's 17
-            use_stand_in_mp(test_case);
-            value = mp(-0.743643887037151);
-            % a spacing of 1.7e-32 takes 32 decimals, so 32 significant digits here
+        function text_follows_the_spacing(test_case)
+            % decimal text, a deep frame's coordinate: the decimals follow the spacing,
+            % past double's 17 significant digits, rounded from the text
+            value = '-0.74364388703715870475219150611477412345';
+            % a spacing of 1.7e-32 takes 32 decimals
             shown = format_coordinate(value, 1e-30 / 59);
-            test_case.verifyEqual(shown, num2str(value, 32));
-            test_case.verifyGreaterThan(numel(shown), 30, shown);
-            test_case.verifyEqual(str2double(shown), double(value), 'AbsTol', 1e-16, shown);
+            test_case.verifyEqual(shown, '-0.74364388703715870475219150611477');
+            test_case.verifyEqual(format_coordinate(string(value), 1e-30 / 59), shown, ...
+                'a string as a char');
             test_case.verifyEqual(format_coordinate(value, 1e-30 / 59, 'scientific'), ...
-                shown, 'num2str chooses the notation');
-            test_case.verifyEqual(format_coordinate(value), num2str(value, 17));
+                '-7.4364388703715870475219150611477e-01');
+            test_case.verifyEqual(format_coordinate(value), value, 'every digit, unspaced');
+            % near zero: scientific notation is shorter, with the same last digit
+            tiny = '0.0000000000000000000012345678';
+            test_case.verifyEqual(format_coordinate(tiny, 1e-24), ...
+                '0.0000000000000000000012346');
+            test_case.verifyEqual(format_coordinate(tiny, 1e-24, 'scientific'), ...
+                '1.2346e-21');
+            test_case.verifyEqual(format_coordinate('-0.00000000001', 1e-5, 'scientific'), ...
+                '0', 'rounds to zero');
+            test_case.verifyEqual(format_coordinate('-0.00000000001', 1e-5), '0.000000', ...
+                'no minus sign on a zero');
+            % as a double is written, where the double holds the digits
+            for value = [-1.98879123, 0.5, 12.3456]
+                for spacing = [1, 0.01, 0.0099, 1e-6]
+                    for notation = {'fixed', 'scientific'}
+                        test_case.verifyEqual(format_coordinate(sprintf('%.8f', value), ...
+                            spacing, notation{1}), format_coordinate(value, spacing, ...
+                            notation{1}), sprintf('%g at %g, %s', value, spacing, ...
+                            notation{1}));
+                    end
+                end
+            end
         end
     end
 end

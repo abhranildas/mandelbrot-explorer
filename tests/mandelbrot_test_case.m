@@ -5,15 +5,15 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
 %   Puts the repo root on the path for the duration of each test class, so the tests
 %   run from any folder (the test runner changes to tests/ when that folder is not on
 %   the path). Also provides PENDING_BUG, which marks a test as waiting on an open bug,
-%   USE_STAND_IN_MP, which puts a stand-in for the Advanpix mp class on the path, and
-%   VERIFY_FAILS_IN_GENERATE_FRAME, which runs a callback with a GENERATE_FRAME that
-%   errors.
+%   and VERIFY_FAILS_IN_GENERATE_FRAME, which runs a callback with a GENERATE_FRAME that
+%   errors. USE_STAND_IN_MP, a stand-in for the Advanpix mp class, went with the mp
+%   path, which perturbation replaced.
 %
 % See also TEST_ESCAPE_DEPTH, TEST_GENERATE_FRAME, TEST_FRAME_GRID,
 %          TEST_PIXEL_COORDINATES, TEST_DEPTH_TO_RGB, TEST_EXPLORE_CLICK,
 %          TEST_EXPLORE_MOUSE_MOVE, TEST_MANDELBROT_GUI, TEST_FORMAT_COORDINATE,
 %          TEST_MOVIE_WIDTHS, TEST_COLOUR_SCALE, TEST_WRITE_MOVIE, TEST_ESCAPE_COLORMAP,
-%          TEST_MOVIE_WAITBAR, TEST_MULTIPRECISION_DIGITS, GENERATE_FRAME
+%          TEST_MOVIE_WAITBAR, TEST_PERTURBATION, TEST_CENTER_PARTS, GENERATE_FRAME
 
     methods (TestClassSetup)
         function add_repo_root_to_path(test_case)
@@ -41,76 +41,6 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
         % Output
         %   none
             test_case.assumeFail(sprintf('Pending %s: %s', bug_ids, expectation));
-        end
-
-        function use_stand_in_mp(test_case)
-        % USE_STAND_IN_MP  Put a stand-in for Advanpix mp on the path for this test.
-        %   use_stand_in_mp(test_case)
-        %
-        %   Advanpix is commercial and not installed here, so the code's mp path is
-        %   exercised with a stand-in: a class mp, a subclass of double, whose plus,
-        %   minus, real and imag return mp, as Advanpix's do (a subclass of double
-        %   would otherwise get double back), and whose static Digits remembers the
-        %   precision last set and returns it, as mp.Digits() does (empty until one is
-        %   set). Its arithmetic is double, so it shows which class each value has,
-        %   which branch the code takes and what precision it asks for, not anything
-        %   about Advanpix's precision itself; num2str gives it as many significant
-        %   digits as it is asked for, from the double's exact binary value, which is
-        %   enough to stand for a long mp text. The
-        %   class is written to a temporary folder put on the path; both are removed,
-        %   and the class cleared, when the test ends. Call it before making any figure
-        %   or EXPLORER_STATE that may come to hold an mp value, so that the figure is
-        %   closed, and the value released, before the class is cleared. If
-        %   which('mp') already finds a class, real Advanpix is installed and must not be
-        %   shadowed, so the test is filtered by assumption instead.
-        %
-        % Inputs
-        %   test_case  the running test
-        % Output
-        %   none
-            test_case.assumeTrue(isempty(which('mp')), ...
-                'Advanpix mp is installed, so the stand-in would shadow it.');
-            folder = test_case.applyFixture( ...
-                matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
-            lines = {
-                'classdef mp < double'
-                '% Stand-in for Advanpix mp, written by MANDELBROT_TEST_CASE/USE_STAND_IN_MP.'
-                '    methods'
-                '        function obj = mp(x)'
-                '            if nargin == 0'
-                '                x = 0;'
-                '            end'
-                '            obj = obj@double(double(x));'
-                '        end'
-                '        function c = plus(a, b)'
-                '            c = mp(double(a) + double(b));'
-                '        end'
-                '        function c = minus(a, b)'
-                '            c = mp(double(a) - double(b));'
-                '        end'
-                '        function part = real(a)'
-                '            part = mp(real(double(a)));'
-                '        end'
-                '        function part = imag(a)'
-                '            part = mp(imag(double(a)));'
-                '        end'
-                '    end'
-                '    methods (Static)'
-                '        function digits = Digits(digits)'
-                '            persistent current'
-                '            if nargin > 0'
-                '                current = digits;'
-                '            end'
-                '            digits = current;'
-                '        end'
-                '    end'
-                'end'};
-            file_id = fopen(fullfile(folder, 'mp.m'), 'w');
-            fprintf(file_id, '%s\n', lines{:});
-            fclose(file_id);
-            test_case.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
-            test_case.addTeardown(@clear, 'mp');  % runs before the path is restored
-            test_case.assertEqual(which('mp'), fullfile(folder, 'mp.m'));
         end
 
         function verify_fails_in_generate_frame(test_case, action, label)
