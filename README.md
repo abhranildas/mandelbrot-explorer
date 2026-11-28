@@ -32,9 +32,9 @@ mandelbrot_gui(center = -0.743643887037151 + 0.131825904205330i, width = 2e-3, .
 | `cmap_name` | `'hot'` | Jet, HSV, Hot, Cool, Spring, Summer, Autumn, Winter, Gray, Bone, Copper, Pink or Lines |
 | `computation_mode` | `'gpu'` if a usable GPU is found, else `'cpu'` | `'cpu'` or `'gpu'` |
 | `max_search_depth` | `[]` | hard cap on the escape search; empty for the built-in 10⁴ |
-| `zoom_exponent` | `0.5` | a movie's total zoom, as a power of ten |
-| `movie_seconds` | `2` | a movie's length, at 30 frames per second |
+| `movie_seconds` | `[]` | a movie's length, at 30 frames per second; empty for 1 s per decade of zoom (at least 2 s) |
 | `movie_file` | `''` | where Make Movie saves; empty asks with a save dialog |
+| `screenshot_folder` | `'screenshots'` | where the camera button saves PNGs; a relative folder is taken from the current folder |
 
 Each call opens its own window with its own state, so several explorers can run side by side.
 
@@ -49,12 +49,13 @@ Each call opens its own window with its own state, so several explorers can run 
 - **Colours**: *bright* (log scale) or *smooth* (linear).
 - **Resolution**, **Colormap**, **Color Levels** and **Max Depth** change the view in place; a colormap change recolours without recomputing.
 - **GPU** switches between CPU and GPU computation. Both give the same frame. It starts ticked whenever a usable GPU is found; launch with `computation_mode = 'cpu'` to start on the CPU.
+- The **camera** button (bottom left) saves the frame as shown, at frame resolution and without the controls, as the next `screenshot_NNN.png` in `screenshots/` (made if missing; nothing is ever overwritten) and prints its path.
 
 **Zoom movies**
 
-- Press **Zoom Movie** (bottom left) to show the movie settings; press it again to go back to exploring. While it is pressed, clicks do not zoom.
-- *Center* takes the zoom target (it starts at the current view's centre), *Zoom: 10^* the total zoom and *Seconds* the length.
-- **Make Movie** renders the movie from the current width down to the target, colouring each frame as explore mode would, and saves it as `.mp4` (or `.avi` where MPEG-4 is unavailable). The view on screen is left as it was.
+- Zoom in to where the movie should end, then press the **movie-camera** button (bottom left, highlighted blue while pressed) to show the movie settings; press it again to go back to exploring. While it is pressed, clicks do not zoom.
+- The movie starts from the whole set (width 5) and zooms into the current view. *Center* takes the zoom target (it starts at the current view's centre) and *Seconds* the length, which starts at 1 s per decade of zoom (at least 2 s); clear the box to go back to that.
+- **Make Movie** renders the movie, colouring each frame as exploring would, and saves it as `.mp4` (or `.avi` where MPEG-4 is unavailable); its tooltip shows the zoom range. The view on screen is left as it was.
 
 <p>
 <img src="docs/images/seahorse.png" alt="Seahorse valley, hot colormap" width="49%">

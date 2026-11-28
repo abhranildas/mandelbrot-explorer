@@ -5,50 +5,52 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   Each test launches mandelbrot_gui itself, since its callbacks are nested functions
 %   that only the GUI can reach, and hides its figure straight away, except three that
 %   show it again: one needs a SizeChangedFcn called (B2.33), one measures the button
-%   groups once the window is drawn (B2.36), and one resizes it from the resolution
-%   menu (B2.37). One makes the launch window read 10 by 7 pixels smaller as soon as it
-%   is shown, as a session's first window sometimes stays, through a root default
-%   CreateFcn it restores afterwards, and checks that the launch gives the window back
-%   the size it asked for (B2.38). The launch must open exactly one figure, undocked
-%   whatever the root default WindowStyle (B2.12), not resizable by hand (B2.37), and
-%   sized to hold the frame, resolution pixels, above the control row (B2.27). The
-%   row's layout is checked by each control's text Extent and by overlaps in figure
-%   pixels, which depend on the font MATLAB draws with here. A control is driven by
-%   calling its callback the way MATLAB would, with a synthetic event, rather than by
-%   clicking it. Every figure the launch opened is closed when each test ends, and with
-%   it the window's state, an EXPLORER_STATE kept on the figure, so nothing is left to
-%   restore. Two windows open at once must keep views of their own: a click, a mouse
-%   move or a setting in one, made while the other is the current figure, must leave the
-%   other as it was (O2.2). A redraw whose compute fails, from each control that
-%   recomputes and from a click, played by MANDELBROT_TEST_CASE's stand-in
-%   GENERATE_FRAME that errors, must leave the window as it was, its controls showing
-%   its settings, and a switch of mode then shows the frame of its view (B2.39). Make Movie is
-%   pressed by four tests, each with a temporary folder as the current folder, and never
-%   with its save dialog, which would wait for a person: one launches with a movie_file
-%   and renders the shortest movie, 2 frames, and checks that Make Movie leaves the view alone,
-%   writes that one file, with its extension replaced by the profile's, .mp4, or .avi
-%   where VideoWriter has no MPEG-4 (B3.2), prints that file's path, closes its waitbar,
-%   and that the movie is centred on the typed centre; one puts a temporary uiputfile
-%   first on the path, which records what it was asked and answers as the test says, and
-%   checks that the dialog offers movie.mp4 (or .avi) in the current folder, that
-%   cancelling it writes nothing, and that a file chosen in it is written, its extension
-%   replaced; and one presses the waitbar's Cancel from a timer while a movie of one
-%   block and two frames more is rendered, and checks that only the first block is
-%   written, to a closed file, and the waitbar closed (O2.7); and one puts a temporary
-%   WRITE_MOVIE first on the path, which records the frame renderer Make Movie hands it and
-%   writes nothing, and checks that each frame it renders is the frame SHOW_FRAME draws
-%   for it, read back from the screen, coloured from that frame's own COLOUR_SCALE and
-%   not with the colormap of the frame on screen (B3.8), and that the renderer holds
-%   only plain values, no handle object such as the window's state, to send to the
-%   parfor workers (B2.29, O2.2). Their parfor loops open a parallel pool if there is
-%   none, and the tests close that pool again. The frame widths Make Movie takes from the zoom
-%   level and movie time are tested by TEST_MOVIE_WIDTHS, its writing in blocks, with
-%   either profile, and its progress reports by TEST_WRITE_MOVIE, and its waitbar by
-%   TEST_MOVIE_WAITBAR. The GPU checkbox's tick is tested only where canUseGPU() is
-%   true; its disabled state is tested everywhere, by putting a temporary canUseGPU that
-%   returns false first on the path. Whether the screen can hold a resolution menu
-%   entry's frame one pixel per pixel depends on the screen, so for each entry the test
-%   accepts either a 1:1 frame with no warning or a scaled-down one with
+%   groups once the window is drawn (B2.36), and one resizes it from the resolution menu
+%   (B2.37). One makes the launch window read 10 by 7 pixels smaller as soon as it is
+%   shown, as a session's first window sometimes stays, through a root default CreateFcn
+%   it restores afterwards, and checks that the launch gives the window back the size it
+%   asked for (B2.38). The launch must open exactly one figure, undocked whatever the
+%   root default WindowStyle (B2.12), not resizable by hand (B2.37), and sized to hold
+%   the frame, resolution pixels, above the control row (B2.27). The row's layout is
+%   checked by each control's text Extent and by overlaps in figure pixels, which depend
+%   on the font MATLAB draws with here. A control is driven by calling its callback the
+%   way MATLAB would, with a synthetic event, rather than by clicking it. Every figure
+%   the launch opened is closed when each test ends, and with it the window's state, an
+%   EXPLORER_STATE kept on the figure, so nothing is left to restore. Two windows open
+%   at once must keep views of their own: a click, a mouse move or a setting in one,
+%   made while the other is the current figure, must leave the other as it was (O2.2). A
+%   redraw whose compute fails, from each control that recomputes and from a click,
+%   played by MANDELBROT_TEST_CASE's stand-in GENERATE_FRAME that errors, must leave the
+%   window as it was, its controls showing its settings, and a switch of mode then shows
+%   the frame of its view (B2.39). Make Movie is pressed by five tests, each with a
+%   temporary folder as the current folder, and never with its save dialog, which would
+%   wait for a person: one launches with a movie_file and renders the shortest movie, 2
+%   frames, and checks that Make Movie leaves the view alone, writes that one file, with
+%   its extension replaced by the profile's, .mp4, or .avi where VideoWriter has no
+%   MPEG-4 (B3.2), prints that file's path, closes its waitbar, and that the movie is
+%   centred on the typed centre; one puts a temporary uiputfile first on the path, which
+%   records what it was asked and answers as the test says, and checks that the dialog
+%   offers movie.mp4 (or .avi) in the current folder, that cancelling it writes nothing,
+%   and that a file chosen in it is written, its extension replaced; and one presses the
+%   waitbar's Cancel from a timer while a movie of one block and two frames more is
+%   rendered, and checks that only the first block is written, to a closed file, and the
+%   waitbar closed (O2.7); and one puts a temporary WRITE_MOVIE first on the path, which
+%   records the frame renderer Make Movie hands it and writes nothing, and checks that
+%   each frame it renders is the frame SHOW_FRAME draws for it, read back from the
+%   screen, coloured from that frame's own COLOUR_SCALE and not with the colormap of the
+%   frame on screen (B3.8), and that the renderer holds only plain values, no handle
+%   object such as the window's state, to send to the parfor workers (B2.29, O2.2).
+%   Their parfor loops open a parallel pool if there is none, and the tests close that
+%   pool again. A fifth puts the stand-in WRITE_MOVIE first on the path and checks that
+%   the movie runs from the whole set, width 5, to the view, for the automatic length, 1
+%   s per decade, or a given one, and that a view with no zoom gives a warning and no
+%   movie. The frame widths themselves are tested by TEST_MOVIE_WIDTHS, its writing in
+%   blocks, with either profile, and its progress reports by TEST_WRITE_MOVIE, and its
+%   waitbar by TEST_MOVIE_WAITBAR. The GPU checkbox's tick is tested only where
+%   canUseGPU() is true; its disabled state is tested everywhere, by putting a temporary
+%   canUseGPU that returns false first on the path. Whether the screen can hold a
+%   resolution menu entry's frame one pixel per pixel depends on the screen, so for each
+%   entry the test accepts either a 1:1 frame with no warning or a scaled-down one with
 %   mandelbrot_gui:frame_exceeds_screen, and checks the layout either way. A window on a
 %   second monitor, played by a temporary SCREEN_MONITORS first on the path, must be
 %   fitted to that monitor and stay on it (B3.10). The launch inputs (O2.4) are tested
@@ -56,7 +58,11 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   they were inputs, and passing those explicitly changes nothing; each input is taken,
 %   drawn and shown by its control; a launch frame bigger than the screen is computed at
 %   full size and shown scaled down, with the warning; and a value that breaks its rule
-%   is refused by the arguments block before any window opens.
+%   is refused by the arguments block before any window opens. The screenshot button is
+%   pressed with a temporary current folder: its PNG must be the frame read back from
+%   the screen, numbered one past the highest already there, in a folder it makes. The
+%   two icon buttons, screenshot and Zoom Movie, must sit at the left end of the row,
+%   and Zoom Movie must look different pressed.
 %
 % See also MANDELBROT_GUI, EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS,
 %          TEST_WRITE_MOVIE, TEST_MOVIE_WAITBAR, TEST_SCREEN_WORK_AREA, MANDELBROT_TEST_CASE
@@ -220,48 +226,49 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'the default cap');
         end
 
-        function zoom_level_and_movie_time_boxes_store_valid_values(test_case)
-            % positive numbers are stored for Make Movie (B2.16); anything else is refused, and so
-            % is a movie time that gives fewer than 2 frames at 30 per second
-            [fig, state] = start_gui(test_case);
+        function movie_time_box_stores_valid_values(test_case)
+            % Empty at launch, automatic: in movie mode the box shows 1 s per decade of
+            % zoom, here 5 s for a view 10^-5 as wide as the set. A positive number of
+            % seconds is stored for Make Movie (B2.16); anything else is refused, and so is
+            % a movie time that gives fewer than 2 frames at 30 per second; an empty
+            % entry goes back to automatic, and the box shows its length again.
+            [fig, state] = start_gui(test_case, 'width', 5e-5);
+            box = find_control(fig, 'set_movie_time');
+            test_case.verifyEmpty(state.movie_seconds, 'automatic at launch');
+            test_case.verifyEqual(box.String, '', 'the box at launch');
             switch_mode(fig, 'Movie');
-            refused = {'abc', '0', '-2', 'Inf', 'NaN', ''};
-            boxes = {'set_zoom_level', 'zoom_exponent', 0.5, ...
-                'mandelbrot_gui:invalid_zoom_level', refused;
-                'set_movie_time', 'movie_seconds', 2, ...
-                'mandelbrot_gui:invalid_movie_time', [refused, {'0.04', '0.01'}]};
-            for row = boxes'
-                [callback_name, setting, start, warning_id, bad_entries] = row{:};
-                box = find_control(fig, callback_name);
-                test_case.verifyEqual(char(box.Visible), 'on', [setting, ': box visible']);
-                test_case.verifyEqual(state.(setting), start, [setting, ' at launch']);
-                test_case.verifyEqual(box.String, num2str(start), [setting, ': the box']);
-                for typed = bad_entries
-                    enter_text(test_case, box, typed{1}, warning_id);
-                    test_case.verifyEqual(state.(setting), start, ...
-                        sprintf('%s kept after "%s"', setting, typed{1}));
-                    test_case.verifyEqual(box.String, num2str(start), ...
-                        sprintf('%s: box reverted after "%s"', setting, typed{1}));
-                end
-                enter_text(test_case, box, '12.5', '');
-                test_case.verifyEqual(state.(setting), 12.5, [setting, ' after "12.5"']);
+            test_case.verifyEqual(char(box.Visible), 'on', 'the box is shown');
+            test_case.verifyEqual(box.String, '5', 'the automatic length, 5 decades');
+            for typed = {'abc', '0', '-2', 'Inf', 'NaN', '0.04', '0.01'}
+                enter_text(test_case, box, typed{1}, 'mandelbrot_gui:invalid_movie_time');
+                test_case.verifyEmpty(state.movie_seconds, ...
+                    sprintf('kept automatic after "%s"', typed{1}));
+                test_case.verifyEqual(box.String, '5', ...
+                    sprintf('the box reverted after "%s"', typed{1}));
             end
-            % the shortest movie time taken: 0.05 s, 2 frames
-            enter_text(test_case, find_control(fig, 'set_movie_time'), '0.05', '');
-            test_case.verifyEqual(state.movie_seconds, 0.05, ...
-                'movie_seconds after "0.05"');
+            enter_text(test_case, box, '12.5', '');
+            test_case.verifyEqual(state.movie_seconds, 12.5, 'after "12.5"');
+            enter_text(test_case, box, '0.05', '');  % the shortest: 2 frames
+            test_case.verifyEqual(state.movie_seconds, 0.05, 'after "0.05"');
+            enter_text(test_case, box, '', '');
+            test_case.verifyEmpty(state.movie_seconds, 'automatic again after ""');
+            test_case.verifyEqual(box.String, '5', 'the box shows the automatic length');
+            switch_mode(fig, 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
+            test_case.verifyEqual(box.String, '', 'back to empty in explore mode');
         end
 
         function movie_boxes_are_labelled_and_explained(test_case)
-            % In Movie mode the zoom-level box sits under 'Zoom:' and the movie-time box
-            % under 'Seconds:', each label above its box and overlapping it across, and
-            % each box, Make Movie, the colour-levels and max-depth boxes and both colour
-            % buttons have a tooltip saying what they set or do (B2.34).
+            % In Movie mode the movie-time box sits under 'Seconds:', above it and
+            % overlapping it across, and each box, Make Movie, the colour-levels and
+            % max-depth boxes, both colour buttons and the two icon buttons have a
+            % tooltip saying what they set or do (B2.34); Make Movie's gives the movie's
+            % range in movie mode.
             fig = start_gui(test_case);
             switch_mode(fig, 'Movie');
             drawnow
             labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
-            pairs = {'Zoom:', 'set_zoom_level'; 'Seconds:', 'set_movie_time'};
+            pairs = {'Seconds:', 'set_movie_time'};
             for row = pairs'
                 [text, callback_name] = row{:};
                 label = labelled(text);
@@ -275,10 +282,12 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 test_case.verifyGreaterThan(across, 0, sprintf('"%s" over its box', text));
             end
             % what each tooltip must mention
-            expected = {'set_zoom_level', {'zoom', 'power of ten', '10^value', 'view'};
-                'set_movie_time', {'length in seconds', '30 frames per second', '0.05 s'};
+            expected = {'set_movie_time', {'length in seconds', '30 frames per second', ...
+                '0.05 s', 'empty for automatic', '1 s per decade'};
                 'make_movie_callback', {'asks where', 'movie.mp4', 'current folder', ...
-                'movie.avi'};
+                'movie.avi', 'whole set', 'from width 5 to 5, 0 decades'};
+                'save_screenshot', {'Save screenshot'};
+                'set_app_mode', {'Zoom movie'};
                 'enter_color_levels', {'shallowest escape', 'positive integer'};
                 'enter_max_depth', {'Hard cap'}};
             for row = expected'
@@ -555,9 +564,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % warning (B3.2), relative to the current folder, a temporary one (O2.7)
             [movie_name, movie_warning] = temporary_movie_folder(test_case, 'zoom');
             movie_file = fullfile(pwd, movie_name);
-            [fig, state] = start_gui(test_case, 'movie_file', 'zoom.mov');
+            [fig, state] = start_gui(test_case, 'movie_file', 'zoom.mov', 'width', 0.5);
             switch_mode(fig, 'Movie');
-            enter_text(test_case, find_control(fig, 'set_zoom_level'), '1', '');
             enter_text(test_case, find_control(fig, 'set_movie_time'), '0.05', '');
             enter_text(test_case, state.show_x_center, '-0.75', '');
             enter_text(test_case, state.show_y_center, '0.1', '');
@@ -580,8 +588,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
             switch_mode(fig, 'Explore');
             drawnow  % as in the mode-switch test, before the figure can be closed
-            test_case.verifyEqual(state.center, view_center, 'Explore after Make Movie: centre kept');
-            test_case.verifyEqual(state.width, view_width, 'Explore after Make Movie: width kept');
+            test_case.verifyEqual(state.center, view_center, ...
+                'Explore after Make Movie: centre kept');
+            test_case.verifyEqual(state.width, view_width, ...
+                'Explore after Make Movie: width kept');
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
                 'Explore after Make Movie: the same frame');
 
@@ -596,7 +606,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             cmap_name = state.cmap_name;
             colour = @(frame) depth_to_rgb(frame, ...
                 escape_colormap(cmap_name, colour_scale(frame)));
-            difference = @(centre) mean(abs(first - colour(generate_frame(view_width, ...
+            difference = @(centre) mean(abs(first - colour(generate_frame(5, ...
                 centre, state.resolution, state.depth_levels, state.log_colour, ...
                 state.computation_mode, [], search_cap))), 'all');
             test_case.verifyLessThan(difference(complex(-0.75, 0.1)), ...
@@ -626,7 +636,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             for log_colour = [0, 1]
                 [fig, state] = start_gui(test_case, 'resolution', [60, 40], 'width', 3, ...
                     'center', -0.5, 'cmap_name', 'jet', 'log_colour', log_colour, ...
-                    'zoom_exponent', 2, 'movie_seconds', 0.1, 'movie_file', 'zoom');
+                    'movie_seconds', 0.1, 'movie_file', 'zoom');
                 switch_mode(fig, 'Movie');
                 enter_text(test_case, state.show_x_center, num2str(real(movie_center)), '');
                 enter_text(test_case, state.show_y_center, num2str(imag(movie_center)), '');
@@ -638,8 +648,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 label = sprintf('log_colour %d', log_colour);
                 test_case.assertEqual(n_frames, 3, label);
                 verify_plain_values(test_case, render_frame, label);
-                widths = movie_widths(state.width, state.zoom_exponent, ...
-                    state.movie_seconds, frame_rate);  % Make Movie's, from its own inputs
+                widths = movie_widths(5, log10(5 / state.width), state.movie_seconds, ...
+                    frame_rate);  % Make Movie's: from the whole set to the view
                 rows = zeros(1, n_frames);
                 for k = 1:n_frames
                     frame = generate_frame(widths(k), movie_center, state.resolution, ...
@@ -674,7 +684,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.applyFixture(matlab.unittest.fixtures.PathFixture(shadow.Folder));
             test_case.addTeardown(@() rmappdata_if_set(groot, {'test_uiputfile_inputs', ...
                 'test_uiputfile_answer'}));
-            [fig, state] = start_gui(test_case);
+            [fig, state] = start_gui(test_case, 'width', 0.5);
             test_case.verifyEqual(state.movie_file, '', 'no movie_file: Make Movie asks');
             switch_mode(fig, 'Movie');
             enter_text(test_case, find_control(fig, 'set_movie_time'), '0.05', '');
@@ -720,7 +730,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             end
             n_frames = block + 2;  % two blocks, the second of 2 frames
             [fig, state] = start_gui(test_case, 'resolution', [200, 120], 'movie_file', ...
-                'zoom', 'movie_seconds', n_frames / 30);
+                'zoom', 'movie_seconds', n_frames / 30, 'width', 0.5);
             switch_mode(fig, 'Movie');
             presser = timer('ExecutionMode', 'fixedSpacing', 'Period', 0.01, ...
                 'TimerFcn', @press_waitbar_cancel);
@@ -731,7 +741,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(presser.Running, 'off', 'Cancel was pressed');
             movie_file = fullfile(pwd, movie_name);
             test_case.verifySubstring(printed, sprintf(['Movie stopped after %d of %d ', ...
-                'frames, written to %s'], block, n_frames, movie_file), 'Make Movie says it stopped');
+                'frames, written to %s'], block, n_frames, movie_file), ...
+                'Make Movie says it stopped');
             test_case.verifySize(read(VideoReader(movie_file)), ...
                 [state.resolution(2), state.resolution(1), 3, block], ...
                 'the file is closed, holding the first block');
@@ -748,23 +759,22 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             readouts = ismember(controls, [state.show_x_center, state.show_y_center]);
             at_launch = control_states(controls, readouts);
             labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
-            movie_only = [labelled('Center:'), labelled('Zoom:'), labelled('10^ '), ...
-                labelled('Seconds:'), find_control(fig, 'make_movie_callback'), ...
-                find_control(fig, 'set_zoom_level'), find_control(fig, 'set_movie_time')];
+            movie_only = [labelled('Center:'), labelled('Seconds:'), ...
+                find_control(fig, 'make_movie_callback'), find_control(fig, 'set_movie_time')];
             position_label = labelled('Position:');
-            test_case.assertSize(movie_only, [1, 7], 'the seven movie-only controls');
+            test_case.assertSize(movie_only, [1, 4], 'the four movie-only controls');
             test_case.assertSize(position_label, [1, 1], 'one "Position:" label');
             visible = @(controls) arrayfun(@(h) char(h.Visible), controls, 'UniformOutput', false);
             tooltips = @() {char(state.show_x_center.TooltipString), ...
                 char(state.show_y_center.TooltipString)};
-            test_case.verifyEqual(visible(movie_only), repmat({'off'}, 1, 7), ...
+            test_case.verifyEqual(visible(movie_only), repmat({'off'}, 1, 4), ...
                 'launch: the movie-only controls hidden');
             test_case.verifyEqual(char(position_label.Visible), 'on', 'launch: "Position:" shown');
             test_case.verifyTrue(all(cellfun(@isempty, tooltips())), 'launch: no readout tooltip');
 
             switch_mode(fig, 'Movie');
             in_movie = control_states(controls, readouts);
-            test_case.verifyEqual(visible(movie_only), repmat({'on'}, 1, 7), ...
+            test_case.verifyEqual(visible(movie_only), repmat({'on'}, 1, 4), ...
                 'Movie: the movie-only controls shown');
             test_case.verifyEqual(char(position_label.Visible), 'off', 'Movie: "Position:" hidden');
             test_case.verifyEqual({state.show_x_center.Style, state.show_y_center.Style}, ...
@@ -1019,16 +1029,20 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function zoom_movie_button_switches_modes_both_ways(test_case)
-            % One toggle button, 'Zoom Movie', at the left end of the row, in place of the
+            % One toggle button with a movie-camera icon, tooltip 'Zoom movie', at the
+            % left end of the row, just right of the screenshot button, in place of the
             % Explore / Movie radio buttons: released at launch, in explore mode; pressed,
-            % movie mode, with the movie controls and 'Make Movie' shown and no click
-            % callback; released again, explore mode as at launch; and again, both ways.
+            % drawn white on blue, movie mode, with the movie controls and 'Make Movie'
+            % shown and no click callback; released again, explore mode as at launch,
+            % drawn as at launch; and again, both ways.
             [fig, state] = start_gui(test_case);
             toggle = find_control(fig, 'set_app_mode');
             test_case.verifyEqual(toggle.Style, 'togglebutton', 'a toggle button');
-            test_case.verifyEqual(toggle.String, 'Zoom Movie', 'its label');
-            test_case.verifyNotEmpty(char(toggle.TooltipString), 'it has a tooltip');
+            test_case.verifyEqual(toggle.String, '', 'an icon, no text');
+            test_case.verifySize(toggle.CData, [28, 28, 3], 'a 28-pixel RGB icon');
+            test_case.verifyEqual(char(toggle.TooltipString), 'Zoom movie', 'its tooltip');
             test_case.verifyEqual(toggle.Value, 0, 'released at launch');
+            released = {toggle.CData, toggle.BackgroundColor};
             test_case.verifyEqual(state.app_mode, 'explore', 'explore mode at launch');
             groups = findall(fig, 'Type', 'uibuttongroup');
             test_case.verifyEqual({groups.Title}, {'Colours'}, 'no Explore / Movie group');
@@ -1039,6 +1053,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             colours = getpixelposition(groups(1));
             test_case.verifyLessThan(toggle.Position(1) + toggle.Position(3), colours(1), ...
                 'left of the Colours group, at the left end of the row');
+            camera = find_control(fig, 'save_screenshot');
+            test_case.verifyLessThan(camera.Position(1) + camera.Position(3), ...
+                toggle.Position(1), 'the screenshot button just left of it');
             make_movie = find_control(fig, 'make_movie_callback');
             test_case.verifyEqual(make_movie.String, 'Make Movie', 'Make Movie''s label');
             test_case.verifyEmpty(findall(fig, 'Type', 'uicontrol', 'String', 'GO!'), ...
@@ -1048,6 +1065,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 label = sprintf('press %d', round);
                 switch_mode(fig, 'Movie');
                 test_case.verifyEqual(state.app_mode, 'movie', [label, ': movie mode']);
+                test_case.verifyNotEqual(toggle.BackgroundColor, released{2}, ...
+                    [label, ': drawn pressed, another background']);
+                test_case.verifyNotEqual(toggle.CData, released{1}, ...
+                    [label, ': drawn pressed, another icon']);
                 test_case.verifyEqual(char(make_movie.Visible), 'on', ...
                     [label, ': Make Movie shown']);
                 test_case.verifyEqual({state.show_x_center.Style, ...
@@ -1061,6 +1082,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 switch_mode(fig, 'Explore');
                 drawnow  % the boxes turn back into text later, in Java; let that finish
                 test_case.verifyEqual(state.app_mode, 'explore', [label, ': explore mode']);
+                test_case.verifyEqual({toggle.CData, toggle.BackgroundColor}, released, ...
+                    [label, ': drawn released again']);
                 test_case.verifyEqual(char(make_movie.Visible), 'off', ...
                     [label, ': Make Movie hidden']);
                 test_case.verifyEqual({state.show_x_center.Style, ...
@@ -1070,6 +1093,109 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
                     [label, ': the same frame']);
             end
+        end
+
+        function make_movie_zooms_from_the_whole_set_to_the_view(test_case)
+            % The movie's first frame is the whole set, 5 wide, and its last as wide as
+            % the view, at the movie centre; automatic, it lasts 1 s per decade, at least
+            % 2 s, and a movie_seconds input wins. A launch width wider than 5 is the first
+            % frame's instead. A view no narrower than that gives no zoom: a warning, and
+            % no movie. WRITE_MOVIE is a temporary one first on the path, which records
+            % what Make Movie hands it and writes nothing.
+            [~, movie_warning] = temporary_movie_folder(test_case, 'zoom');
+            shadow = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            file = fopen(fullfile(shadow.Folder, 'write_movie.m'), 'w');
+            fprintf(file, ['function [file_path, frames_written] = write_movie(', ...
+                'file_name, frame_rate, n_frames, render_frame, varargin)\n', ...
+                'setappdata(groot, ''test_write_movie_inputs'', ', ...
+                '{file_name, frame_rate, n_frames, render_frame});\n', ...
+                'file_path = file_name;\nframes_written = n_frames;\nend\n']);
+            fclose(file);
+            test_case.applyFixture(matlab.unittest.fixtures.PathFixture(shadow.Folder));
+            test_case.addTeardown(@() rmappdata_if_set(groot, {'test_write_movie_inputs'}));
+            % {inputs, first width, frames}: 4.3 decades, 4.3 s; 0.5 decades, 2 s; a
+            % movie_seconds input of 1 s; a launch width of 8, then zoomed into 0.08
+            cases = {{'width', 2.5e-4}, 5, 129; {'width', 1.58}, 5, 60; ...
+                {'width', 2.5e-4, 'movie_seconds', 1}, 5, 30; {'width', 8}, 8, 60};
+            for k = 1:size(cases, 1)
+                [inputs, first_width, frames] = cases{k, :};
+                [fig, state] = start_gui(test_case, 'resolution', [60, 40], ...
+                    'movie_file', 'zoom', inputs{:});
+                label = sprintf('case %d', k);
+                if k == 4
+                    state.width = 0.08;  % zoomed in two decades from the launch width
+                end
+                test_case.verifyEqual(state.movie_start_width, first_width, label);
+                switch_mode(fig, 'Movie');
+                rmappdata_if_set(groot, {'test_write_movie_inputs'});
+                fire_capturing_output(test_case, fig, ...
+                    find_control(fig, 'make_movie_callback'), movie_warning);
+                inputs = getappdata(groot, 'test_write_movie_inputs');
+                test_case.assertNotEmpty(inputs, [label, ': a movie']);
+                test_case.verifyEqual(inputs{3}, frames, [label, ': frames']);
+                widths = movie_widths(first_width, log10(first_width / state.width), ...
+                    frames / 30, 30);
+                test_case.verifyEqual(widths([1, end]), [first_width, state.width], ...
+                    'RelTol', 1e-12, [label, ': from the whole set to the view']);
+            end
+
+            % the launch view: no zoom, no movie
+            [fig, state] = start_gui(test_case, 'movie_file', 'zoom');
+            switch_mode(fig, 'Movie');
+            rmappdata_if_set(groot, {'test_write_movie_inputs'});
+            fire_capturing_output(test_case, fig, find_control(fig, 'make_movie_callback'), ...
+                'mandelbrot_gui:no_zoom');
+            test_case.verifyFalse(isappdata(groot, 'test_write_movie_inputs'), ...
+                'no movie at the launch view');
+            test_case.verifyEqual(state.width, 5, 'the view is left alone');
+        end
+
+        function screenshot_saves_the_frame_as_shown(test_case)
+            % The camera button saves the frame on screen, coloured as it is drawn, at
+            % frame resolution, as the next numbered PNG in the screenshot folder, which
+            % it makes if need be, relative to the current folder; it never overwrites a
+            % file, and prints the path. The default folder is screenshots in the current
+            % folder at the time of the click.
+            test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            [fig, state] = start_gui(test_case, 'resolution', [60, 40], ...
+                'screenshot_folder', 'shots', 'cmap_name', 'jet');
+            camera = find_control(fig, 'save_screenshot');
+            test_case.verifyEqual(camera.String, '', 'an icon, no text');
+            test_case.verifySize(camera.CData, [28, 28, 3], 'a 28-pixel RGB icon');
+            test_case.verifyFalse(isfolder('shots'), 'no folder before the first click');
+            printed = fire_capturing_output(test_case, fig, camera, '');
+            first = fullfile(pwd, 'shots', 'screenshot_001.png');
+            test_case.verifySubstring(printed, sprintf('Screenshot saved to %s', first), ...
+                'the path printed');
+            test_case.assertTrue(isfile(first), 'the folder made, the first file written');
+            shot = imread(first);
+            drawn = im2frame(depth_to_rgb(state.depth_map, state.cmap));
+            test_case.verifyEqual(shot, drawn.cdata, ...
+                'the frame, as coloured on screen, at frame resolution, as a movie frame');
+            test_case.verifyEqual(shot, shown_frame(state.depth_map, state.cmap_name), ...
+                'the frame as it is drawn, read back from the screen');
+
+            % numbering: one past the highest, never overwriting, other files ignored
+            fire_capturing_output(test_case, fig, camera, '');
+            test_case.verifyTrue(isfile(fullfile('shots', 'screenshot_002.png')), 'the second');
+            copyfile(first, fullfile('shots', 'screenshot_041.png'));
+            fclose(fopen(fullfile('shots', 'screenshot_99x.png'), 'w'));
+            listing_before = dir(fullfile('shots', 'screenshot_041.png'));
+            switch_mode(fig, 'Movie');  % in movie mode too
+            fire_capturing_output(test_case, fig, camera, '');
+            test_case.verifyTrue(isfile(fullfile('shots', 'screenshot_042.png')), ...
+                'one past the highest number');
+            test_case.verifyEqual(dir(fullfile('shots', 'screenshot_041.png')).bytes, ...
+                listing_before.bytes, 'the highest is left as it was');
+            test_case.verifyNumElements(dir(fullfile('shots', '*.png')), 5, 'five files');
+            switch_mode(fig, 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
+
+            % the default folder: screenshots, here
+            fig = start_gui(test_case, 'resolution', [60, 40]);
+            fire_capturing_output(test_case, fig, find_control(fig, 'save_screenshot'), '');
+            test_case.verifyTrue(isfile(fullfile(pwd, 'screenshots', 'screenshot_001.png')), ...
+                'the default folder, screenshots in the current folder');
         end
 
         function two_windows_keep_their_own_views(test_case)
@@ -1214,12 +1340,12 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'Width', 0.5, 'Resolution', [500; 500], 'depth_levels', int32(30), ...
                 'zoom_rect_frac', 0.2, 'log_colour', false, 'cmap_name', "Jet", ...
                 'computation_mode', 'CPU', 'max_search_depth', 5000, ...
-                'zoom_exponent', 2, 'movie_seconds', 4, 'movie_file', "clip.mov");
+                'movie_seconds', 4, 'movie_file', "clip.mov", 'screenshot_folder', "shots");
             test_case.verifyEqual(launch_warning, '', 'no warning at launch');
             expected = struct('center', center, 'width', 0.5, 'resolution', [500, 500], ...
                 'depth_levels', 30, 'zoom_rect_frac', 0.2, 'zoom_rect_size', [100, 100], ...
                 'log_colour', 0, 'cmap_name', 'jet', 'computation_mode', 'cpu', ...
-                'max_search_depth', 5000, 'zoom_exponent', 2, 'movie_seconds', 4, ...
+                'max_search_depth', 5000, 'screenshot_folder', 'shots', 'movie_seconds', 4, ...
                 'movie_file', 'clip.mov', 'app_mode', 'explore');
             for name = fieldnames(expected)'
                 test_case.verifyEqual(state.(name{1}), expected.(name{1}), name{1});
@@ -1240,7 +1366,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(fig.Colormap, escape_colormap('jet', ...
                 colour_scale(state.depth_map)), 'drawn in Jet');
             boxes = {'enter_color_levels', '30'; 'enter_max_depth', '5000'; ...
-                'set_zoom_level', '2'; 'set_movie_time', '4'};
+                'set_movie_time', '4'};
             for row = boxes'
                 box = find_control(fig, row{1});
                 test_case.verifyEqual(box.String, row{2}, row{1});
@@ -1314,12 +1440,13 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'max_search_depth', 1.5, 'mandelbrot_gui:invalid_max_depth'
                 'max_search_depth', Inf, 'mandelbrot_gui:invalid_max_depth'
                 'max_search_depth', 'abc', 'mandelbrot_gui:invalid_max_depth'
-                'zoom_exponent', 0, 'MATLAB:validators:mustBePositive'
-                'zoom_exponent', NaN, 'MATLAB:validators:mustBeFinite'
                 'movie_seconds', 0.04, 'mandelbrot_gui:invalid_movie_time'
+                'movie_seconds', 'abc', 'mandelbrot_gui:invalid_movie_time'
+                'movie_seconds', [1, 2], 'mandelbrot_gui:invalid_movie_time'
                 'movie_seconds', -1, 'mandelbrot_gui:invalid_movie_time'
                 'movie_file', 3, 'MATLAB:validators:mustBeTextScalar'
-                'movie_file', ["a", "b"], 'MATLAB:validators:mustBeTextScalar'};
+                'movie_file', ["a", "b"], 'MATLAB:validators:mustBeTextScalar'
+                'screenshot_folder', 3, 'MATLAB:validators:mustBeTextScalar'};
             old_figures = findall(groot, 'Type', 'figure');
             test_case.addTeardown(@close_new_figures, old_figures);
             for row = bad'
@@ -1332,6 +1459,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                     sprintf('%s: the message names the argument: "%s"', label, message));
             end
             identifier = launch_error('bogus_name', 1);
+            test_case.verifyEqual(identifier, 'MATLAB:TooManyInputs', 'an unknown name');
+            identifier = launch_error('zoom_exponent', 2);  % went with the zoom-level box
             test_case.verifyEqual(identifier, 'MATLAB:TooManyInputs', 'an unknown name');
             identifier = launch_error('width');
             test_case.verifyEqual(identifier, 'MATLAB:TooManyInputs', 'a name with no value');
@@ -1354,8 +1483,8 @@ function defaults = launch_defaults()
     defaults = struct('center', -0.840018751752590 + 0.224304941677271i, 'width', 5, ...
         'resolution', [1100, 600], 'depth_levels', 50, 'zoom_rect_frac', 0.1, ...
         'log_colour', 1, 'cmap_name', 'hot', 'computation_mode', computation_mode, ...
-        'max_search_depth', [], 'zoom_exponent', 0.5, 'movie_seconds', 2, ...
-        'movie_file', '');
+        'max_search_depth', [], 'movie_seconds', [], 'movie_file', '', ...
+        'screenshot_folder', 'screenshots');
 end
 
 function [identifier, message] = launch_error(varargin)

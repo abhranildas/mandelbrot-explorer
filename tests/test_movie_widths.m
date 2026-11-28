@@ -1,5 +1,5 @@
 classdef test_movie_widths < mandelbrot_test_case
-% TEST_MOVIE_WIDTHS  Tests for MOVIE_WIDTHS, the frame count and zoom schedule of Make Movie's movie.
+% TEST_MOVIE_WIDTHS  Tests for MOVIE_WIDTHS, the frame count and zoom schedule of Make Movie.
 %   results = runtests('tests/test_movie_widths.m')
 %
 %   The movie must have round(movie_seconds * frame_rate) frames, the first start_width

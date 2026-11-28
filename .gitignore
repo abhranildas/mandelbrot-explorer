@@ -8,3 +8,4 @@ codegen/
 *.mat
 !tools/golden_ref.mat
 .buildtool/
+screenshots/

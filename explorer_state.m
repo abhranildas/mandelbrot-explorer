@@ -15,7 +15,7 @@ classdef explorer_state < handle
 %   make.
 %
 %   Before O2.2 these were global variables shared by every window, and cmap_name,
-%   max_search_depth, zoom_exponent and movie_seconds were the figure's application
+%   max_search_depth, the movie's zoom and movie_seconds were the figure's application
 %   data (B2.13).
 %
 % Properties
@@ -51,11 +51,15 @@ classdef explorer_state < handle
 %   The movie, read by Make Movie
 %   x_center          real part of the movie centre, complex-plane units
 %   y_center          imaginary part of the movie centre, complex-plane units
-%   zoom_exponent     the movie's whole zoom, from its first frame to its last, as a
-%                     power of ten
-%   movie_seconds     the movie's length, seconds
+%   movie_start_width the movie's first width, complex-plane units: the whole set, 5, or
+%                     the launch width if wider; its last is the view's width
+%   movie_seconds     the movie's length, seconds, or empty (default) for automatic, 1 s
+%                     per decade of zoom and at least 2 s
 %   movie_file        where the movie is written, char, its extension replaced by the
 %                     profile's; '' (default) to ask with a save dialog each time (O2.7)
+%   The screenshots
+%   screenshot_folder where the screenshot button saves its images, char; 'screenshots'
+%                     (default), relative to the current folder when it is pressed
 %
 % See also MANDELBROT_GUI, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE, GENERATE_FRAME
 
@@ -80,8 +84,9 @@ classdef explorer_state < handle
         show_y_center = []
         x_center
         y_center
-        zoom_exponent
-        movie_seconds
+        movie_start_width = 5
+        movie_seconds = []
         movie_file = ''
+        screenshot_folder = 'screenshots'
     end
 end
