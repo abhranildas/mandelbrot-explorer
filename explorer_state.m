@@ -32,7 +32,8 @@ classdef explorer_state < handle
 %   max_search_depth  hard cap on the search for the frame's shallowest escape, step
 %                     index, or empty (default) for GENERATE_FRAME's default
 %   cmap_name         name of the escapes' colormap function, char, 'hot' by default
-%   zoom_rect_frac    zoom rectangle as a fraction of the frame, also the zoom factor
+%   zoom_rect_frac    zoom rectangle as a fraction of the frame, also the zoom factor;
+%                     MANDELBROT_GUI's zoom menu sets it to 1 / its entry
 %   zoom_rect_size    zoom rectangle size [width height], pixels, zoom_rect_frac *
 %                     resolution
 %   app_mode          'explore' (default) or 'movie'
@@ -50,6 +51,10 @@ classdef explorer_state < handle
 %                     (default) for none
 %   show_y_center     handle of the box showing the imaginary part of location, or
 %                     empty (default) for none
+%   readout_paused    1-by-2 logical, [real imaginary]: true while that box is being
+%                     typed in, from its first key press until its entry is taken or
+%                     refused, so EXPLORE_MOUSE_MOVE leaves it alone; [false false]
+%                     (default)
 %   The movie, read by Make Movie
 %   x_center          real part of the movie centre, complex-plane units, decimal text,
 %                     char, every digit typed
@@ -86,6 +91,7 @@ classdef explorer_state < handle
         frame_axes
         show_x_center = []
         show_y_center = []
+        readout_paused = [false, false]
         x_center
         y_center
         movie_start_width = 5

@@ -61,8 +61,14 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   is refused by the arguments block before any window opens. The screenshot button is
 %   pressed with a temporary current folder: its PNG must be the frame read back from
 %   the screen, numbered one past the highest already there, in a folder it makes. The
-%   two icon buttons, screenshot and Zoom Movie, must sit at the left end of the row,
-%   and Zoom Movie must look different pressed.
+%   three icon buttons, home, screenshot and Zoom Movie, must sit at the left end of the
+%   row, and Zoom Movie must look different pressed. The home button must go back to the
+%   whole set, from a deep text centre too, and be disabled in movie mode; the zoom menu
+%   must set the zoom factor and the rectangle at once, with a launch fraction off its
+%   list added; a coordinate typed in a centre box in explore mode must recentre there,
+%   every digit kept at a deep view, a bad one be refused, and a key pressed pause the
+%   box's readout; and each of these must leave the window as it was when its compute
+%   fails (B2.39). With a usable GPU the GPU checkbox must name it (GPU_SHORT_NAME).
 %
 % See also MANDELBROT_GUI, EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS,
 %          TEST_WRITE_MOVIE, TEST_MOVIE_WAITBAR, TEST_SCREEN_WORK_AREA, MANDELBROT_TEST_CASE
@@ -775,7 +781,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(visible(movie_only), repmat({'off'}, 1, 4), ...
                 'launch: the movie-only controls hidden');
             test_case.verifyEqual(char(position_label.Visible), 'on', 'launch: "Position:" shown');
-            test_case.verifyTrue(all(cellfun(@isempty, tooltips())), 'launch: no readout tooltip');
+            hint = 'Type a coordinate and press Enter to go there';
+            test_case.verifyTrue(all(cellfun(@(tip) endsWith(tip, hint), tooltips())), ...
+                'launch: the readouts'' tooltips say a coordinate can be typed');
 
             switch_mode(fig, 'Movie');
             in_movie = control_states(controls, readouts);
@@ -790,8 +798,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
             switch_mode(fig, 'Explore');
             drawnow  % the boxes turn back into text later, in Java; let that finish
-            test_case.verifyTrue(all(cellfun(@isempty, tooltips())), ...
-                'Explore after Movie: no tooltip on the readouts');
+            test_case.verifyTrue(all(cellfun(@(tip) endsWith(tip, hint), tooltips())), ...
+                'Explore after Movie: the readouts'' tooltips as at launch');
             again = control_states(controls, readouts);
             for k = 1:numel(controls)
                 test_case.verifyEqual(again(k), at_launch(k), sprintf( ...
@@ -865,8 +873,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             for p = 1:2
                 full_text = format_coordinate(parts(p), spacing(p));
                 label = sprintf('box %d, "%s"', p, full_text);
-                test_case.verifyEqual(boxes(p).TooltipString, full_text, ...
-                    [label, ': the full readout in the tooltip']);
+                test_case.verifyEqual(boxes(p).TooltipString, sprintf('%s\n%s', ...
+                    full_text, boxes(p).UserData), ...
+                    [label, ': the full readout in the tooltip, above the hint']);
                 shown = boxes(p).String;
                 test_case.verifyEqual(shown(end), char(8230), [label, ': an ellipsis']);
                 test_case.verifyTrue(startsWith(full_text, shown(1:end - 1)), ...
@@ -959,6 +968,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(state.computation_mode, 'cpu', 'the default is the CPU');
             box = find_control(fig, 'set_gpu_mode');
             test_case.verifyEqual(box.Value, 0, 'cleared at launch');
+            test_case.verifyEqual(box.String, 'GPU', 'no GPU to name');
             test_case.verifyEqual(char(box.Enable), 'off', 'disabled');
             test_case.verifyNotEmpty(box.TooltipString, 'the tooltip says why');
             box.Value = 1;
@@ -1091,9 +1101,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                     [label, ': drawn released again']);
                 test_case.verifyEqual(char(make_movie.Visible), 'off', ...
                     [label, ': Make Movie hidden']);
-                test_case.verifyEqual({state.show_x_center.Style, ...
-                    state.show_y_center.Style}, {'text', 'text'}, ...
-                    [label, ': the centre boxes are readouts']);
+                test_case.verifyEqual({func2str(state.show_x_center.Callback), ...
+                    func2str(state.show_y_center.Callback)}, ...
+                    {'mandelbrot_gui/go_to_x', 'mandelbrot_gui/go_to_y'}, ...
+                    [label, ': the centre boxes are readouts that go where typed']);
                 test_case.verifyNotEmpty(fig.WindowButtonDownFcn, [label, ': click zoom']);
                 test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
                     [label, ': the same frame']);
@@ -1475,6 +1486,189 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEmpty(new_figures(~ismember(new_figures, old_figures)), ...
                 'no window opened');
         end
+
+        function zoom_menu_sets_the_zoom_factor(test_case)
+            % The zoom menu, labelled 'Zoom x:' with a multiplication sign, offers 2, 4,
+            % 10 and 100, with 10 selected at launch, the default zoom_rect_frac of 0.1.
+            % An entry sets zoom_rect_frac to 1 / it, and the rectangle's size, at once,
+            % at the pointer, without recomputing the frame, and a click then zooms by it.
+            % An entry outside the list is refused. A launch zoom_rect_frac off the list is
+            % an entry of its own, in order, selected, and the row is still laid out.
+            [fig, state] = start_gui(test_case);
+            menu = find_control(fig, 'set_zoom_factor');
+            test_case.verifyEqual(menu.String, {'2'; '4'; '10'; '100'}, 'the entries');
+            test_case.verifyEqual(menu.String{menu.Value}, '10', '10 selected at launch');
+            test_case.verifyNotEmpty(menu.TooltipString, 'a tooltip');
+            label = findall(fig, 'Type', 'uicontrol', 'Style', 'text', ...
+                'String', ['Zoom ', char(215), ':']);
+            test_case.verifySize(label, [1, 1], 'one ''Zoom x:'' label');
+            move_pointer(fig, [0.4, 0.5]);
+            images = findall(fig, 'Type', 'image');
+            for entry = {'4', 0.25; '100', 0.01; '2', 0.5}'
+                [text, fraction] = entry{:};
+                menu.Value = find(strcmp(menu.String, text));
+                fire(test_case, fig, menu, '');
+                test_case.verifyEqual(state.zoom_rect_frac, fraction, [text, ': the fraction']);
+                test_case.verifyEqual(state.zoom_rect_size, fraction * state.resolution, ...
+                    [text, ': zoom_rect_size']);
+                pixel = fig.CurrentAxes.CurrentPoint(1, 1:2);
+                test_case.verifyEqual(state.zoom_rect.Position, ...
+                    [pixel - state.zoom_rect_size / 2, state.zoom_rect_size], 'AbsTol', 1e-9, ...
+                    [text, ': the rectangle, at once, at the pointer']);
+                test_case.verifyEqual(findall(fig, 'Type', 'image'), images, ...
+                    [text, ': the frame is not redrawn']);
+            end
+            check_click_zooms(test_case, fig, 'zoom factor 2');
+            menu.Value = 9;  % only code can choose this
+            fire(test_case, fig, menu, 'mandelbrot_gui:invalid_zoom');
+            test_case.verifyEqual(state.zoom_rect_frac, 0.5, 'kept after a bad entry');
+            test_case.verifyEqual(menu.String{menu.Value}, '2', 'the menu back on 2');
+
+            % a launch fraction off the list: an entry of its own, in order
+            [fig, state] = start_gui(test_case, 'zoom_rect_frac', 0.2);
+            menu = find_control(fig, 'set_zoom_factor');
+            test_case.verifyEqual(menu.String, {'2'; '4'; '5'; '10'; '100'}, ...
+                'a launch zoom_rect_frac of 0.2 adds 5');
+            test_case.verifyEqual(menu.String{menu.Value}, '5', '5 selected');
+            for entry = {'10', 0.1; '5', 0.2}'
+                menu.Value = find(strcmp(menu.String, entry{1}));
+                fire(test_case, fig, menu, '');
+                test_case.verifyEqual(state.zoom_rect_frac, entry{2}, entry{1});
+            end
+            fig = start_gui(test_case, 'zoom_rect_frac', 0.3);
+            menu = find_control(fig, 'set_zoom_factor');
+            test_case.verifyEqual(menu.String{menu.Value}, '3.333', ...
+                'a launch zoom_rect_frac of 0.3, to 4 digits');
+            verify_row_layout(test_case, fig, 'zoom factor 3.333');
+        end
+
+        function centre_boxes_go_where_typed(test_case)
+            % In explore mode the centre boxes show the pointer's coordinate over the
+            % frame and the view's centre off it. A part typed and entered recentres the
+            % view there, the other part and the width kept, and redraws; a bad entry is
+            % refused, the window as it was; a key pressed in a box pauses its readout
+            % until it is entered or Escape is pressed; and a compute that fails leaves the
+            % window as it was (B2.39). A deep view keeps a typed part as text, every digit.
+            [fig, state] = start_gui(test_case);
+            boxes = [state.show_x_center, state.show_y_center];
+            launch_center = state.center;
+            width = state.width;
+            move_pointer_off_frame(fig);
+            spacing = width / (state.resolution(1) - 1);
+            test_case.verifyEqual(str2double({boxes.String}), ...
+                [real(launch_center), imag(launch_center)], 'AbsTol', spacing, ...
+                'off the frame: the view''s centre');
+
+            enter_text(test_case, boxes(1), '-0.75', '');
+            test_case.verifyEqual(state.center, complex(-0.75, imag(launch_center)), ...
+                'the real part typed, the imaginary part kept');
+            test_case.verifyEqual(state.width, width, 'the width kept');
+            verify_drawn_frame(test_case, fig, 'a real part typed');
+            enter_text(test_case, boxes(2), ' 0.1 ', '');
+            test_case.verifyEqual(state.center, -0.75 + 0.1i, 'the imaginary part typed');
+            verify_drawn_frame(test_case, fig, 'an imaginary part typed');
+            test_case.verifyEqual(str2double({boxes.String}), [-0.75, 0.1], 'AbsTol', ...
+                spacing, 'the boxes show the new centre');
+
+            for typed = {'abc', '', 'Inf', 'NaN', '1+2i', '0.5i'}
+                before = whole_window(test_case, fig);
+                enter_text(test_case, boxes(1), typed{1}, 'mandelbrot_gui:invalid_center');
+                test_case.verifyEqual(whole_window(test_case, fig), before, ...
+                    sprintf('"%s" refused: the window as it was, the box restored', typed{1}));
+            end
+
+            % a key pressed pauses that box's readout; Escape ends the pause
+            boxes(1).String = '-0.7';
+            press_key(boxes(1), '7');
+            move_pointer(fig, [0.3, 0.3]);
+            test_case.verifyEqual(boxes(1).String, '-0.7', 'the typing is kept');
+            test_case.verifyEqual(str2double(boxes(2).String), imag(state.location), ...
+                'AbsTol', spacing, 'the other box follows the pointer');
+            press_key(boxes(1), 'escape');
+            move_pointer(fig, [0.3, 0.3]);
+            test_case.verifyEqual(str2double(boxes(1).String), real(state.location), ...
+                'AbsTol', spacing, 'after Escape the box follows the pointer again');
+            boxes(1).String = '-0.5';
+            press_key(boxes(1), '5');
+            enter_text(test_case, boxes(1), '-0.5', '');
+            test_case.verifyEqual(state.readout_paused, [false, false], 'entered: no pause');
+            test_case.verifyEqual(state.center, -0.5 + 0.1i, 'entered: gone there');
+
+            before = whole_window(test_case, fig);
+            boxes(2).String = '0.25';
+            callback = boxes(2).Callback;
+            verify_fails_in_generate_frame(test_case, @() callback(boxes(2), []), ...
+                'a coordinate typed');
+            test_case.verifyEqual(whole_window(test_case, fig), before, ...
+                'the window after a failed go-to');
+
+            % a deep view: the typed part is kept as text, every digit
+            [fig, state] = start_gui(test_case, 'resolution', [60, 40], 'width', 1e-20, ...
+                'center', deep_center());
+            test_case.assertClass(state.center, 'string', 'a deep launch keeps its text');
+            view_imag = state.center(2);
+            typed = '-0.74364388703715870475219150611477';
+            enter_text(test_case, state.show_x_center, typed, '');
+            test_case.verifyEqual(state.center, [string(typed), view_imag], ...
+                'the deep real part kept as typed, every digit');
+            test_case.verifyEqual(state.width, 1e-20, 'the deep width kept');
+            verify_drawn_frame(test_case, fig, 'a deep real part typed');
+        end
+
+        function home_button_goes_back_to_the_whole_set(test_case)
+            % A button with a house icon, tooltip 'Whole set', at the left end of the row,
+            % left of the screenshot button, goes back to the default launch view, the
+            % centre a double, from a deep view whose centre is text and from a clicked
+            % one, and redraws; a compute that fails leaves the window as it was (B2.39).
+            % It is disabled in movie mode.
+            [fig, state] = start_gui(test_case, 'resolution', [120, 80], 'width', 1e-20, ...
+                'center', deep_center());
+            test_case.assertClass(state.center, 'string', 'a deep launch keeps its text');
+            home = find_control(fig, 'go_home');
+            test_case.verifyEqual(home.String, '', 'an icon, no text');
+            test_case.verifySize(home.CData, [28, 28, 3], 'a 28-pixel RGB icon');
+            test_case.verifyEqual(char(home.TooltipString), 'Whole set', 'its tooltip');
+            camera = find_control(fig, 'save_screenshot');
+            test_case.verifyLessThan(home.Position(1) + home.Position(3), camera.Position(1), ...
+                'left of the screenshot button');
+            defaults = launch_defaults();
+            fire(test_case, fig, home, '');
+            test_case.verifyEqual(state.center, defaults.center, 'the whole set''s centre');
+            test_case.verifyClass(state.center, 'double', 'a double again');
+            test_case.verifyEqual(state.width, defaults.width, 'the whole set''s width');
+            verify_drawn_frame(test_case, fig, 'home from a deep view');
+
+            check_click_zooms(test_case, fig, 'before home');
+            before = whole_window(test_case, fig);
+            callback = home.Callback;
+            verify_fails_in_generate_frame(test_case, @() callback(home, []), 'home');
+            test_case.verifyEqual(whole_window(test_case, fig), before, ...
+                'the window after a failed home');
+            fire(test_case, fig, home, '');
+            test_case.verifyEqual([state.center, state.width], ...
+                [defaults.center, defaults.width], 'home from a clicked view');
+            verify_drawn_frame(test_case, fig, 'home from a clicked view');
+
+            switch_mode(fig, 'Movie');
+            test_case.verifyEqual(char(home.Enable), 'off', 'disabled in movie mode');
+            switch_mode(fig, 'Explore');
+            drawnow  % the boxes turn back into readouts later, in Java; let that finish
+            test_case.verifyEqual(char(home.Enable), 'on', 'enabled in explore mode');
+        end
+
+        function gpu_checkbox_names_the_gpu(test_case)
+            % With a usable GPU the checkbox reads 'GPU: ' and the GPU's short name, its
+            % full name in the tooltip, and is wide enough for it (verify_row_layout).
+            test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
+            fig = start_gui(test_case);
+            device = gpuDevice();
+            box = find_control(fig, 'set_gpu_mode');
+            test_case.verifyEqual(box.String, ['GPU: ', gpu_short_name(device.Name)], ...
+                'the label names the GPU');
+            test_case.verifySubstring(char(box.TooltipString), char(device.Name), ...
+                'the tooltip gives its full name');
+            verify_row_layout(test_case, fig, 'the GPU named');
+        end
     end
 end
 
@@ -1586,6 +1780,30 @@ function move_pointer(fig, fraction)
         ./ window(3:4);
     callback = fig.WindowButtonMotionFcn;
     callback(fig, []);
+end
+
+function move_pointer_off_frame(fig)
+% MOVE_POINTER_OFF_FRAME  Move the pointer onto the control row, 4 pixels up from the
+%   figure's bottom edge and 600 across, off the frame, and fire the figure's mouse-move
+%   callback, as MATLAB would.
+    window = getpixelposition(fig);
+    fig.CurrentPoint = [600, 4] ./ window(3:4);
+    callback = fig.WindowButtonMotionFcn;
+    callback(fig, []);
+end
+
+function press_key(box, key)
+% PRESS_KEY  Fire an edit box's KeyPressFcn as MATLAB would for the key named key, such
+%   as '7' or 'escape'.
+    callback = box.KeyPressFcn;
+    callback(box, struct('Key', key, 'Character', '', 'Modifier', {{}}));
+end
+
+function center = deep_center()
+% DEEP_CENTER  A centre near Seahorse Valley with more digits than a double holds, as
+%   one decimal text.
+    center = ['-0.743643887037158704752191506114774 + ', ...
+        '0.131825904205311970493132056385139i'];
 end
 
 function switch_mode(fig, app_mode)
@@ -1788,10 +2006,10 @@ function verify_row_layout(test_case, fig, label)
 %   least as wide and as tall as its text's Extent, a radio button or checkbox with 16
 %   pixels more across for its glyph, and every visible menu at least as wide as its
 %   widest entry's Extent with 19 pixels more for its arrow, whichever entry is selected
-%   (B2.32), except a centre box in movie mode, an edit box that holds the centre in
-%   full and scrolls it; no two visible controls or button groups may overlap, except a
-%   radio button and its own group; and no control or group may overlap the frame's
-%   axes (B2.27).
+%   (B2.32), except a centre box in movie mode, which holds the centre in full and
+%   scrolls it (in explore mode a centre box is a readout, cut to fit); no two visible
+%   controls or button groups may overlap, except a radio button and its own group; and
+%   no control or group may overlap the frame's axes (B2.27).
     glyph = 16;  % a radio button's or checkbox's glyph and the gap beside it, pixels
     % a menu's arrow and the margins around its text, pixels: in R2024a's default font,
     % the narrowest menu that draws an entry whole, not cut short with '...', is that
@@ -1810,7 +2028,7 @@ function verify_row_layout(test_case, fig, label)
         if ~isprop(control, 'Style')
             continue  % a button group: its buttons are checked on their own
         end
-        if strcmp(control.Style, 'edit') && any(control == centre_boxes)
+        if strcmp(state.app_mode, 'movie') && any(control == centre_boxes)
             continue  % a movie-mode centre box: the full centre, scrolled
         end
         if strcmp(control.Style, 'popupmenu')

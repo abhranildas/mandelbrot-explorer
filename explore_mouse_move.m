@@ -20,6 +20,15 @@ function explore_mouse_move(state)
 %   of a pixel, and each part is written from that text, so neighbouring pixels show
 %   different numbers at any depth. The centre is only read, and keeps its form (B3.1).
 %
+%   The boxes show the pointer's coordinate only while the pointer is on the frame, its
+%   axes' data units within half a pixel of the frame's edge pixels. Off the frame, over
+%   the control row, say, they show the view's centre instead, written the same way, so
+%   a hand on its way to a box to type a coordinate finds the centre there (MANDELBROT_GUI's
+%   go-to). location is set from the pointer either way. A box whose readout_paused flag
+%   is set, one being typed in, is not written at all, so typing is never overwritten.
+%   A box's tooltip is its UserData, if that is text, MANDELBROT_GUI's hint, with the full
+%   readout before it when the readout is cut.
+%
 %   The readout is optional. A box that is empty in state, as in a figure the GUI did not
 %   make, or whose handle is no longer valid, is skipped; the zoom rectangle and location
 %   are updated either way (B2.5). The boxes are written with set, which does not move
@@ -41,6 +50,7 @@ function explore_mouse_move(state)
 %                            and TooltipString are set, or empty for none
 %            show_y_center   read: handle of the box showing imag(location), whose String
 %                            and TooltipString are set, or empty for none
+%            readout_paused  read: 1-by-2 logical; a box whose flag is true is skipped
 % Output
 %   none
 %
@@ -63,25 +73,40 @@ function explore_mouse_move(state)
     % the readout's precision: one pixel, across and down
     height = width * resolution(2) / resolution(1);
     spacing = [width, height] ./ max(resolution - 1, 1);
-    if isstring(location)
-        [real_part, imag_part] = deal(location(1), location(2));  % a deep frame's text
-    else
-        [real_part, imag_part] = deal(real(location), imag(location));
+    % on the frame, the pointer's coordinate; off it, the view's centre
+    pixel = coords(1, 1:2);
+    shown = location;
+    if any(pixel < 0.5 | pixel > resolution + 0.5)
+        shown = state.center;
+        if ~isnumeric(shown)
+            shown = center_parts(shown);  % text in any form, as its two parts
+        end
     end
-    show_readout(state.show_x_center, real_part, spacing(1));
-    show_readout(state.show_y_center, imag_part, spacing(2));
+    if isstring(shown)
+        [real_part, imag_part] = deal(shown(1), shown(2));  % a deep frame's text
+    else
+        [real_part, imag_part] = deal(real(shown), imag(shown));
+    end
+    paused = [state.readout_paused, false, false];  % [false false] if empty
+    if ~paused(1)
+        show_readout(state.show_x_center, real_part, spacing(1));
+    end
+    if ~paused(2)
+        show_readout(state.show_y_center, imag_part, spacing(2));
+    end
 end
 
 function show_readout(box, value, spacing)
 % SHOW_READOUT  Put value in the readout box, if there is one, cut to fit if it must be.
 %   show_readout(box, value, spacing)
 %
-%   Writes FORMAT_COORDINATE's fixed-point text, to the pixel, with no tooltip. If its
+%   Writes FORMAT_COORDINATE's fixed-point text, to the pixel, with the box's hint as
+%   its tooltip: its UserData if that is text, else none. If its
 %   Extent is wider than the box, the scientific-notation text with the same last digit
 %   is tried instead, when it is shorter. If that does not fit either, the box shows as
 %   much of the text as fits, its last digits replaced by an ellipsis, and the full
-%   text, every digit to the pixel, goes in the box's tooltip (B3.11). Fitting is
-%   measured, not counted, since the width of a character depends on the font.
+%   text, every digit to the pixel, goes in the box's tooltip, above the hint (B3.11).
+%   Fitting is measured, not counted, since the width of a character depends on the font.
 %
 % Inputs
 %   box      handle of a uicontrol, or empty; an empty or deleted handle is skipped
@@ -94,8 +119,12 @@ function show_readout(box, value, spacing)
     if ~(isscalar(box) && isgraphics(box))
         return
     end
+    hint = get(box, 'UserData');
+    if ~(ischar(hint) || (isstring(hint) && isscalar(hint)))
+        hint = '';
+    end
     full_text = format_coordinate(value, spacing);
-    set(box, 'String', full_text, 'TooltipString', '');
+    set(box, 'String', full_text, 'TooltipString', hint);
     if fits(box)
         return
     end
@@ -107,7 +136,7 @@ function show_readout(box, value, spacing)
             return
         end
     end
-    set(box, 'TooltipString', full_text);
+    set(box, 'TooltipString', strtrim(sprintf('%s\n%s', full_text, hint)));
     cut_to_fit(box, full_text);
 end
 
