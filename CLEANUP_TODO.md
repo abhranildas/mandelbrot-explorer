@@ -142,7 +142,7 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 - [x] 🟡 **O3.8.** [`-mechanical`] The `figure` call near the top of `mandelbrot_gui` passes `'Color', 'k'` twice, once before `'Position'` and once after it. The second has no effect beyond the first. Delete one. Marginal. Found in B2.24, from reading.
 - [x] 🟡 **O3.9.** [`-mechanical`] `mandelbrot_gui`'s nested callbacks declare `(src, event, handles)` and most read neither `src` nor `event`, while `handles` is never supplied (the GUI's own comment above them says so): Code Analyzer gives 25 INUSD warnings, now 25 of the GUI's 38 and of the repo's 38 since O2.2 cleared the GVMIS ones. Replace each unread argument with `~` and drop `handles`, which no caller passes. A signature change, if only in form, so not Stage 1; marginal. Found in O2.2, from the `checkcode` before/after.
 - [x] 🟡 **O3.10.** [`-mechanical`] `test_mandelbrot_gui`'s `start_gui` checks the launched figure's size with an exact `verifyEqual`, while its axes check beside it allows `'AbsTol', 1e-6`. Launched at 64 by 48, `getpixelposition` reads the figure's height as 104 less 5.7e-14 pixels, so the check fails on a layout that is right (seen in O2.7, which then launched its cancel test at 200 by 120 instead). Give the size check the same tolerance. Marginal: the GUI is right, and no test launches that small. Found in O2.7, by running it.
-- [ ] 🟡 **O3.11.** [`-mechanical`] Since S3.4, the Mandelbrot step loop is written twice: `escape_depth.m` (the one-point kernel the harness and `test_escape_depth` call) and `generate_frame`'s local `escape_depth_from` (the resumable copy the GPU path runs), and `escape_depth` has no caller outside the harness and the tests. GPU `arrayfun` rejects `nargin`, so one kernel cannot take both call forms; it can call a function in its own file, so one definition is possible: `escape_depth` calling a resumable kernel file, or the harness and tests moved to the resumable form. Low value while `cpu_and_gpu_agree` and the escape-depth tests keep the two in step. Found in S3.4.
+- [x] 🟡 **O3.11.** [`-mechanical`] Since S3.4, the Mandelbrot step loop is written twice: `escape_depth.m` (the one-point kernel the harness and `test_escape_depth` call) and `generate_frame`'s local `escape_depth_from` (the resumable copy the GPU path runs), and `escape_depth` has no caller outside the harness and the tests. GPU `arrayfun` rejects `nargin`, so one kernel cannot take both call forms; it can call a function in its own file, so one definition is possible: `escape_depth` calling a resumable kernel file, or the harness and tests moved to the resumable form. Low value while `cpu_and_gpu_agree` and the escape-depth tests keep the two in step. Found in S3.4. **Done** (3.3): the resumable kernel is now its own file, `escape_depth_from.m` (with S3.7's cycle check), and `escape_depth` runs it once from `z = 0`; signatures unchanged, `escape_depth` output `isequaln` HEAD on 78569 points × 7 caps, GPU frame times unchanged.
 
 </div>
 
@@ -1855,6 +1855,57 @@ Checks, MATLAB R2024a (24.1.0.2537033). `buildtool`, exit status 0: `Warnings: 0
 golden_harness replay: all 12 entries identical
 24.1.0.2537033 (R2024a)
 ```
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">O3.11 — one definition of the step loop</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Item O3.11: the Mandelbrot step loop was written twice, in `escape_depth.m` and in `generate_frame`'s local `escape_depth_from`. It is now written once, in a new file `escape_depth_from.m`: the resumable kernel moved out of `generate_frame` unchanged, statement for statement (S3.7's cycle check included), with a full header (summary, signature, `Inputs`/`Outputs` with units, `See also`). `escape_depth` keeps its signature and now runs that kernel once from `z = 0`, `escape_depth_from(x, y, 0, 0, nan, nan, nan, 0, max_depth)`, then takes the log if asked; `generate_frame`'s two `arrayfun(@escape_depth_from, ...)` calls now reach the file instead of the local function. The harness and `test_escape_depth` still call `escape_depth`, as the item asked.
+
+Still accurate: re-located by name, the two loops were as the item describes; S3.7, just before, had added the cycle check to `escape_depth_from` only, so the copies differed in that too, though not in any depth. `nargin` is still not needed: the one-point form is a separate function, `escape_depth`, calling the nine-argument kernel, which GPU `arrayfun` accepts (checked below).
+
+Why it is output-identical: `escape_depth`'s old loop and the kernel run from `z = complex(0, 0)` with step 0 first take the same statements at the same steps; the kernel's only additions are S3.7's chunked cycle checks, which stop only a point that provably never escapes, whose depth was already NaN at any cap. Verified, verbatim, HEAD's `escape_depth` (renamed `ed_before`) against the new one on 78569 points (a 301-by-261 grid over [-2.2, 0.8] × [-1.3, 1.3] and eight points on the real axis: three just right of the cusp, -1, 0, -0.75, -1.75, 1), at caps 0, 5, 127, 128, 200, 1000 and 1e4, log colour off and on, and the new `escape_depth` run as a GPU `arrayfun` kernel:
+
+```
+cap     0: 78569 points, escaped 9344, cpu same 1, gpu arrayfun same as cpu 1, log same 1
+cap     5: 78569 points, escaped 53371, cpu same 1, gpu arrayfun same as cpu 1, log same 1
+cap   127: 78569 points, escaped 63156, cpu same 1, gpu arrayfun same as cpu 1, log same 1
+cap   128: 78569 points, escaped 63162, cpu same 1, gpu arrayfun same as cpu 1, log same 1
+cap   200: 78569 points, escaped 63290, cpu same 1, gpu arrayfun same as cpu 1, log same 1
+cap  1000: 78569 points, escaped 63424, cpu same 1, gpu arrayfun same as cpu 1, log same 1
+cap 10000: 78569 points, escaped 63457, cpu same 1, gpu arrayfun same as cpu 1, log same 1
+escape_depth HEAD vs new: 7 of 7 caps isequaln (CPU), 7 of 7 log, GPU arrayfun 7 of 7
+```
+
+and `generate_frame` with the kernel in its own file, Stage 5's frame checks (3.5, S3.7), verbatim:
+
+```
+cpu vs gpu: 68 of 68 isequaln
+vs reference (HEAD d9c44dc): 136 of 136 arrays isequaln 
+vs reference (HEAD d9c44dc): 42 of 42 arrays isequaln 
+gpu vs cpu over min_depth hints and search caps: 1120 of 1120 isequaln
+```
+
+The GPU path's speed is unchanged by the move, interleaved, medians of 9, 1100 by 600, R2024a, RTX 4080 (`gf_before` HEAD `34f4fe6`, `gf_after` HEAD `86c32aa` with the local kernel, `generate_frame` this change; `(1)` is `isequaln` with `gf_before`), verbatim:
+
+```
+launch_w5   gf_before 0.0067 (1) gf_after 0.0066 (1) generate_frame 0.0064 (1)
+mid_w1e-3   gf_before 0.0119 (1) gf_after 0.0121 (1) generate_frame 0.0120 (1)
+deep_w1e-9  gf_before 0.0145 (1) gf_after 0.0150 (1) generate_frame 0.0147 (1)
+interior    gf_before 0.3195 (1) gf_after 0.0110 (1) generate_frame 0.0109 (1)
+near_card   gf_before 0.0175 (1) gf_after 0.0179 (1) generate_frame 0.0179 (1)
+seahorse    gf_before 0.0305 (1) gf_after 0.0310 (1) generate_frame 0.0309 (1)
+cusp9929    gf_before 0.3207 (1) gf_after 0.3267 (1) generate_frame 0.3268 (1)
+```
+
+Call sites, and why the list is exhaustive: `git grep -n -I escape_depth` over every tracked file before the change found `escape_depth` called only by `tools/golden_harness.m` and `tests/test_escape_depth.m` (signature unchanged, so both untouched), and `escape_depth_from` only in `generate_frame.m` (its two `arrayfun` calls, unchanged, now resolving to the file) and in `escape_depth.m`'s header. No `feval`, `str2func` or quoted-name reference to either exists. `which('escape_depth_from', '-all')` was empty before the file was added, so the new name shadows nothing. Headers updated: `generate_frame` (its description of the GPU path, `See also`), `escape_depth` (what it runs, `See also`); `test_escape_depth`'s header ("ESCAPE_DEPTH, the per-pixel GPU kernel, run on the CPU") is still true and was left alone.
+
+Checks, MATLAB R2024a (24.1.0.2537033), verbatim: `golden_harness replay: all 12 entries identical` (its `kernel_log*` entries run the new `escape_depth`, its GPU entries the moved kernel); `checkcode generate_frame.m: 0 messages`, `checkcode escape_depth.m: 0 messages`, `checkcode escape_depth_from.m: 0 messages`; `buildtool check test`, exit status 0: `Total Files: 41`, `Errors: 0 (Threshold: 0)`, `Warnings: 0 (Threshold: Inf)`; `Total Tests: 193`, `Passed: 193`, `Failed: 0`, `Incomplete: 0`. Every touched line is 100 characters or fewer, LF endings.
 
 </div>
 
