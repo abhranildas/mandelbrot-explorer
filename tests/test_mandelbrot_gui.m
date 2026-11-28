@@ -3,9 +3,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   results = runtests('tests/test_mandelbrot_gui.m')
 %
 %   Each test launches mandelbrot_gui itself, since its callbacks are nested functions
-%   that only the GUI can reach, and hides its figure straight away, except the one that
-%   needs a SizeChangedFcn called, which shows it again (B2.33). The launch must open
-%   exactly one figure, undocked whatever the root default WindowStyle (B2.12), and
+%   that only the GUI can reach, and hides its figure straight away, except two that
+%   show it again: one needs a SizeChangedFcn called (B2.33), and one measures the
+%   button groups once the window is drawn (B2.36). The launch must open exactly one
+%   figure, undocked whatever the root default WindowStyle (B2.12), and
 %   sized to hold the frame, resolution pixels, above the control row (B2.27). The
 %   row's layout is checked by each control's text Extent and by overlaps in figure
 %   pixels, which depend on the font MATLAB draws with here. A control is driven by
@@ -775,10 +776,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
         function colour_buttons_stay_inside_their_group_once_drawn(test_case)
             % Drawing the window shrinks the Colours group's inner area from 43 pixels
-            % tall to 39, and the 'bright' button, 19 tall from 22 up inside it, then
-            % reaches 1 pixel above it; the other tests measure windows never drawn.
-            test_case.pending_bug('B2.36', ...
-                'both groups'' buttons inside the inner area of a drawn window');
+            % tall to 39, under its title; every button of both groups must still lie
+            % inside its group's inner area then (B2.36). Most tests measure a window
+            % never drawn.
             fig = start_gui(test_case);
             fig.Visible = 'on';
             drawnow
@@ -890,8 +890,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifySize(drawn_frame(test_case, fig), flip(resolution), ...
                 [label, ': computed at full size']);
             verify_drawn_frame(test_case, fig, label);
-            % fitting draws the window, so its radio buttons wait on B2.36
-            verify_frame_fits_figure(test_case, fig, label, launch_warning, false);
+            verify_frame_fits_figure(test_case, fig, label, launch_warning);
             menu = find_control(fig, 'set_resolution');
             test_case.verifyEqual(menu.String{menu.Value}, sprintf('%dx%d', resolution), ...
                 [label, ': the menu entry']);
@@ -1142,16 +1141,12 @@ function read_smaller_once(fig, ~)
     fig.Units = units;
 end
 
-function verify_frame_fits_figure(test_case, fig, label, warning_id, check_buttons)
+function verify_frame_fits_figure(test_case, fig, label, warning_id)
 % VERIFY_FRAME_FITS_FIGURE  The axes must show the frame one pixel per pixel, above the
 %   control row and centred in the rest of the figure, or, if the callback warned that
 %   the screen cannot hold it, scaled down with its aspect ratio kept; every control
-%   must lie on the figure, and, unless check_buttons is false (default true), every
-%   radio button inside its group. A window that has been drawn needs false until B2.36
-%   is fixed: drawing shrinks the Colours group's inner area below its 'bright' button.
-    if nargin < 5
-        check_buttons = true;
-    end
+%   must lie on the figure, and every radio button inside its group, whether or not the
+%   window has been drawn, which shrinks the Colours group's inner area (B2.36).
     state = window_state(fig);
     window = getpixelposition(fig);
     shown = getpixelposition(fig.CurrentAxes);
@@ -1187,9 +1182,6 @@ function verify_frame_fits_figure(test_case, fig, label, warning_id, check_butto
             [label, ': the button groups keep their pixel size']);
         inner = group.InnerPosition;  % figure pixels
         for button = findall(group, 'Style', 'radiobutton')'
-            if ~check_buttons
-                break
-            end
             box = getpixelposition(button, true);
             test_case.verifyGreaterThanOrEqual(box(1:2), inner(1:2), ...
                 sprintf('%s: %s inside its group', label, button.String));
