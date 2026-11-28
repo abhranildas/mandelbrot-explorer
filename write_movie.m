@@ -1,10 +1,12 @@
-function file_path = write_movie(file_name, frame_rate, n_frames, render_frame, ...
-    chunk_size, profile)
+function [file_path, frames_written] = write_movie(file_name, frame_rate, n_frames, ...
+    render_frame, chunk_size, profile, progress)
 % WRITE_MOVIE  Render a movie's frames in parallel and write them to a video file in blocks.
 %   file_path = write_movie(file_name, frame_rate, n_frames, render_frame)
 %   file_path = write_movie(file_name, frame_rate, n_frames, render_frame, chunk_size)
 %   file_path = write_movie(file_name, frame_rate, n_frames, render_frame, chunk_size, ...
 %       profile)
+%   [file_path, frames_written] = write_movie(file_name, frame_rate, n_frames, ...
+%       render_frame, chunk_size, profile, progress)
 %
 %   Opens a VideoWriter for file_name with the profile MOVIE_PROFILE chooses, 'MPEG-4'
 %   where VideoWriter has it and 'Motion JPEG AVI', with a warning, where it has not, as
@@ -18,6 +20,14 @@ function file_path = write_movie(file_name, frame_rate, n_frames, render_frame, 
 %   them all at once: the same frames, in the same order, to the same encoder. The
 %   writer is closed when write_movie returns, and also when it stops on an error, which
 %   then leaves a playable file holding the blocks written before it.
+%
+%   If a progress function is given, it is called in the client after each block is
+%   written, progress(frames_written, n_frames), so once per block, the last time with
+%   frames_written equal to n_frames, and it can stop the movie there: if it returns
+%   true, no further block is rendered, and the file is closed holding the frames
+%   written so far, frames 1 to frames_written, playable, as after an error (O2.7).
+%   Progress is reported a block at a time, not a frame at a time, so that it needs no
+%   Parallel Computing Toolbox and is called in the same order everywhere.
 %
 %   The default chunk_size is 4 frames per worker of the parallel pool that the parfor
 %   loops use (GCP, which starts one where parfor would), so that every worker has
@@ -37,10 +47,16 @@ function file_path = write_movie(file_name, frame_rate, n_frames, render_frame, 
 %   chunk_size    optional: most frames rendered and held at once, positive integer
 %   profile       optional: VideoWriter profile name, char; empty or omitted for
 %                 MOVIE_PROFILE's choice
+%   progress      optional: function handle, (frames_written, n_frames) -> stop, a
+%                 logical scalar, true to stop after the block just written; empty or
+%                 omitted for none (MOVIE_WAITBAR makes one that shows a waitbar)
 % Output
-%   file_path     full path of the file written, char, extension included
+%   file_path       full path of the file written, char, extension included
+%   frames_written  number of frames in the file: n_frames, or fewer if progress
+%                   stopped the movie
 %
-% See also MOVIE_PROFILE, MOVIE_CHUNKS, MOVIE_WIDTHS, MANDELBROT_GUI, VIDEOWRITER
+% See also MOVIE_PROFILE, MOVIE_CHUNKS, MOVIE_WAITBAR, MOVIE_WIDTHS, MANDELBROT_GUI,
+%          VIDEOWRITER
 
     if nargin < 5 || isempty(chunk_size)
         chunk_size = 4 * pool_workers();
@@ -56,8 +72,16 @@ function file_path = write_movie(file_name, frame_rate, n_frames, render_frame, 
     open(video);
     closer = onCleanup(@() close(video));  % on return and on error alike
 
+    if nargin < 7
+        progress = [];
+    end
+    frames_written = 0;
     for block = 1:size(bounds, 1)
         writeVideo(video, render_block(render_frame, bounds(block, 1), bounds(block, 2)));
+        frames_written = bounds(block, 2);
+        if ~isempty(progress) && progress(frames_written, n_frames)
+            break  % stopped by the caller: the file keeps the blocks written (O2.7)
+        end
     end
 end
 

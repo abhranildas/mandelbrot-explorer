@@ -53,14 +53,24 @@ function mandelbrot_gui(options)
 %                        round(movie_seconds * 30) frames, the first width wide, each one
 %                        after it the same fraction of the one before, the last
 %                        10^zoom_exponent times narrower than the first (MOVIE_WIDTHS).
-%                        WRITE_MOVIE renders them in parfor loops and writes them to
-%                        movie.mp4 in the current folder at 30 frames per second, a block
-%                        of frames at a time, so a long movie never has to fit in memory
-%                        whole (B2.29). Where VideoWriter has no MPEG-4 profile, as on
-%                        Linux, it writes movie.avi instead, Motion JPEG, with a warning
-%                        (MOVIE_PROFILE, B3.2); GO! prints the full path of the file it
-%                        wrote. Without the Parallel Computing Toolbox the parfor loops
-%                        still run, one frame after another in the client.
+%                        GO! first asks where to save the movie, with a save dialog
+%                        (UIPUTFILE) that offers movie.mp4 in the current folder, and
+%                        writes nothing if it is cancelled; launched with a movie_file,
+%                        it writes there instead, without asking (O2.7). The extension is
+%                        always the profile's: one typed is replaced. WRITE_MOVIE renders
+%                        the frames in parfor loops and writes them at 30 frames per
+%                        second, a block of frames at a time, so a long movie never has
+%                        to fit in memory whole (B2.29). Where VideoWriter has no MPEG-4
+%                        profile, as on Linux, the movie is Motion JPEG, .avi, with a
+%                        warning (MOVIE_PROFILE, B3.2), and the dialog offers movie.avi.
+%                        A waitbar (MOVIE_WAITBAR) shows how many frames are written,
+%                        after each block; its Cancel button stops the movie once the
+%                        block being rendered is written, and the file keeps the frames
+%                        written up to there, as after an error (B2.29). The waitbar is
+%                        closed when GO! ends, finished, stopped or failed. GO! prints
+%                        the full path of the file it wrote, and says so if the movie was
+%                        stopped short. Without the Parallel Computing Toolbox the parfor
+%                        loops still run, one frame after another in the client.
 %     Colours            set_color_mode sets log_colour from the selected button, 1 (log
 %                        scale) for bright and 0 for smooth, and redraws the current
 %                        frame. The button of the log_colour input is selected at launch.
@@ -192,12 +202,16 @@ function mandelbrot_gui(options)
 %                     positive real number; default 0.5
 %   movie_seconds     GO!'s movie length, seconds: a finite number giving at least 2
 %                     frames at 30 per second, 0.05 or more; default 2
+%   movie_file        where GO! writes its movie, without asking: a file name or path,
+%                     text, its extension replaced by the profile's (.mp4, or .avi
+%                     without MPEG-4), a relative one taken from the current folder when
+%                     GO! is pressed; default '', which makes GO! ask with a save dialog
 %   Text values may be char or string. Each value is stored as double, or as lower-case
-%   char for cmap_name and computation_mode. The launch mode, always Explore, and GO!'s
-%   frame rate, 30 per second, are not inputs.
+%   char for cmap_name and computation_mode, and as char for movie_file. The launch
+%   mode, always Explore, and GO!'s frame rate, 30 per second, are not inputs.
 % Output
-%   none; the explorer runs in a new figure, and GO! writes movie.mp4, or movie.avi
-%   without MPEG-4
+%   none; the explorer runs in a new figure, and GO! writes a movie, .mp4, or .avi
+%   without MPEG-4, where the save dialog or the movie_file input says
 % State
 %   The window's state is one EXPLORER_STATE, a handle object made at launch and kept as
 %   the figure's application data 'explorer_state', so getappdata(fig, 'explorer_state')
@@ -235,10 +249,11 @@ function mandelbrot_gui(options)
 %                     read by GO!
 %   zoom_exponent     the input; the zoom-level box writes it, and GO! reads it
 %   movie_seconds     the input; the movie-time box writes it, and GO! reads it
+%   movie_file        the input; GO! reads it, and asks where to save if it is empty
 %
 % See also EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
 %          FORMAT_COORDINATE, ESCAPE_COLORMAP, COLOUR_SCALE, MOVIE_WIDTHS, WRITE_MOVIE,
-%          MOVIE_PROFILE
+%          MOVIE_PROFILE, MOVIE_WAITBAR
 
     % the launch view and settings (see the header's Inputs); each default is the value
     % the GUI launched with before these were inputs (O2.4)
@@ -260,6 +275,7 @@ function mandelbrot_gui(options)
         options.zoom_exponent (1, 1) {mustBeNumeric, mustBeReal, mustBeFinite, ...
             mustBePositive} = 0.5
         options.movie_seconds (1, 1) {must_be_movie_time} = 2
+        options.movie_file {mustBeTextScalar} = ''
     end
 
     %%% Turn off default figure menu properties %%%
@@ -302,6 +318,7 @@ function mandelbrot_gui(options)
     state.max_search_depth = double(options.max_search_depth);  % empty: the default
     state.zoom_exponent = double(options.zoom_exponent);  % by default 10^0.5 in all
     state.movie_seconds = double(options.movie_seconds);  % by default 60 frames at 30 fps
+    state.movie_file = char(options.movie_file);  % by default '': GO! asks where (O2.7)
 
     % The control row, in figure pixels (see the header for the layout). Each control is
     % 20 pixels tall, from 8 up, and each label 19, the height of its text, from 31 up,
@@ -490,8 +507,8 @@ function mandelbrot_gui(options)
     go_button = uicontrol(fig, ...
         'Visible', 'off', 'Style', 'pushbutton', ...
         'Position', [1008, 8, 40, 42], 'String', 'GO!', ...
-        'TooltipString', ['Render the zoom movie and write it to movie.mp4 in the ', ...
-        'current folder (movie.avi where MPEG-4 is not available)'], ...
+        'TooltipString', ['Render the zoom movie and save it: asks where, offering ', ...
+        'movie.mp4 in the current folder (movie.avi where MPEG-4 is not available)'], ...
         'Callback', @go_button_callback);
 
     % The figure is the frame with the control row below it, as wide as the wider of the
@@ -620,8 +637,9 @@ function mandelbrot_gui(options)
         end
     end
 
-    % GO! button: render the zoom movie towards the movie centre and write movie.mp4,
-    % or movie.avi without MPEG-4 (B3.2), and print the file's path.
+    % GO! button: render the zoom movie towards the movie centre and write it where the
+    % save dialog or the movie_file input says, .mp4, or .avi without MPEG-4 (B3.2),
+    % with a waitbar that can stop it (O2.7), and print the file's path.
     function go_button_callback(src, event, handles)
         % A part that is missing or not a finite real number falls back to the view's.
         if ~is_center_part(state.x_center)
@@ -640,10 +658,27 @@ function mandelbrot_gui(options)
             state.depth_levels, state.log_colour, state.computation_mode, ...
             state.max_search_depth, state.cmap);
 
+        profile = movie_profile();  % MPEG-4, or Motion JPEG AVI with a warning (B3.2)
+        file_name = movie_file_name(state.movie_file, profile);  % asks if not given
+        if isempty(file_name)
+            fprintf('GO! cancelled: no movie written.\n');
+            return
+        end
+        n_frames = numel(widths);
+        [~, short_name] = fileparts(file_name);
+        [progress, progress_bar] = movie_waitbar(n_frames, ['GO!: ', short_name]);
+        closer = onCleanup(@() delete(progress_bar));  % finished, stopped or failed alike
+
         tic
-        movie_file = write_movie('movie', movie_frame_rate, numel(widths), render_frame);
+        [movie_file, frames_written] = write_movie(file_name, movie_frame_rate, ...
+            n_frames, render_frame, [], profile, progress);
         toc;
-        fprintf('Movie written to %s\n', movie_file);  % .mp4, or .avi without MPEG-4
+        if frames_written < n_frames
+            fprintf('Movie stopped after %d of %d frames, written to %s\n', ...
+                frames_written, n_frames, movie_file);
+        else
+            fprintf('Movie written to %s\n', movie_file);  % .mp4, or .avi without MPEG-4
+        end
     end
 
     % Centre real-part box, movie mode: store the typed value in x_center, if it is valid.
@@ -869,6 +904,39 @@ function render_frame = movie_frame_renderer(widths, movie_center, resolution, .
 
     render_frame = @(k) depth_to_rgb(generate_frame(widths(k), movie_center, resolution, ...
         depth_levels, log_colour, computation_mode, [], search_cap), cmap);
+end
+
+function file_name = movie_file_name(movie_file, profile)
+% MOVIE_FILE_NAME  Where GO! writes its movie, without an extension, asking if need be.
+%   file_name = movie_file_name(movie_file, profile)
+%
+%   With movie_file given, it is used as it is, without asking. Otherwise a save dialog
+%   (UIPUTFILE) asks for the file, offering movie and the profile's extension in the
+%   current folder, the file GO! always wrote before it asked (O2.7); it asks before
+%   overwriting a file that exists. Cancelling the dialog gives ''. Either way the
+%   extension is dropped, since VideoWriter adds the profile's own to a name without
+%   one and would add it after any other, giving movie.mov.mp4 for movie.mov.
+%
+% Inputs
+%   movie_file  where to write, char, any extension; '' to ask
+%   profile     the VideoWriter profile the movie is written with, char
+% Output
+%   file_name   path without an extension, char, as WRITE_MOVIE takes it; '' if the
+%               dialog was cancelled
+
+    if isempty(movie_file)
+        profiles = VideoWriter.getProfiles();
+        extension = profiles(strcmp({profiles.Name}, profile)).FileExtensions{1};
+        [name, folder] = uiputfile({['*', extension], sprintf('%s (*%s)', profile, ...
+            extension)}, 'Save the movie as', fullfile(pwd, ['movie', extension]));
+        if isequal(name, 0)
+            file_name = '';
+            return
+        end
+        movie_file = fullfile(folder, name);
+    end
+    [folder, name] = fileparts(movie_file);
+    file_name = fullfile(folder, name);
 end
 
 function value = read_center_part(box, previous, part_name)

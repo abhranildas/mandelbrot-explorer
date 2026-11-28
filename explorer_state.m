@@ -54,6 +54,8 @@ classdef explorer_state < handle
 %   zoom_exponent     the movie's whole zoom, from its first frame to its last, as a
 %                     power of ten
 %   movie_seconds     the movie's length, seconds
+%   movie_file        where the movie is written, char, its extension replaced by the
+%                     profile's; '' (default) to ask with a save dialog each time (O2.7)
 %
 % See also MANDELBROT_GUI, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE, GENERATE_FRAME
 
@@ -80,5 +82,6 @@ classdef explorer_state < handle
         y_center
         zoom_exponent
         movie_seconds
+        movie_file = ''
     end
 end

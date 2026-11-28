@@ -6,11 +6,15 @@ classdef test_write_movie < mandelbrot_test_case
 %   chunk_size frames, every frame in exactly one block, in order. WRITE_MOVIE must write
 %   every frame once, in order, across blocks, whatever the block size, including a short
 %   last block, and give the same movie for any block size; and it must close the file
-%   when a frame fails, leaving the blocks written before it (B2.29). Each of those three
-%   movie tests runs twice: with the profile WRITE_MOVIE chooses on this machine, MPEG-4
-%   where VideoWriter has it, and with Motion JPEG AVI, the fallback where it has not
-%   (B3.2), so both are tested here whatever the platform; each checks that WRITE_MOVIE
-%   returns the full path of the file it wrote, with that profile's extension.
+%   when a frame fails, leaving the blocks written before it (B2.29). It must call its
+%   progress function once after each block, with the frames written so far and the
+%   movie's length, and stop after the block where that function returns true, leaving
+%   a closed file with the frames written up to there (O2.7). Each movie test but the
+%   progress count runs twice: with the profile WRITE_MOVIE chooses on this machine,
+%   MPEG-4 where VideoWriter has it, and with Motion JPEG AVI, the fallback where it has
+%   not (B3.2), so both are tested here whatever the platform; each checks that
+%   WRITE_MOVIE returns the full path of the file it wrote, with that profile's
+%   extension.
 %   MOVIE_PROFILE must choose MPEG-4 when it is among the profiles, and Motion JPEG AVI
 %   with the warning movie_profile:no_mpeg4 when it is not. The movies are small
 %   synthetic ones, 64 by 48 pixels, made of builtins only, so the frames need no repo
@@ -18,8 +22,8 @@ classdef test_write_movie < mandelbrot_test_case
 %   loops open a parallel pool if there is none, and the class closes that pool again
 %   when it ends.
 %
-% See also WRITE_MOVIE, MOVIE_CHUNKS, MOVIE_PROFILE, TEST_MANDELBROT_GUI,
-%          MANDELBROT_TEST_CASE
+% See also WRITE_MOVIE, MOVIE_CHUNKS, MOVIE_PROFILE, TEST_MOVIE_WAITBAR,
+%          TEST_MANDELBROT_GUI, MANDELBROT_TEST_CASE
 
     properties (TestParameter)
         % '' leaves the choice to WRITE_MOVIE (MOVIE_PROFILE); the other names it
@@ -103,6 +107,40 @@ classdef test_write_movie < mandelbrot_test_case
             test_case.verifyFalse(isfile(file), 'the closed file can be deleted');
         end
 
+        function progress_is_reported_after_every_block(test_case)
+            extension = in_temporary_folder(test_case, '');
+            render_frame = @(k) repmat(uint8(20 * k), 48, 64, 3);
+            calls = containers.Map('KeyType', 'double', 'ValueType', 'any');
+            [file, frames_written] = write_movie('reported', 30, 10, render_frame, 3, '', ...
+                @(written, total) record_progress(calls, written, total, Inf));
+            test_case.verifyEqual(file, fullfile(pwd, ['reported', extension]));
+            test_case.verifyEqual(recorded(calls), [3, 10; 6, 10; 9, 10; 10, 10], ...
+                'once per block, in the client, frames written so far and the total');
+            test_case.verifyEqual(frames_written, 10, 'every frame written');
+            test_case.verifyEqual(VideoReader(file).NumFrames, 10, 'the whole movie');
+            [~, frames_written] = write_movie('unreported', 30, 10, render_frame, 3, '');
+            test_case.verifyEqual(frames_written, 10, 'without a progress function');
+        end
+
+        function progress_can_stop_the_movie(test_case, profile)
+            file = ['stopped', in_temporary_folder(test_case, profile)];
+            render_frame = @(k) repmat(uint8(20 * k), 48, 64, 3);
+            calls = containers.Map('KeyType', 'double', 'ValueType', 'any');
+            % asked to stop once 4 frames are written: after the block that ends at 6
+            [written_file, frames_written] = write_movie('stopped', 30, 10, render_frame, 3, ...
+                profile, @(written, total) record_progress(calls, written, total, 4));
+            test_case.verifyEqual(written_file, fullfile(pwd, file), 'the file written');
+            test_case.verifyEqual(recorded(calls), [3, 10; 6, 10], ...
+                'no block rendered after the stop');
+            test_case.verifyEqual(frames_written, 6, 'frames 1 to 6 written');
+            movie = read(VideoReader(file));
+            test_case.assertSize(movie, [48, 64, 3, 6], 'the file is closed, with 6 frames');
+            levels = squeeze(mean(double(movie), [1, 2, 3]))' / 20;
+            test_case.verifyEqual(round(levels), 1:6, 'frames 1 to 6, in order');
+            delete(file);
+            test_case.verifyFalse(isfile(file), 'the closed file can be deleted');
+        end
+
         function profile_is_mpeg4_where_available(test_case)
             for available = {{'Motion JPEG AVI', 'MPEG-4', 'Uncompressed AVI'}, {'MPEG-4'}}
                 label = strjoin(available{1}, ', ');
@@ -130,6 +168,21 @@ classdef test_write_movie < mandelbrot_test_case
                 'MPEG-4 exactly when VideoWriter.getProfiles() lists it');
         end
     end
+end
+
+function stop = record_progress(calls, frames_written, n_frames, stop_from)
+% RECORD_PROGRESS  A progress function for WRITE_MOVIE that records each call in calls,
+%   a containers.Map keyed by call number, and asks to stop once frames_written reaches
+%   stop_from.
+    calls(calls.Count + 1) = [frames_written, n_frames];  %#ok<NASGU> a handle: kept
+    stop = frames_written >= stop_from;
+end
+
+function rows = recorded(calls)
+% RECORDED  The calls RECORD_PROGRESS recorded, one row [frames_written, n_frames] each,
+%   in the order they were made.
+    rows = values(calls);
+    rows = vertcat(rows{:});
 end
 
 function extension = in_temporary_folder(test_case, profile)

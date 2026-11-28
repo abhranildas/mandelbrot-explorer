@@ -14,15 +14,23 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   it the window's state, an EXPLORER_STATE kept on the figure, so nothing is left to
 %   restore. Two windows open at once must keep views of their own: a click, a mouse
 %   move or a setting in one, made while the other is the current figure, must leave the
-%   other as it was (O2.2). GO! is pressed by one test only, for the
-%   shortest movie, 2 frames, with a temporary folder as the current folder, since it
-%   writes movie.mp4 there, or movie.avi where VideoWriter has no MPEG-4 (B3.2); its
-%   parfor loop opens a parallel pool if there is none, and the test closes that pool
-%   again. That test checks that GO! leaves the view alone, that it writes the one file
-%   its profile names and prints that file's path, and that the movie is centred on the
-%   typed centre; the frame widths GO! takes from the zoom level and movie time are
-%   tested by TEST_MOVIE_WIDTHS, and its writing in blocks, with either profile, by
-%   TEST_WRITE_MOVIE. The GPU checkbox's tick is tested only where canUseGPU() is true;
+%   other as it was (O2.2). GO! is pressed by three tests, each with a temporary folder
+%   as the current folder, and never with its save dialog, which would wait for a
+%   person: one launches with a movie_file and renders the shortest movie, 2 frames,
+%   and checks that GO! leaves the view alone, writes that one file, with its
+%   extension replaced by the profile's, .mp4, or .avi where VideoWriter has no MPEG-4
+%   (B3.2), prints that file's path, closes its waitbar, and that the movie is centred
+%   on the typed centre; one puts a temporary uiputfile first on the path, which
+%   records what it was asked and answers as the test says, and checks that the dialog
+%   offers movie.mp4 (or .avi) in the current folder, that cancelling it writes nothing,
+%   and that a file chosen in it is written, its extension replaced; and one presses the
+%   waitbar's Cancel from a timer while a movie of one block and two frames more is
+%   rendered, and checks that only the first block is written, to a closed file, and
+%   the waitbar closed (O2.7). Their parfor loops open a parallel pool if there is none,
+%   and the tests close that pool again. The frame widths GO! takes from the zoom level
+%   and movie time are tested by TEST_MOVIE_WIDTHS, its writing in blocks, with either
+%   profile, and its progress reports by TEST_WRITE_MOVIE, and its waitbar by
+%   TEST_MOVIE_WAITBAR. The GPU checkbox's tick is tested only where canUseGPU() is true;
 %   its disabled state is tested everywhere, by putting a temporary canUseGPU that
 %   returns false first on the path. Whether the screen can hold a resolution menu
 %   entry's frame one pixel per pixel depends on the screen, so for each entry the test
@@ -36,7 +44,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   opens.
 %
 % See also MANDELBROT_GUI, EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS,
-%          TEST_WRITE_MOVIE, MANDELBROT_TEST_CASE
+%          TEST_WRITE_MOVIE, TEST_MOVIE_WAITBAR, MANDELBROT_TEST_CASE
 
     methods (Test)
         function colour_buttons_set_log_colour_and_redraw(test_case)
@@ -256,7 +264,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % what each tooltip must mention
             expected = {'set_zoom_level', {'zoom', 'power of ten', '10^value', 'view'};
                 'set_movie_time', {'length in seconds', '30 frames per second', '0.05 s'};
-                'go_button_callback', {'movie.mp4', 'current folder', 'movie.avi'};
+                'go_button_callback', {'asks where', 'movie.mp4', 'current folder', ...
+                'movie.avi'};
                 'enter_color_levels', {'shallowest escape', 'positive integer'};
                 'enter_max_depth', {'Hard cap'}};
             for row = expected'
@@ -406,20 +415,12 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         function go_leaves_the_view_alone(test_case)
             % GO! renders a 2-frame movie towards a typed centre and leaves the view's
             % centre, width and frame as they were, in Movie and back in Explore (B2.28)
-            % GO! writes movie.mp4, or movie.avi without MPEG-4 with a warning (B3.2), to
-            % the current folder: make that a temporary one
-            test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
-            if any(strcmp({VideoWriter.getProfiles().Name}, 'MPEG-4'))
-                [movie_name, go_warning] = deal('movie.mp4', '');
-            else
-                [movie_name, go_warning] = deal('movie.avi', 'movie_profile:no_mpeg4');
-            end
+            % Launched with a movie_file, GO! writes there without asking, the extension
+            % replaced by the profile's: zoom.mp4, or zoom.avi without MPEG-4 with a
+            % warning (B3.2), relative to the current folder, a temporary one (O2.7)
+            [movie_name, go_warning] = temporary_movie_folder(test_case, 'zoom');
             movie_file = fullfile(pwd, movie_name);
-            opens_pool = ~isempty(ver('parallel')) && isempty(gcp('nocreate'));
-            [fig, state] = start_gui(test_case);
-            if opens_pool  % GO!'s parfor opens a pool: close it again
-                test_case.addTeardown(@() delete(gcp('nocreate')));
-            end
+            [fig, state] = start_gui(test_case, 'movie_file', 'zoom.mov');
             group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
             select_button(fig, group, 'Movie');
             enter_text(test_case, find_control(fig, 'set_zoom_level'), '1', '');
@@ -435,9 +436,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 find_control(fig, 'go_button_callback'), go_warning);
             test_case.verifySubstring(printed, sprintf('Movie written to %s', movie_file), ...
                 'GO! prints the path of the file it wrote');
-            written = dir('movie.*');
-            test_case.verifyEqual({written.name}, {movie_name}, ...
-                'GO! writes one file, named by its profile');
+            test_case.verifyEqual(files_here(), {movie_name}, ...
+                'GO! writes one file, movie_file with its profile''s extension');
+            test_case.verifyEmpty(findall(groot, 'Tag', 'TMWWaitbar'), ...
+                'GO! closes its waitbar');
             test_case.verifyEqual(state.center, view_center, 'GO!: centre kept');
             test_case.verifyEqual(state.width, view_width, 'GO!: width kept');
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
@@ -463,6 +465,89 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyLessThan(difference(complex(-0.75, 0.1)), ...
                 difference(view_center), ...
                 'movie frame 1 is nearer the typed centre''s frame than the view''s');
+        end
+
+        function go_asks_where_to_save_the_movie(test_case)
+            % Launched without a movie_file, GO! asks with a save dialog that offers
+            % movie.mp4 (movie.avi without MPEG-4) in the current folder; cancelling it
+            % writes nothing, and a file chosen in it is written, the extension replaced
+            % by the profile's (O2.7). The dialog is a temporary uiputfile first on the
+            % path, which records its inputs and returns the answer the test sets.
+            [movie_name, go_warning] = temporary_movie_folder(test_case, 'movie');
+            extension = movie_name(end - 3:end);
+            shadow = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            file = fopen(fullfile(shadow.Folder, 'uiputfile.m'), 'w');
+            fprintf(file, ['function [name, folder] = uiputfile(varargin)\n', ...
+                'setappdata(groot, ''test_uiputfile_inputs'', varargin);\n', ...
+                'answer = getappdata(groot, ''test_uiputfile_answer'');\n', ...
+                '[name, folder] = answer{:};\nend\n']);
+            fclose(file);
+            test_case.applyFixture(matlab.unittest.fixtures.PathFixture(shadow.Folder));
+            test_case.addTeardown(@() rmappdata_if_set(groot, {'test_uiputfile_inputs', ...
+                'test_uiputfile_answer'}));
+            [fig, state] = start_gui(test_case);
+            test_case.verifyEqual(state.movie_file, '', 'no movie_file: GO! asks');
+            select_button(fig, findall(fig, 'Type', 'uibuttongroup', 'Title', ''), 'Movie');
+            enter_text(test_case, find_control(fig, 'set_movie_time'), '0.05', '');
+            go = find_control(fig, 'go_button_callback');
+
+            % cancelled: no movie, no waitbar
+            setappdata(groot, 'test_uiputfile_answer', {0, 0});
+            printed = fire_capturing_output(test_case, fig, go, go_warning);
+            asked = getappdata(groot, 'test_uiputfile_inputs');
+            test_case.assertSize(asked, [1, 3], 'the dialog was asked: filter, title, default');
+            test_case.verifyEqual(asked{1}(1), {['*', extension]}, 'the profile''s files');
+            test_case.verifyEqual(asked{3}, fullfile(pwd, movie_name), ...
+                'it offers the file GO! wrote before it asked');
+            test_case.verifySubstring(printed, 'no movie written', 'cancelled: says so');
+            test_case.verifyEmpty(files_here(), 'cancelled: nothing written');
+            test_case.verifyEmpty(findall(groot, 'Tag', 'TMWWaitbar'), 'cancelled: no waitbar');
+
+            % a file chosen in another folder, with another extension
+            mkdir('chosen');
+            chosen = fullfile(pwd, 'chosen', ['clip', extension]);
+            setappdata(groot, 'test_uiputfile_answer', ...
+                {'clip.mov', [fullfile(pwd, 'chosen'), filesep]});
+            printed = fire_capturing_output(test_case, fig, go, go_warning);
+            test_case.verifySubstring(printed, sprintf('Movie written to %s', chosen), ...
+                'chosen: written there, with the profile''s extension');
+            test_case.verifyEqual(VideoReader(chosen).NumFrames, 2, 'chosen: the movie');
+            test_case.verifyEqual(files_here(), cell(1, 0), 'chosen: nothing written here');
+            test_case.verifyEmpty(findall(groot, 'Tag', 'TMWWaitbar'), 'chosen: no waitbar');
+        end
+
+        function go_cancel_keeps_the_frames_written(test_case)
+            % The waitbar's Cancel, pressed while the first block of frames renders,
+            % stops the movie once that block is written: the file is closed with that
+            % block, GO! says it stopped, and the waitbar is closed (O2.7). Cancel is
+            % pressed by a timer as soon as the waitbar's button exists.
+            [movie_name, go_warning] = temporary_movie_folder(test_case, 'zoom');
+            block = 4;  % WRITE_MOVIE's block: 4 frames per pool worker, or 4 with no pool
+            if ~isempty(ver('parallel')) && license('test', 'Distrib_Computing_Toolbox')
+                pool = gcp();
+                if ~isempty(pool)
+                    block = 4 * pool.NumWorkers;
+                end
+            end
+            n_frames = block + 2;  % two blocks, the second of 2 frames
+            [fig, state] = start_gui(test_case, 'resolution', [200, 120], 'movie_file', ...
+                'zoom', 'movie_seconds', n_frames / 30);
+            select_button(fig, findall(fig, 'Type', 'uibuttongroup', 'Title', ''), 'Movie');
+            presser = timer('ExecutionMode', 'fixedSpacing', 'Period', 0.01, ...
+                'TimerFcn', @press_waitbar_cancel);
+            test_case.addTeardown(@() delete(presser));
+            start(presser);
+            printed = fire_capturing_output(test_case, fig, ...
+                find_control(fig, 'go_button_callback'), go_warning);
+            test_case.verifyEqual(presser.Running, 'off', 'Cancel was pressed');
+            movie_file = fullfile(pwd, movie_name);
+            test_case.verifySubstring(printed, sprintf(['Movie stopped after %d of %d ', ...
+                'frames, written to %s'], block, n_frames, movie_file), 'GO! says it stopped');
+            test_case.verifySize(read(VideoReader(movie_file)), ...
+                [state.resolution(2), state.resolution(1), 3, block], ...
+                'the file is closed, holding the first block');
+            test_case.verifyEmpty(findall(groot, 'Tag', 'TMWWaitbar'), ...
+                'GO! closes its waitbar');
         end
 
         function explore_after_movie_restores_the_launch_controls(test_case)
@@ -741,13 +826,13 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'Width', 0.5, 'Resolution', [500; 500], 'depth_levels', int32(30), ...
                 'zoom_rect_frac', 0.2, 'log_colour', false, 'cmap_name', "Jet", ...
                 'computation_mode', 'CPU', 'max_search_depth', 5000, ...
-                'zoom_exponent', 2, 'movie_seconds', 4);
+                'zoom_exponent', 2, 'movie_seconds', 4, 'movie_file', "clip.mov");
             test_case.verifyEqual(launch_warning, '', 'no warning at launch');
             expected = struct('center', center, 'width', 0.5, 'resolution', [500, 500], ...
                 'depth_levels', 30, 'zoom_rect_frac', 0.2, 'zoom_rect_size', [100, 100], ...
                 'log_colour', 0, 'cmap_name', 'jet', 'computation_mode', 'cpu', ...
                 'max_search_depth', 5000, 'zoom_exponent', 2, 'movie_seconds', 4, ...
-                'app_mode', 'explore');
+                'movie_file', 'clip.mov', 'app_mode', 'explore');
             for name = fieldnames(expected)'
                 test_case.verifyEqual(state.(name{1}), expected.(name{1}), name{1});
             end
@@ -845,7 +930,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'zoom_exponent', 0, 'MATLAB:validators:mustBePositive'
                 'zoom_exponent', NaN, 'MATLAB:validators:mustBeFinite'
                 'movie_seconds', 0.04, 'mandelbrot_gui:invalid_movie_time'
-                'movie_seconds', -1, 'mandelbrot_gui:invalid_movie_time'};
+                'movie_seconds', -1, 'mandelbrot_gui:invalid_movie_time'
+                'movie_file', 3, 'MATLAB:validators:mustBeTextScalar'
+                'movie_file', ["a", "b"], 'MATLAB:validators:mustBeTextScalar'};
             old_figures = findall(groot, 'Type', 'figure');
             test_case.addTeardown(@close_new_figures, old_figures);
             for row = bad'
@@ -874,7 +961,8 @@ function defaults = launch_defaults()
     defaults = struct('center', -0.840018751752590 + 0.224304941677271i, 'width', 5, ...
         'resolution', [1100, 600], 'depth_levels', 50, 'zoom_rect_frac', 0.1, ...
         'log_colour', 1, 'cmap_name', 'hot', 'computation_mode', 'cpu', ...
-        'max_search_depth', [], 'zoom_exponent', 0.5, 'movie_seconds', 2);
+        'max_search_depth', [], 'zoom_exponent', 0.5, 'movie_seconds', 2, ...
+        'movie_file', '');
 end
 
 function [identifier, message] = launch_error(varargin)
@@ -1282,6 +1370,48 @@ function verify_drawn_frame(test_case, fig, label)
         state.max_search_depth);
     test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), expected), ...
         sprintf('frame drawn after %s', label));
+end
+
+function [movie_name, go_warning] = temporary_movie_folder(test_case, name)
+% TEMPORARY_MOVIE_FOLDER  Make a temporary folder the current folder for a test that
+%   presses GO!, close again any parallel pool GO!'s parfor loops open, and return the
+%   file name GO! gives a movie called name, with the profile's extension, and the
+%   warning GO! gives: name.mp4 and none, or name.avi and movie_profile:no_mpeg4 where
+%   VideoWriter has no MPEG-4 (B3.2).
+    test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+    if any(strcmp({VideoWriter.getProfiles().Name}, 'MPEG-4'))
+        [movie_name, go_warning] = deal([name, '.mp4'], '');
+    else
+        [movie_name, go_warning] = deal([name, '.avi'], 'movie_profile:no_mpeg4');
+    end
+    if ~isempty(ver('parallel')) && isempty(gcp('nocreate'))
+        test_case.addTeardown(@() delete(gcp('nocreate')));
+    end
+end
+
+function names = files_here()
+% FILES_HERE  Names of the files in the current folder, folders left out, a row cell.
+    listing = dir();
+    names = reshape({listing(~[listing.isdir]).name}, 1, []);
+end
+
+function press_waitbar_cancel(presser, ~)
+% PRESS_WAITBAR_CANCEL  Timer callback: once a waitbar with its Cancel button is open,
+%   press Cancel, by calling the button's callback, and stop the timer.
+    button = findall(findall(groot, 'Tag', 'TMWWaitbar'), 'Type', 'uicontrol');
+    if isscalar(button)
+        button.Callback(button, []);
+        stop(presser);
+    end
+end
+
+function rmappdata_if_set(object, names)
+% RMAPPDATA_IF_SET  Remove each of the application data names from object, if set.
+    for name = names
+        if isappdata(object, name{1})
+            rmappdata(object, name{1});
+        end
+    end
 end
 
 function close_new_figures(old_figures)
