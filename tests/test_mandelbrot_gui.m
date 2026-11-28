@@ -46,16 +46,17 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   returns false first on the path. Whether the screen can hold a resolution menu
 %   entry's frame one pixel per pixel depends on the screen, so for each entry the test
 %   accepts either a 1:1 frame with no warning or a scaled-down one with
-%   mandelbrot_gui:frame_exceeds_screen, and checks the layout either way. The launch
-%   inputs (O2.4) are tested by launching with them: with none, the GUI launches with the
-%   values it had before they were inputs, and passing those explicitly changes
-%   nothing; each input is taken, drawn and shown by its control; a launch frame bigger
-%   than the screen is computed at full size and shown scaled down, with the warning;
-%   and a value that breaks its rule is refused by the arguments block before any window
-%   opens.
+%   mandelbrot_gui:frame_exceeds_screen, and checks the layout either way. A window on a
+%   second monitor, played by a temporary SCREEN_MONITORS first on the path, must be
+%   fitted to that monitor and stay on it (B3.10). The launch inputs (O2.4) are tested
+%   by launching with them: with none, the GUI launches with the values it had before
+%   they were inputs, and passing those explicitly changes nothing; each input is
+%   taken, drawn and shown by its control; a launch frame bigger than the screen is
+%   computed at full size and shown scaled down, with the warning; and a value that
+%   breaks its rule is refused by the arguments block before any window opens.
 %
 % See also MANDELBROT_GUI, EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS,
-%          TEST_WRITE_MOVIE, TEST_MOVIE_WAITBAR, MANDELBROT_TEST_CASE
+%          TEST_WRITE_MOVIE, TEST_MOVIE_WAITBAR, TEST_SCREEN_WORK_AREA, MANDELBROT_TEST_CASE
 
     methods (Test)
         function colour_buttons_set_log_colour_and_redraw(test_case)
@@ -339,6 +340,53 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(menu.Value, launch_entry, 'the menu reverted');
             test_case.verifyEqual(state.resolution, sscanf(labels{launch_entry}, '%dx%d')', ...
                 'resolution kept');
+        end
+
+        function resolution_menu_fits_the_window_to_its_monitor(test_case)
+            % A window on a second monitor is fitted to that monitor's work area and
+            % stays on it when a resolution entry is chosen (B3.10). SCREEN_MONITORS is a
+            % temporary one first on the path that gives the real primary, with a
+            % 48-pixel taskbar, and a 1280x640 monitor with none to its right, wider than
+            % the control row; the window is moved onto that one.
+            primary = get(groot, 'MonitorPositions');
+            primary = primary(1, :);
+            second = [primary(1) + primary(3), primary(2), 1280, 640];
+            shadow = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            file = fopen(fullfile(shadow.Folder, 'screen_monitors.m'), 'w');
+            fprintf(file, ['function [monitors, work_areas] = screen_monitors()\n', ...
+                'monitors = %s;\nwork_areas = %s;\nend\n'], ...
+                mat2str([primary; second]), mat2str([primary + [0, 48, 0, -48]; second]));
+            fclose(file);
+            test_case.applyFixture(matlab.unittest.fixtures.PathFixture(shadow.Folder));
+            [fig, state] = start_gui(test_case);
+            menu = find_control(fig, 'set_resolution');
+            fig.Units = 'pixels';
+            corner = second(1:2) + [50, 580];  % the window's top-left corner, on it
+            fig.Position(1:2) = [corner(1), corner(2) - fig.Position(4)];
+            fig.Units = 'normalized';
+            % {entry, warning}: 858x480 fits the second monitor, below the corner; 1100x600
+            % is too tall for it, though a 1080-pixel primary could hold it
+            for entry = {'858x480', ''; '1100x600', 'mandelbrot_gui:frame_exceeds_screen'}'
+                menu.Value = find(strcmp(menu.String, entry{1}));
+                warning_id = fire_capturing_warning(fig, menu);
+                test_case.verifyEqual(warning_id, entry{2}, [entry{1}, ': warning']);
+                test_case.verifyEqual(state.resolution, sscanf(entry{1}, '%dx%d')', ...
+                    [entry{1}, ': resolution']);
+                verify_frame_fits_figure(test_case, fig, entry{1}, warning_id);
+                fig.Units = 'pixels';
+                outer = fig.OuterPosition;
+                window = fig.Position;
+                fig.Units = 'normalized';
+                test_case.verifyGreaterThanOrEqual(outer(1:2), second(1:2) - 1e-6, ...
+                    [entry{1}, ': on the second monitor, left and bottom']);
+                test_case.verifyLessThanOrEqual(outer(1:2) + outer(3:4), ...
+                    second(1:2) + second(3:4) + 1e-6, ...
+                    [entry{1}, ': on the second monitor, right and top']);
+                if isempty(entry{2})
+                    test_case.verifyEqual([window(1), window(2) + window(4)], corner, ...
+                        'AbsTol', 1e-6, [entry{1}, ': the top-left corner kept']);
+                end
+            end
         end
 
         function resolution_entry_survives_a_window_still_settling(test_case)

@@ -90,7 +90,8 @@ function mandelbrot_gui(options)
 %                        redraws the view at the same centre and width, the frame's extent
 %                        across; its extent down follows the new aspect ratio. The window
 %                        keeps its top-left corner, and is moved only as far as it takes to
-%                        lie on the screen clear of the taskbar.
+%                        lie on its monitor, the one it overlaps most, clear of the taskbar
+%                        (B3.10).
 %                        The figure is laid out as at launch (below): the frame above the
 %                        control row, which keeps its size, and a frame narrower than the
 %                        row is centred across a figure as wide as the row, on black, so
@@ -268,7 +269,7 @@ function mandelbrot_gui(options)
 %
 % See also EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
 %          FORMAT_COORDINATE, ESCAPE_COLORMAP, COLOUR_SCALE, MOVIE_WIDTHS, WRITE_MOVIE,
-%          MOVIE_PROFILE, MOVIE_WAITBAR
+%          MOVIE_PROFILE, MOVIE_WAITBAR, SCREEN_WORK_AREA
 
     % the launch view and settings (see the header's Inputs); each default is the value
     % the GUI launched with before these were inputs (O2.4)
@@ -815,10 +816,11 @@ function mandelbrot_gui(options)
     % pixel per frame pixel, above the control row and centred across a figure at least
     % as wide as the row, as at launch (B2.27).
     % The window keeps its top-left corner where the screen allows, and is moved only as
-    % far as it takes to lie wholly on the screen's work area (SCREEN_WORK_AREA), so the
-    % control row along its bottom stays in view. If the work area cannot hold the frame
-    % and the row, the frame is shown scaled down to fit above the row, its aspect ratio
-    % kept, and a warning says so.
+    % far as it takes to lie wholly on the work area (SCREEN_WORK_AREA) of the monitor
+    % that holds it, the one it overlaps most, so the control row along its bottom stays
+    % in view and a window on a second monitor stays there (B3.10). If the work area
+    % cannot hold the frame and the row, the frame is shown scaled down to fit above the
+    % row, its aspect ratio kept, and a warning says so.
     % The axes are placed from the figure size asked for, never from a size read back
     % after the resize (B2.33). The first figure MATLAB shows in a session is sized with
     % assumed borders, and once the window system has drawn it, MATLAB keeps its outer
@@ -834,7 +836,7 @@ function mandelbrot_gui(options)
         outer = fig.OuterPosition;
         border_low = window(1:2) - outer(1:2);  % left border, bottom border
         border_high = outer(1:2) + outer(3:4) - window(1:2) - window(3:4);  % right, top
-        screen = screen_work_area();
+        screen = screen_work_area(outer);  % of the monitor that holds the window (B3.10)
         % the largest frame that fits, above the row, inside the borders
         room = screen(3:4) - border_low - border_high - [0, row(2)];
         shown = round(min([1, room ./ state.resolution]) * state.resolution);
@@ -858,14 +860,14 @@ function mandelbrot_gui(options)
     end
 
     % True if the window as laid out at launch, its frame, control row and borders, fits
-    % on the screen's work area (SCREEN_WORK_AREA). The borders are those MATLAB assumes
-    % for a window not yet drawn; fit_figure_to_frame, called when this is false,
-    % measures them again once the window is shown.
+    % on the work area (SCREEN_WORK_AREA) of the monitor that holds it. The borders are
+    % those MATLAB assumes for a window not yet drawn; fit_figure_to_frame, called when
+    % this is false, measures them again once the window is shown.
     function fits = launch_fits_screen()
         fig.Units = 'pixels';
         outer = fig.OuterPosition;  % the figure asked for, with its borders and title bar
         fig.Units = 'normalized';
-        screen = screen_work_area();
+        screen = screen_work_area(outer);
         fits = all(outer(3:4) <= screen(3:4));
     end
 
@@ -1212,34 +1214,4 @@ function valid = is_text(value)
 %   valid  logical scalar
 
     valid = (ischar(value) && isrow(value)) || (isstring(value) && isscalar(value));
-end
-
-function area = screen_work_area()
-% SCREEN_WORK_AREA  The part of the primary screen a window may cover, in figure pixels.
-%   area = screen_work_area()
-%
-%   Java's maximum window bounds, which leave out the taskbar, converted to MATLAB's
-%   screen coordinates and cut to groot's ScreenSize. Where Java cannot be asked, it is
-%   the whole of ScreenSize, taskbar included. Only the primary screen is considered.
-%
-% Inputs
-%   none
-% Output
-%   area  [left bottom width height], pixels, from the screen's bottom-left corner, 1-based
-
-    area = get(groot, 'ScreenSize');
-    try
-        bounds = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment() ...
-            .getMaximumWindowBounds();
-        % Java measures from the top-left corner, y down; MATLAB from the bottom-left, y up
-        work = [bounds.x + 1, area(4) - bounds.y - bounds.height + 1, bounds.width, ...
-            bounds.height];
-        low = max(work(1:2), area(1:2));
-        high = min(work(1:2) + work(3:4), area(1:2) + area(3:4));
-        if all(high > low)
-            area = [low, high - low];
-        end
-    catch
-        % no Java: keep ScreenSize
-    end
 end
