@@ -20,6 +20,11 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
   - [ ] Apply the cap anyway — guarantees distinct rows, but more depths merge and `lines` drops to 7 bands.
   - [ ] Pick, per frame, the length that gives its depths the most distinct colours — never worse than today, but adds a search on every draw.
   - [ ] Other: 
+- **Q8 — B3.12: CPU and GPU can disagree on a value within an ulp of |z| = 2 (0.05% of such values; never seen in a real frame).** An exact test would make them always agree, but changes a few boundary pixels on the CPU too.
+  - [ ] **(recommended)** Leave it as a 🟡 backlog item — latent, no frame tried hits it, and every fix moves today's pixels.
+  - [ ] Make the test exact on both paths — guarantees CPU = GPU forever, at the cost of recapturing the golden reference.
+  - [ ] Document it only (in `generate_frame`'s header) and close it — honest, zero risk, but the gap stays.
+  - [ ] Other: 
 
 ### Answered (2026-11-28)
 
@@ -111,7 +116,7 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 </details>
 
 <details style="margin:0.7em 0 0.7em 1.5em">
-<summary><h3 style="display:inline; margin:0; font-size:1.05em">🚧 0.3 · Stage 3 · Organize</h3></summary>
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">✅ 0.3 · Stage 3 · Organize</h3></summary>
 
 <div style="margin-left:1.5em">
 
@@ -245,7 +250,7 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 </details>
 
 <details style="margin:0.7em 0 0.7em 1.5em">
-<summary><h3 style="display:inline; margin:0; font-size:1.05em">⬜ 0.6 · Stage 6 · Closing</h3></summary>
+<summary><h3 style="display:inline; margin:0; font-size:1.05em">✅ 0.6 · Stage 6 · Closing</h3></summary>
 
 <div style="margin-left:1.5em">
 
@@ -253,10 +258,10 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 
 **To-do.**
 
-- [ ] **0.6.1.** `check_stage1` re-run across every in-scope file against current HEAD.
-- [ ] **0.6.2.** `golden_harness('replay', ...)` clean, end to end.
-- [ ] **0.6.3.** Every 🔴 item in 0.3, 0.4, and 0.5 ticked, or explicitly closed with a reason.
-- [ ] **0.6.4.** Section 2 re-checked against the repo as it now stands.
+- [x] **0.6.1.** `check_stage1` re-run across every in-scope file against current HEAD.
+- [x] **0.6.2.** `golden_harness('replay', ...)` clean, end to end.
+- [x] **0.6.3.** Every 🔴 item in 0.3, 0.4, and 0.5 ticked, or explicitly closed with a reason.
+- [x] **0.6.4.** Section 2 re-checked against the repo as it now stands.
 
 </div>
 
@@ -366,6 +371,8 @@ Every number in this section was measured on the repo as it stands, with MATLAB 
 - **Is there any timing data at all?** Only a bare `tic`/`toc` around each movie `parfor` (`mandelbrot.m:42-50`, `preliminaryApp.m:280-286`), printed and never logged. Nobody has measured where the per-frame time goes.
 
 **The style target.** No in-repo file has the full shape (summary, signature, `Inputs`/`Output` with units, `See also`). The closest is `escape_depth.m`'s header (the former `pctdemo_processMandelbrotElement.m`), which tranche 0.1.2 extended to that shape; the exemplar that tranche set for every later one is `generate_frame.m` (findings log, step 2). Units for this repo: widths and centres in complex-plane units, resolution in pixels `[width height]` (the GUI's resolution menu broke this until B2.14), depths in iteration counts, `log_colour` a logical.
+
+**At the close (2026-11-28).** Measured at the end of the cleanup, so the survey numbers above are history, not the current state. The repo has 45 `.m` files: 24 at the root (3056 lines, the explorer and `buildfile.m`), 17 in `tests/` (3886 lines, 193 tests) and 4 in `tools/` (190 lines, the cleanup's own checkers); the excluded prototypes, snippets and vendored code are all gone. One entry point, `mandelbrot_gui`, with an `arguments` block of 12 name-value inputs. Code Analyzer: 0 messages, against 122 at the survey. No line over 100 characters, no tab, no global (`git grep -w global` finds no declaration), no camelCase filename, and every file has a full header. Toolboxes: base MATLAB only; Parallel Computing and Advanpix optional (`imrect` and `nanmin` are no longer called; `imrect` survives only in `show_frame`'s header, which explains what replaced it). Timing data now exists: every Stage 5 item carries its before/after in 3.5, and an all-interior 1100×600 frame takes about 0.2 s on the CPU and 0.011 s on the GPU, against 21 s and 1.4 s before. The repo also has a `README.md` with screenshots, a `LICENSE` (MIT) and a GitHub Actions workflow.
 
 </div>
 
@@ -7138,7 +7145,29 @@ and the timing script's own check above, the GPU map against HEAD's GPU map and 
 
 <div style="margin-left:1.5em">
 
-One entry, filled in once, when 0.6 is actually run: the result of each of the four checks, verbatim checker output for the two mechanical ones, and any discrepancy found and how it was resolved.
+Run once, on 2026-11-28, by the orchestrator, at HEAD `7e2fd7b` plus the one-line `buildfile.m` fix below, MATLAB R2024a (24.1.0.2537033). The scratch driver is `closing_check.m` in the session scratchpad; it builds `git archive` snapshots of `7228076` (before the cleanup) and of each Stage 1 commit.
+
+**0.6.1 — `check_stage1`, repo-wide.** A comparison of HEAD against the pre-cleanup files cannot hold, since Stages 3–5 changed behaviour on purpose, so the check was run in the two forms that can. (a) Every Stage 1 tranche was replayed over every tracked `.m` file of its commit, with the rename maps recorded in 3.1.1 and 3.1.3 (step 1: the four-row function map, file renames followed; steps 2–4: the per-file maps), and the four in-scope files' composed maps were also applied end to end, latest tranche first, from `a1e7d18` (end of Stage 1) back to `7228076`. (b) The Stage 1 rules were re-checked over every tracked `.m` file at HEAD (45 files: 24 at the root, 17 in `tests/`, 4 in `tools/`): snake_case filename, `canon` parses, first unit's name equals the filename, an H1 line naming the file, no line over 100 characters, no tab, no trailing whitespace, LF endings, and no Code Analyzer message. Verbatim output:
+
+```
+(a) per-tranche replay: 72 of 72 checks true
+(a) end to end 7228076 -> a1e7d18: 8 of 8 in-scope files identical
+(a) negative control (generate_frame, empty map): 0
+(b) HEAD rules over 45 .m files: 5 issues
+    buildfile.m: 1 lines > 100 chars (first 33)
+    escape_depth_from.m: no H1 line naming the file
+    generate_frame.m: no H1 line naming the file
+    tests/mandelbrot_test_case.m: first unit name ~= filename
+    write_movie.m: no H1 line naming the file
+```
+
+Four of the five are the driver's own false positives: `escape_depth_from`, `generate_frame` and `write_movie` continue their signature onto a second line, and their H1 line is line 3; `mandelbrot_test_case` is `classdef (Abstract) mandelbrot_test_case`, whose attribute the driver's pattern did not skip. Each was checked by eye. The fifth is real: `buildfile.m:33`, the `test` task's `Description` string, 101 characters, mentioned in O2.2's log as pre-existing but never listed as a string-literal exception in 3.1.3. Rather than list it, the string was split across a `...` continuation with `+` (string concatenation, same value), which leaves no line over 100 characters anywhere.
+
+**0.6.2 — golden replay, end to end.** After the `buildfile.m` fix, verbatim: `golden_harness replay: all 12 entries identical`. `buildtool check test`: check 0 errors (threshold 0); test 193 passed, 0 failed, 0 incomplete. No golden-reference question is open in 0.4: the four recaptures (B1.1–B1.4) were each deliberate and logged.
+
+**0.6.3 — every 🔴 item closed.** `grep` for an unticked 🔴 line in 0.3–0.5 finds none. All 🔴 items in 0.3 (O1.1–O1.5), 0.4 (B1.1–B1.4) and 0.5 are ticked. Open items left as backlog, as the skill allows: 🟠 B2.35, waiting on the user's Q7, and 🟡 B3.12, a latent CPU/GPU rounding difference within an ulp of |z| = 2 whose fix would change boundary pixels against today's CPU map. 0.3 and 0.5 are ✅; 0.4 stays ☑️ for those two.
+
+**0.6.4 — section 2 against the repo now.** Its numbers describe the repo at the survey and no longer hold, as expected after Stages 3–5; a closing paragraph, "At the close", now ends section 2 with today's measurements, so the next reader does not take the survey numbers as current.
 
 </div>
 
