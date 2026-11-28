@@ -130,7 +130,7 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 - [x] 🟡 **O3.2.** [`-mechanical`] `.gitignore` additions: `*.avi` (currently only `movie.avi`), `*.mj2`, `*.mat` caches, `slprj/`, `codegen/`, `*.mex*`, `resources/project/` if a MATLAB Project is added.
 - [ ] 🟡 **O3.3.** [`stage3`] Remotes: there are both `origin` (abhranildas) and `upstream` (adownard). Decide which is canonical and say so in the README.
 - [x] 🟡 **O3.4.** [`-mechanical`] The `mandelbrot_gui` window title is still `'Preliminary Mandelbrot App'` (`fig.Name`), from before step 0.1.1 renamed `preliminaryApp`. Retitle it, e.g. `'Mandelbrot Explorer'`. A string-literal change, so not Stage 1; marginal, and best done with O2.1 once the surviving GUI is known. Found in step 0.1.4. Since O2.1 the survivor is known: `mandelbrot_gui`.
-- [ ] 🟡 **O3.5.** [`-mechanical`] `mandelbrot_gui.m` assigns 15 `uicontrol` handles it never reads (`checkcode` NASGU at lines 99, 104, 114, 119, 153, 163, 178, 184, 193, 198, 204, 209, 215, 220, 226). Either drop the unused left-hand side so each is a bare `uicontrol(...)` call, or leave them as documentation of what each control is; several are named by the commented-out block T11. Not a Stage 2 deletion, since the right-hand side must still run. Marginal, and best done with O2.1 once the surviving GUI is known. Found in step 0.2.3. Since O2.1 the survivor is known: `mandelbrot_gui`. (The NASGU lines have moved since; re-locate them with `checkcode`.)
+- [x] 🟡 **O3.5.** [`-mechanical`] `mandelbrot_gui.m` assigns 15 `uicontrol` handles it never reads (`checkcode` NASGU at lines 99, 104, 114, 119, 153, 163, 178, 184, 193, 198, 204, 209, 215, 220, 226). Either drop the unused left-hand side so each is a bare `uicontrol(...)` call, or leave them as documentation of what each control is; several are named by the commented-out block T11. Not a Stage 2 deletion, since the right-hand side must still run. Marginal, and best done with O2.1 once the surviving GUI is known. Found in step 0.2.3. Since O2.1 the survivor is known: `mandelbrot_gui`. (The NASGU lines have moved since; re-locate them with `checkcode`.)
 - [x] 🟡 **O3.6.** [`stage3`] Make the frame's pixels exactly square. `frame_grid` spaces its columns `width / (resolution(1) - 1)` apart but its rows `height / (resolution(2) - 1)`, with `height = width * resolution(2) / resolution(1)`, so unless the resolution is square a pixel is very slightly taller than wide or wider than tall (a factor of about 1.00076 at 1100 by 600), and the image is stretched by under one pixel across the whole frame. Square pixels would mean redefining the height as `width * (resolution(2) - 1) / (resolution(1) - 1)`, or spacing both directions alike. That changes every frame, so it needs a golden recapture, and it changes the row endpoints and spacing that `test_frame_grid/endpoints_on_frame_edges` and `test_frame_grid/even_spacing` pin; `complex_at_pixel`, the inverse since B1.3, must change with it in the same item. Marginal: the distortion is invisible at the app's resolutions. Found in B1.3, from O2.3's note on it. — **closed, not done (orchestrator default, 2026-11-28):** the distortion is under 0.1% and the fix changes every frame and the golden reference; listed in Q2.
 - [x] 🟡 **O3.7.** [`-mechanical`] The Explore case of `set_app_mode` in `mandelbrot_gui` writes the real-part readout, `show_x_center.String = format_coordinate(real(location), ...)`, just before `draw_current_frame`, which overwrites it: `show_frame` in explore mode calls `explore_mouse_move`, which rewrites both readouts from the pointer. So the line has no visible effect. Delete it, or keep it only if a later change stops the redraw from refreshing the readouts. Marginal. Found in B2.15, by running it.
 - [x] 🟡 **O3.8.** [`-mechanical`] The `figure` call near the top of `mandelbrot_gui` passes `'Color', 'k'` twice, once before `'Position'` and once after it. The second has no effect beyond the first. Delete one. Marginal. Found in B2.24, from reading.
@@ -1778,6 +1778,27 @@ Checked first that it is still dead. After the write the case calls `draw_curren
 Call sites, and why the list is exhaustive: only one statement in one callback was deleted. `git grep -n show_x_center` shows every other writer and reader of the box unchanged (the Movie case, the callbacks, `explore_mouse_move`, `explorer_state`).
 
 Checks, MATLAB R2024a (24.1.0.2537033). `buildtool`, exit status 0: `Total Tests: 160`, `Passed: 159`, `Failed: 0`, `Incomplete: 1` (the pending B2.36 test), 37 warnings, as before. Golden replay is run after the last item.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">O3.5 — unused control handles</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Item O3.5: dropped the unused left-hand side from the 12 `uicontrol` handles in `mandelbrot_gui.m` that Code Analyzer still flagged NASGU, so each is now a bare `uicontrol(...)` call. The right-hand sides still run, so every control is created exactly as before.
+
+Current list first, by `checkcode(..., '-id')` at HEAD (the item's line numbers were stale): 12 NASGU, at lines 339, 344, 355, 390, 445, 452, 462, 468, 474, 482, 488 and 495, for `explore_mode`, `movie_mode`, `color_mode_bright`, `plus_i_text`, `resolution_input`, `resolution_text`, `color_map`, `color_map_text`, `color_levels`, `color_levels_text`, `max_depth_input`, `max_depth_text`. Of the 15 the item recorded, three are no longer flagged because the code now reads them: `color_mode_smooth` (it sets the group's `SelectedObject`), `gpu_mode` (the GPU-unavailable branch sets `Enable`) and `zoom_level_text` (the `movie_only` list).
+
+Keep or drop: the rule was to keep a name only if later code or tests read it. `git grep -n -w` over every tracked `.m` file for each of the 12 names finds nothing but the assignment itself; the one-time block T11, which used these names, was converted to prose in O2.8. So all 12 were dropped. Each control's role is still given by its `Style`, `String` and the comment above its row; no behaviour or handle read changed.
+
+Call sites, and why the list is exhaustive: the grep above is the whole repo, with no excluded or ancestral directories left (O1.1); the tests find controls with `findall` by `Type`, `Title` or `Style`, not by these variable names, which are local to the function anyway.
+
+`checkcode` on `mandelbrot_gui.m`, before to after: 37 to 25 messages; NASGU 12 to 0; INUSD 25 to 25 (O3.9's).
+
+Checks, MATLAB R2024a (24.1.0.2537033). `buildtool`, exit status 0: `Total Tests: 160`, `Passed: 159`, `Failed: 0`, `Incomplete: 1` (the pending B2.36 test), `Warnings: 25 (Threshold: Inf)`. Golden replay is run after the last item.
 
 </div>
 
