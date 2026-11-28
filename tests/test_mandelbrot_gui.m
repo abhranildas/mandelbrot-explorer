@@ -19,30 +19,33 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   it the window's state, an EXPLORER_STATE kept on the figure, so nothing is left to
 %   restore. Two windows open at once must keep views of their own: a click, a mouse
 %   move or a setting in one, made while the other is the current figure, must leave the
-%   other as it was (O2.2). GO! is pressed by four tests, each with a temporary folder
-%   as the current folder, and never with its save dialog, which would wait for a
-%   person: one launches with a movie_file and renders the shortest movie, 2 frames,
-%   and checks that GO! leaves the view alone, writes that one file, with its
-%   extension replaced by the profile's, .mp4, or .avi where VideoWriter has no MPEG-4
-%   (B3.2), prints that file's path, closes its waitbar, and that the movie is centred
-%   on the typed centre; one puts a temporary uiputfile first on the path, which
-%   records what it was asked and answers as the test says, and checks that the dialog
-%   offers movie.mp4 (or .avi) in the current folder, that cancelling it writes nothing,
-%   and that a file chosen in it is written, its extension replaced; and one presses the
-%   waitbar's Cancel from a timer while a movie of one block and two frames more is
-%   rendered, and checks that only the first block is written, to a closed file, and
-%   the waitbar closed (O2.7); and one puts a temporary WRITE_MOVIE first on the path,
-%   which records the frame renderer GO! hands it and writes nothing, and checks that
-%   each frame it renders is the frame SHOW_FRAME draws for it, read back from the
-%   screen, coloured from that frame's own COLOUR_SCALE and not with the colormap of the
-%   frame on screen (B3.8), and that the renderer holds only plain values, no handle
-%   object such as the window's state, to send to the parfor workers (B2.29, O2.2).
-%   Their parfor loops open a parallel pool if there is none, and the tests close that
-%   pool again. The frame widths GO! takes from the zoom level
-%   and movie time are tested by TEST_MOVIE_WIDTHS, its writing in blocks, with either
-%   profile, and its progress reports by TEST_WRITE_MOVIE, and its waitbar by
-%   TEST_MOVIE_WAITBAR. The GPU checkbox's tick is tested only where canUseGPU() is true;
-%   its disabled state is tested everywhere, by putting a temporary canUseGPU that
+%   other as it was (O2.2). A redraw whose compute fails, from each control that
+%   recomputes and from a click, played by MANDELBROT_TEST_CASE's stand-in
+%   GENERATE_FRAME that errors, must leave the window as it was, its controls showing
+%   its settings, and a switch of mode then shows the frame of its view (B2.39). GO! is
+%   pressed by four tests, each with a temporary folder as the current folder, and never
+%   with its save dialog, which would wait for a person: one launches with a movie_file
+%   and renders the shortest movie, 2 frames, and checks that GO! leaves the view alone,
+%   writes that one file, with its extension replaced by the profile's, .mp4, or .avi
+%   where VideoWriter has no MPEG-4 (B3.2), prints that file's path, closes its waitbar,
+%   and that the movie is centred on the typed centre; one puts a temporary uiputfile
+%   first on the path, which records what it was asked and answers as the test says, and
+%   checks that the dialog offers movie.mp4 (or .avi) in the current folder, that
+%   cancelling it writes nothing, and that a file chosen in it is written, its extension
+%   replaced; and one presses the waitbar's Cancel from a timer while a movie of one
+%   block and two frames more is rendered, and checks that only the first block is
+%   written, to a closed file, and the waitbar closed (O2.7); and one puts a temporary
+%   WRITE_MOVIE first on the path, which records the frame renderer GO! hands it and
+%   writes nothing, and checks that each frame it renders is the frame SHOW_FRAME draws
+%   for it, read back from the screen, coloured from that frame's own COLOUR_SCALE and
+%   not with the colormap of the frame on screen (B3.8), and that the renderer holds
+%   only plain values, no handle object such as the window's state, to send to the
+%   parfor workers (B2.29, O2.2). Their parfor loops open a parallel pool if there is
+%   none, and the tests close that pool again. The frame widths GO! takes from the zoom
+%   level and movie time are tested by TEST_MOVIE_WIDTHS, its writing in blocks, with
+%   either profile, and its progress reports by TEST_WRITE_MOVIE, and its waitbar by
+%   TEST_MOVIE_WAITBAR. The GPU checkbox's tick is tested only where canUseGPU() is
+%   true; its disabled state is tested everywhere, by putting a temporary canUseGPU that
 %   returns false first on the path. Whether the screen can hold a resolution menu
 %   entry's frame one pixel per pixel depends on the screen, so for each entry the test
 %   accepts either a 1:1 frame with no warning or a scaled-down one with
@@ -50,10 +53,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   second monitor, played by a temporary SCREEN_MONITORS first on the path, must be
 %   fitted to that monitor and stay on it (B3.10). The launch inputs (O2.4) are tested
 %   by launching with them: with none, the GUI launches with the values it had before
-%   they were inputs, and passing those explicitly changes nothing; each input is
-%   taken, drawn and shown by its control; a launch frame bigger than the screen is
-%   computed at full size and shown scaled down, with the warning; and a value that
-%   breaks its rule is refused by the arguments block before any window opens.
+%   they were inputs, and passing those explicitly changes nothing; each input is taken,
+%   drawn and shown by its control; a launch frame bigger than the screen is computed at
+%   full size and shown scaled down, with the warning; and a value that breaks its rule
+%   is refused by the arguments block before any window opens.
 %
 % See also MANDELBROT_GUI, EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS,
 %          TEST_WRITE_MOVIE, TEST_MOVIE_WAITBAR, TEST_SCREEN_WORK_AREA, MANDELBROT_TEST_CASE
@@ -469,6 +472,81 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 [pixel - state.zoom_rect_size / 2, state.zoom_rect_size], 'AbsTol', 1e-9, ...
                 'Explore: the rectangle follows the pointer');
             check_click_zooms(test_case, fig, 'Explore again');
+        end
+
+        function failed_redraw_leaves_the_window_as_it_was(test_case)
+            % Each control that recomputes the frame, and a click, with a compute that
+            % fails, as one stopped with Ctrl+C does: the view and every setting,
+            % depth_map, the frame on screen, the readouts and the window's size must stay
+            % as they were, and the control must show the state's setting again (B2.39).
+            % Then a setting that does take, and a switch of mode, which redraws
+            % depth_map (S3.6), must each show the frame of the state's view.
+            [fig, state] = start_gui(test_case);
+            before = whole_window(test_case, fig);
+            colours = findall(fig, 'Type', 'uibuttongroup', 'Title', 'Colours');
+            verify_fails_in_generate_frame(test_case, ...
+                @() select_button(fig, colours, 'smooth'), 'the smooth button');
+            test_case.verifyEqual(colours.SelectedObject.String, 'bright', ...
+                'the Colours button after a failed redraw');
+            test_case.verifyEqual(whole_window(test_case, fig), before, ...
+                'the window after a failed Colours redraw');
+
+            for setting = {'enter_color_levels', '30', '50'; 'enter_max_depth', '1000', ''}'
+                [callback_name, typed, shown] = setting{:};
+                box = find_control(fig, callback_name);
+                box.String = typed;
+                callback = box.Callback;
+                verify_fails_in_generate_frame(test_case, @() callback(box, []), ...
+                    callback_name);
+                test_case.verifyEqual(box.String, shown, ...
+                    [callback_name, ': the box after a failed redraw']);
+                test_case.verifyEqual(whole_window(test_case, fig), before, ...
+                    [callback_name, ': the window after a failed redraw']);
+            end
+
+            menu = find_control(fig, 'set_resolution');
+            launch_entry = menu.Value;
+            menu.Value = find(strcmp(menu.String, '480x360'));
+            callback = menu.Callback;
+            verify_fails_in_generate_frame(test_case, @() callback(menu, []), ...
+                'the resolution menu');
+            test_case.verifyEqual(menu.Value, launch_entry, ...
+                'the resolution menu after a failed redraw');
+            test_case.verifyEqual(whole_window(test_case, fig), before, ...
+                'the window after a failed resolution redraw');
+
+            if canUseGPU()
+                box = find_control(fig, 'set_gpu_mode');
+                box.Value = 1;
+                callback = box.Callback;
+                verify_fails_in_generate_frame(test_case, @() callback(box, []), ...
+                    'the GPU checkbox');
+                test_case.verifyEqual(box.Value, 0, 'the GPU checkbox after a failed redraw');
+                test_case.verifyEqual(whole_window(test_case, fig), before, ...
+                    'the window after a failed GPU redraw');
+            end
+
+            window = getpixelposition(fig);
+            shown = getpixelposition(fig.CurrentAxes);
+            fig.CurrentPoint = (shown(1:2) - 1 + [0.3, 0.6] .* shown(3:4)) ./ window(3:4);
+            fig.SelectionType = 'normal';
+            callback = fig.WindowButtonDownFcn;
+            verify_fails_in_generate_frame(test_case, @() callback(fig, []), 'a click');
+            test_case.verifyEqual(whole_window(test_case, fig), before, ...
+                'the window after a failed click');
+
+            % with the real GENERATE_FRAME again
+            verify_drawn_frame(test_case, fig, 'the failed redraws');
+            enter_text(test_case, find_control(fig, 'enter_color_levels'), '30', '');
+            test_case.verifyEqual(state.depth_levels, 30, 'depth_levels after "30"');
+            verify_drawn_frame(test_case, fig, 'colour levels 30');
+            modes = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
+            select_button(fig, modes, 'Movie');
+            verify_drawn_frame(test_case, fig, 'switching to Movie');
+            select_button(fig, modes, 'Explore');
+            drawnow  % as in mode_switch_keeps_the_view_and_movie_clicks_do_not_zoom
+            verify_drawn_frame(test_case, fig, 'switching back to Explore');
+            check_click_zooms(test_case, fig, 'a click after the failed redraws');
         end
 
         function go_leaves_the_view_alone(test_case)
@@ -1193,6 +1271,21 @@ function view = window_view(test_case, fig)
         'cmap', state.cmap, 'depth_map', state.depth_map, 'location', state.location, ...
         'drawn', drawn_frame(test_case, fig), 'colormap', fig.Colormap, ...
         'readouts', {{state.show_x_center.String, state.show_y_center.String}});
+end
+
+function window = whole_window(test_case, fig)
+% WHOLE_WINDOW  WINDOW_VIEW, with every other setting a redraw reads or writes as well:
+%   resolution, zoom_rect_size, depth_levels, max_search_depth and computation_mode, and
+%   the figure's and the axes' positions in pixels.
+    state = window_state(fig);
+    window = window_view(test_case, fig);
+    window.resolution = state.resolution;
+    window.zoom_rect_size = state.zoom_rect_size;
+    window.depth_levels = state.depth_levels;
+    window.max_search_depth = state.max_search_depth;
+    window.computation_mode = state.computation_mode;
+    window.figure_position = getpixelposition(fig);
+    window.axes_position = getpixelposition(fig.CurrentAxes);
 end
 
 function move_pointer(fig, fraction)

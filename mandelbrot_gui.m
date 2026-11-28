@@ -159,6 +159,15 @@ function mandelbrot_gui(options)
 %   :invalid_zoom_level or :invalid_movie_time. The colormap menu likewise refuses an
 %   entry outside its list (mandelbrot_gui:invalid_colormap), which only code can make.
 %
+%   Each control that recomputes the frame (the Colours buttons, the resolution menu, the
+%   colour-levels and max-depth boxes and the GPU checkbox), and a click (EXPLORE_CLICK),
+%   computes the new frame before it writes anything to the state. If the compute fails
+%   or is stopped with Ctrl+C, every setting keeps its previous value, the window keeps
+%   its size, depth_map and the frame on screen stay as they were, and the control is
+%   set back to show the state's setting, so what the window shows is always the frame
+%   of its state's view, and the next click, readout, switch of mode or GO! reads that
+%   view (B2.39).
+%
 %   Layout, in figure pixels (B2.27). The controls fill a strip 56 pixels tall along the
 %   bottom of the figure, and the frame's axes sit above it, resolution pixels in size,
 %   so no control covers the frame: the figure is resolution(2) + 56 pixels tall, and
@@ -247,7 +256,8 @@ function mandelbrot_gui(options)
 %                     black); show_frame replaces it on every draw, the first one
 %                     included
 %   depth_map         read by the colormap menu and the Explore / Movie buttons: the
-%                     frame on screen, which show_frame stores
+%                     frame on screen, which show_frame stores, always the frame of
+%                     the view's settings (B2.39)
 %   log_colour        the input; the Colours buttons write it
 %   computation_mode  the input, or 'cpu' if it is 'gpu' and no GPU is usable; the GPU
 %                     checkbox writes it
@@ -621,7 +631,9 @@ function mandelbrot_gui(options)
     % A switch of mode: draw the frame on screen again, so that show_frame swaps the
     % mouse callbacks and the zoom rectangle for the new mode. The view's settings have
     % not changed, so that frame is depth_map, and it is not computed again (S3.6); only
-    % if no frame has been drawn yet is one generated.
+    % if no frame has been drawn yet is one generated. Every setting is written only once
+    % its frame is computed (B2.39), so depth_map is the view's frame even after a redraw
+    % that failed or was stopped.
     function redraw_frame_on_screen()
         if isempty(state.depth_map)
             draw_current_frame()
@@ -713,14 +725,23 @@ function mandelbrot_gui(options)
     end
 
     % Colours buttons: set log_colour from the selected button's label, and redraw.
-    function set_color_mode(~, event)
+    function set_color_mode(src, event)
         get_color_mode = get(event.NewValue, 'String');
+        log_colour = state.log_colour;
         if strcmp(get_color_mode, 'bright')
-            state.log_colour = 1;
+            log_colour = 1;
         elseif strcmp(get_color_mode, 'smooth')
-            state.log_colour = 0;
+            log_colour = 0;
         end
-        draw_current_frame()
+        draw_with_setting('log_colour', log_colour, @() select_colour_button(src));
+    end
+
+    % Select the Colours button of the state's log_colour, bright for 1 and smooth for 0;
+    % setting SelectedObject calls no callback.
+    function select_colour_button(group)
+        labels = {'smooth', 'bright'};
+        group.SelectedObject = findall(group, 'Style', 'radiobutton', ...
+            'String', labels{1 + logical(state.log_colour)});
     end
 
     % Zoom-level box, movie mode: store the movie's whole zoom, a power of ten, if valid.
@@ -761,11 +782,12 @@ function mandelbrot_gui(options)
 
     % Colour-levels box: set depth_levels to the typed value, if valid, and redraw.
     function enter_color_levels(src, ~)
-        [state.depth_levels, accepted] = read_setting(src, state.depth_levels, ...
+        [depth_levels, accepted] = read_setting(src, state.depth_levels, ...
             @is_positive_integer, false, 'mandelbrot_gui:invalid_color_levels', ...
             'the colour levels must be a positive integer, iterations');
         if accepted
-            draw_current_frame()
+            draw_with_setting('depth_levels', depth_levels, ...
+                @() set(src, 'String', setting_string(state.depth_levels)));
         end
     end
 
@@ -774,36 +796,63 @@ function mandelbrot_gui(options)
         [cap, accepted] = read_setting(src, state.max_search_depth, ...
             @is_positive_integer, true, 'mandelbrot_gui:invalid_max_depth', ...
             'the max depth must be a positive integer, or empty for the default');
-        state.max_search_depth = cap;
         if accepted
-            draw_current_frame()
+            draw_with_setting('max_search_depth', cap, ...
+                @() set(src, 'String', setting_string(state.max_search_depth)));
         end
     end
 
     % GPU checkbox: compute on the GPU when ticked and a GPU is usable, and redraw.
     function set_gpu_mode(src, ~)
-        previous_mode = state.computation_mode;
         if get(src, 'Value') && ~canUseGPU()
             set(src, 'Value', 0);
             warning('mandelbrot_gui:no_gpu', ...
                 'No usable GPU (canUseGPU() is false); staying on the CPU.');
         end
         if get(src, 'Value')
-            state.computation_mode = 'gpu';
+            computation_mode = 'gpu';
         else
-            state.computation_mode = 'cpu';
+            computation_mode = 'cpu';
         end
-        if ~strcmp(state.computation_mode, previous_mode)
-            draw_current_frame()
+        if ~strcmp(computation_mode, state.computation_mode)
+            draw_with_setting('computation_mode', computation_mode, ...
+                @() set(src, 'Value', strcmp(state.computation_mode, 'gpu')));
         end
     end
 
-    % Every redraw of the current view: generate the frame from this window's state,
-    % search cap included, and draw it in this window, whichever figure is current.
+    % A redraw of the current view with its settings as they are: generate the frame from
+    % this window's state and draw it in this window, whichever figure is current.
     function draw_current_frame()
-        show_frame(state, generate_frame(state.width, state.center, state.resolution, ...
-            state.depth_levels, state.log_colour, state.computation_mode, [], ...
-            state.max_search_depth))
+        show_frame(state, view_frame())
+    end
+
+    % A redraw of the current view with one setting, name, changed to value. The frame is
+    % generated first, and the setting is written to the state only once it is, just
+    % before show_frame draws it, so a compute that fails or is stopped with Ctrl+C leaves
+    % the setting, depth_map and the frame on screen as they were, still in step (B2.39).
+    % In that case only, show_control is then called, to make the control that asked for
+    % the change show the state's setting again.
+    function draw_with_setting(name, value, show_control)
+        in_step = onCleanup(@() show_unless_set(state, name, value, show_control));
+        frame = view_frame(name, value);
+        state.(name) = value;
+        show_frame(state, frame)
+    end
+
+    % The current view's frame, from this window's state, search cap included; if name
+    % is given, with that setting taken as value instead of the state's, which is only
+    % read.
+    function frame = view_frame(name, value)
+        settings = struct('width', state.width, 'center', state.center, ...
+            'resolution', state.resolution, 'depth_levels', state.depth_levels, ...
+            'log_colour', state.log_colour, 'computation_mode', state.computation_mode, ...
+            'max_search_depth', state.max_search_depth);
+        if nargin > 0
+            settings.(name) = value;
+        end
+        frame = generate_frame(settings.width, settings.center, settings.resolution, ...
+            settings.depth_levels, settings.log_colour, settings.computation_mode, [], ...
+            settings.max_search_depth);
     end
 
     % Resolution menu: set resolution from the chosen entry, refit the figure, and redraw.
@@ -820,10 +869,17 @@ function mandelbrot_gui(options)
                 state.resolution(2));
             return
         end
-        state.resolution = resolution_list(choice, :);
+        resolution = resolution_list(choice, :);
+        % As in draw_with_setting: the frame first, then the settings and the window, so a
+        % compute that fails or is stopped leaves them all as they were, and puts the menu
+        % back on the state's entry (B2.39).
+        in_step = onCleanup(@() show_unless_set(state, 'resolution', resolution, ...
+            @() set(src, 'Value', find(ismember(resolution_list, state.resolution, 'rows')))));
+        frame = view_frame('resolution', resolution);  % the same centre and width
+        state.resolution = resolution;
         state.zoom_rect_size = state.zoom_rect_frac * state.resolution;
         fit_figure_to_frame()
-        draw_current_frame()  % the same centre and width, at the new resolution
+        show_frame(state, frame)
     end
 
     % Resize the figure, and place the axes in it, so that the frame is shown one screen
@@ -964,6 +1020,28 @@ function file_name = movie_file_name(movie_file, profile)
     end
     [folder, name] = fileparts(movie_file);
     file_name = fullfile(folder, name);
+end
+
+function show_unless_set(state, name, value, show_control)
+% SHOW_UNLESS_SET  Call show_control unless a setting in state holds value (B2.39).
+%   show_unless_set(state, name, value, show_control)
+%
+%   Called through onCleanup when a redraw that was to set state.(name) to value ends,
+%   finished, failed or stopped with Ctrl+C. If the setting does not hold value, the
+%   redraw did not get as far as writing it, and show_control is called to make the
+%   control that asked for it show the state's value again.
+%
+% Inputs
+%   state         the window's EXPLORER_STATE
+%   name          the setting, an EXPLORER_STATE property name, char
+%   value         the value the redraw was to write
+%   show_control  function handle, no inputs: sets the control from the state
+% Output
+%   none
+
+    if ~isequal(state.(name), value)
+        show_control()
+    end
 end
 
 function value = read_center_part(box, previous, part_name)

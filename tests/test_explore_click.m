@@ -19,7 +19,9 @@ classdef test_explore_click < mandelbrot_test_case
 %   installed, played by MANDELBROT_TEST_CASE's stand-in, a click on a frame below a
 %   width of 1e-11 must leave an mp centre while the width stays below it, and a double
 %   one once a zoom takes it back to 1e-11 or wider; a mouse move must never convert it
-%   (B3.1).
+%   (B3.1). A click whose compute fails, played by MANDELBROT_TEST_CASE's stand-in
+%   GENERATE_FRAME that errors, must leave the centre, the width, depth_map and the frame
+%   on screen as they were, and the next click must zoom from them (B2.39).
 %
 % See also EXPLORE_CLICK, SHOW_FRAME, EXPLORER_STATE, COMPLEX_AT_PIXEL, GENERATE_FRAME,
 %          MANDELBROT_TEST_CASE
@@ -91,6 +93,25 @@ classdef test_explore_click < mandelbrot_test_case
                     state.center, state.resolution, state.depth_levels, state.log_colour, ...
                     'cpu', [], 3000), label);
             end
+        end
+
+        function failed_click_leaves_the_view_and_the_frame(test_case, click)
+            % A click whose compute fails, as one stopped with Ctrl+C does, must leave
+            % the centre, the width, depth_map and the frame on screen as they were, in
+            % step, so the next click zooms from the frame under the pointer (B2.39).
+            [selection_type, width_factor] = click{:};
+            [fig, state] = start_explorer(test_case, 'cpu');
+            before = {state.center, state.width, state.depth_map, drawn_image(fig).CData};
+            fig.CurrentPoint = [0.3, 0.6];
+            fig.SelectionType = selection_type;
+            callback = fig.WindowButtonDownFcn;
+            verify_fails_in_generate_frame(test_case, @() callback(fig, []), ...
+                [selection_type, ' click']);
+            test_case.verifyEqual({state.center, state.width, state.depth_map, ...
+                drawn_image(fig).CData}, before, ...
+                'centre, width, depth_map and the frame on screen after a failed click');
+            check_click(test_case, fig, state, [0.3, 0.6], selection_type, width_factor, ...
+                'cpu');
         end
 
         function gpu_click_zooms_and_recentres(test_case)
@@ -211,4 +232,12 @@ function verify_frame_stored(test_case, state, device, label)
     expected_map = generate_frame(state.width, state.center, state.resolution, ...
         state.depth_levels, state.log_colour, device);
     test_case.verifyEqual(state.depth_map, expected_map, ['depth_map ', label]);
+end
+
+function image_handle = drawn_image(fig)
+% DRAWN_IMAGE  The one image in fig that holds a depth map, a 2-D CData; the overlay
+%   that paints the interior black is truecolor.
+    images = findobj(fig, 'Type', 'image');
+    image_handle = images(arrayfun(@(candidate) ismatrix(candidate.CData), images));
+    assert(isscalar(image_handle), 'no single depth image');
 end

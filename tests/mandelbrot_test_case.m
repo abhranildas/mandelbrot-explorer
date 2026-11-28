@@ -5,13 +5,15 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
 %   Puts the repo root on the path for the duration of each test class, so the tests
 %   run from any folder (the test runner changes to tests/ when that folder is not on
 %   the path). Also provides PENDING_BUG, which marks a test as waiting on an open bug,
-%   and USE_STAND_IN_MP, which puts a stand-in for the Advanpix mp class on the path.
+%   USE_STAND_IN_MP, which puts a stand-in for the Advanpix mp class on the path, and
+%   VERIFY_FAILS_IN_GENERATE_FRAME, which runs a callback with a GENERATE_FRAME that
+%   errors.
 %
 % See also TEST_ESCAPE_DEPTH, TEST_GENERATE_FRAME, TEST_FRAME_GRID,
 %          TEST_PIXEL_COORDINATES, TEST_DEPTH_TO_RGB, TEST_EXPLORE_CLICK,
 %          TEST_EXPLORE_MOUSE_MOVE, TEST_MANDELBROT_GUI, TEST_FORMAT_COORDINATE,
 %          TEST_MOVIE_WIDTHS, TEST_COLOUR_SCALE, TEST_WRITE_MOVIE, TEST_ESCAPE_COLORMAP,
-%          TEST_MOVIE_WAITBAR, TEST_MULTIPRECISION_DIGITS
+%          TEST_MOVIE_WAITBAR, TEST_MULTIPRECISION_DIGITS, GENERATE_FRAME
 
     methods (TestClassSetup)
         function add_repo_root_to_path(test_case)
@@ -109,6 +111,43 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
             test_case.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
             test_case.addTeardown(@clear, 'mp');  % runs before the path is restored
             test_case.assertEqual(which('mp'), fullfile(folder, 'mp.m'));
+        end
+
+        function verify_fails_in_generate_frame(test_case, action, label)
+        % VERIFY_FAILS_IN_GENERATE_FRAME  Run action with a GENERATE_FRAME that errors.
+        %   verify_fails_in_generate_frame(test_case, action, label)
+        %
+        %   Puts a stand-in GENERATE_FRAME first on the path, one that errors as soon as
+        %   it is called, with the identifier mandelbrot_test_case:generate_frame_failed,
+        %   as a compute that fails or is stopped with Ctrl+C ends before it returns a
+        %   frame; calls action, which must end in that error; and takes the stand-in off
+        %   the path again, however action ends, so the rest of the test computes with
+        %   the real GENERATE_FRAME (B2.39).
+        %
+        % Inputs
+        %   test_case  the running test
+        %   action     function handle, no inputs: what must fail in its compute
+        %   label      what action does, char, for the diagnostic
+        % Output
+        %   none
+            folder = test_case.applyFixture( ...
+                matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            lines = {
+                'function depth_map = generate_frame(varargin) %#ok<STOUT>'
+                '% Stand-in written by MANDELBROT_TEST_CASE/VERIFY_FAILS_IN_GENERATE_FRAME.'
+                '    error(''mandelbrot_test_case:generate_frame_failed'', ...'
+                '        ''Stand-in GENERATE_FRAME: the compute failed.'');'
+                'end'};
+            file_id = fopen(fullfile(folder, 'generate_frame.m'), 'w');
+            fprintf(file_id, '%s\n', lines{:});
+            fclose(file_id);
+            addpath(folder);
+            stand_in_off = onCleanup(@() rmpath(folder));
+            test_case.assertEqual(which('generate_frame'), ...
+                fullfile(folder, 'generate_frame.m'), 'the stand-in is first on the path');
+            test_case.verifyError(action, 'mandelbrot_test_case:generate_frame_failed', ...
+                label);
+            delete(stand_in_off);  % the real GENERATE_FRAME from here on
         end
     end
 end

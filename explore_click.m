@@ -8,6 +8,10 @@ function explore_click(state)
 %   zoom_rect_frac on an alt (right) click (zoom out), the click type being the
 %   SelectionType of the figure that holds the axes. Any other click type recentres
 %   without changing the width. The frame is then regenerated and drawn with show_frame.
+%   The new centre and width are written to state only once that frame is computed, so a
+%   compute that fails or is stopped with Ctrl+C leaves center, width, depth_map and the
+%   frame on screen as they were, still in step, and the next click zooms from the frame
+%   under the pointer (B2.39).
 %   In gpu mode it first takes min_depth as the shallowest escape depth inside
 %   depth_map, the frame on screen, which show_frame stores at every draw, over a window
 %   the size of the zoom rectangle around the click, cut to the frame where it would
@@ -34,11 +38,12 @@ function explore_click(state)
 %            depth_map         read, gpu mode only: the frame on screen, escape depths,
 %                              iterations (or log(depth + 1) if log_colour), NaN for the
 %                              interior; show_frame then writes the new frame there
-%            center            read and written: frame centre, complex-plane units; the
-%                              clicked point after the click, mp below a width of 1e-11
-%                              if the click was on such a frame and Advanpix is
-%                              installed, otherwise double
-%            width             read and written: frame width, complex-plane units
+%            center            read, and written once the new frame is computed: frame
+%                              centre, complex-plane units; the clicked point after the
+%                              click, mp below a width of 1e-11 if the click was on
+%                              such a frame and Advanpix is installed, otherwise double
+%            width             read, and written once the new frame is computed: frame
+%                              width, complex-plane units
 %            zoom_rect_frac    read: zoom rectangle as a fraction of the frame, also the
 %                              zoom factor
 %            resolution        read: frame size [width height], pixels
@@ -85,8 +90,11 @@ function explore_click(state)
     if ~use_multiprecision(width)
         center = double(center);
     end
+    % the frame first, and the new view written only once it is computed, so a compute
+    % that fails or is stopped leaves the view with the frame on screen (B2.39)
+    frame = generate_frame(width, center, resolution, state.depth_levels, ...
+        state.log_colour, state.computation_mode, min_depth, state.max_search_depth);
     state.center = center;
     state.width = width;
-    show_frame(state, generate_frame(width, center, resolution, state.depth_levels, ...
-        state.log_colour, state.computation_mode, min_depth, state.max_search_depth));
+    show_frame(state, frame);
 end
