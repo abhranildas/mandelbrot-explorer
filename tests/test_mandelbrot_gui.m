@@ -27,7 +27,13 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   returns false first on the path. Whether the screen can hold a resolution menu
 %   entry's frame one pixel per pixel depends on the screen, so for each entry the test
 %   accepts either a 1:1 frame with no warning or a scaled-down one with
-%   mandelbrot_gui:frame_exceeds_screen, and checks the layout either way.
+%   mandelbrot_gui:frame_exceeds_screen, and checks the layout either way. The launch
+%   inputs (O2.4) are tested by launching with them: with none, the GUI launches with the
+%   values it had before they were inputs, and passing those explicitly changes
+%   nothing; each input is taken, drawn and shown by its control; a launch frame bigger
+%   than the screen is computed at full size and shown scaled down, with the warning;
+%   and a value that breaks its rule is refused by the arguments block before any window
+%   opens.
 %
 % See also MANDELBROT_GUI, EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS,
 %          TEST_WRITE_MOVIE, MANDELBROT_TEST_CASE
@@ -603,6 +609,15 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             fire(test_case, fig, box, '');
             test_case.verifyEqual(state.computation_mode, 'cpu', 'mode when cleared');
             verify_drawn_frame(test_case, fig, 'clearing GPU');
+
+            % launched with computation_mode 'gpu': ticked from the start (O2.4)
+            [fig, state, launch_warning] = start_gui(test_case, 'computation_mode', 'gpu');
+            test_case.verifyEqual(launch_warning, '', 'no warning for a GPU launch');
+            test_case.verifyEqual(state.computation_mode, 'gpu', 'mode for a GPU launch');
+            box = find_control(fig, 'set_gpu_mode');
+            test_case.verifyEqual(box.Value, 1, 'ticked for a GPU launch');
+            test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), cpu_frame), ...
+                'a GPU launch draws the CPU frame');
         end
 
         function gpu_checkbox_disabled_without_gpu(test_case)
@@ -622,6 +637,15 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             fire(test_case, fig, box, 'mandelbrot_gui:no_gpu');
             test_case.verifyEqual(box.Value, 0, 'cleared again');
             test_case.verifyEqual(state.computation_mode, 'cpu', 'still on the CPU');
+
+            % launched with computation_mode 'gpu': the same warning, on the CPU (O2.4)
+            [fig, state, launch_warning] = start_gui(test_case, 'computation_mode', 'gpu');
+            test_case.verifyEqual(launch_warning, 'mandelbrot_gui:no_gpu', 'GPU launch');
+            test_case.verifyEqual(state.computation_mode, 'cpu', 'GPU launch: on the CPU');
+            box = find_control(fig, 'set_gpu_mode');
+            test_case.verifyEqual(box.Value, 0, 'GPU launch: cleared');
+            test_case.verifyEqual(char(box.Enable), 'off', 'GPU launch: disabled');
+            verify_drawn_frame(test_case, fig, 'GPU launch without a GPU');
         end
 
         function two_windows_keep_their_own_views(test_case)
@@ -663,15 +687,221 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyNotEqual(state_b.center, b_at_launch.center, ...
                 'window B: its own click moved its centre');
         end
+
+        function colour_buttons_stay_inside_their_group_once_drawn(test_case)
+            % Drawing the window shrinks the Colours group's inner area from 43 pixels
+            % tall to 39, and the 'bright' button, 19 tall from 22 up inside it, then
+            % reaches 1 pixel above it; the other tests measure windows never drawn.
+            test_case.pending_bug('B2.36', ...
+                'both groups'' buttons inside the inner area of a drawn window');
+            fig = start_gui(test_case);
+            fig.Visible = 'on';
+            drawnow
+            for group = findall(fig, 'Type', 'uibuttongroup')'
+                inner = group.InnerPosition;  % figure pixels
+                for button = findall(group, 'Style', 'radiobutton')'
+                    box = getpixelposition(button, true);
+                    test_case.verifyGreaterThanOrEqual(box(1:2), inner(1:2), ...
+                        sprintf('%s inside its group, drawn', button.String));
+                    test_case.verifyLessThanOrEqual(box(1:2) + box(3:4), ...
+                        inner(1:2) + inner(3:4), ...
+                        sprintf('%s inside its group, drawn', button.String));
+                end
+            end
+        end
+
+        function launch_defaults_are_the_former_launch_values(test_case)
+            % With no inputs the GUI launches as it did before they were inputs (O2.4),
+            % and passing every default explicitly changes nothing.
+            [fig, state] = start_gui(test_case);
+            defaults = launch_defaults();
+            for name = fieldnames(defaults)'
+                test_case.verifyEqual(state.(name{1}), defaults.(name{1}), ...
+                    [name{1}, ' at launch']);
+            end
+            test_case.verifyEqual(state.zoom_rect_size, 0.1 * [1100, 600], 'zoom_rect_size');
+            arguments_list = [fieldnames(defaults), struct2cell(defaults)]';
+            [fig_explicit, state_explicit] = start_gui(test_case, arguments_list{:});
+            for name = [fieldnames(defaults); {'zoom_rect_size'}]'
+                test_case.verifyEqual(state_explicit.(name{1}), state.(name{1}), ...
+                    [name{1}, ': every default given explicitly']);
+            end
+            test_case.verifyTrue(isequaln(drawn_frame(test_case, fig_explicit), ...
+                drawn_frame(test_case, fig)), 'the same frame with every default given');
+        end
+
+        function launch_inputs_set_the_view_and_the_controls(test_case)
+            % Every input is taken, shown by its control, and drawn: the frame is
+            % generate_frame's for those values, a resolution not on the menu becomes an
+            % entry of its own, in order, and a click zooms by zoom_rect_frac (O2.4).
+            % Names match in any case, a column resolution and text as a string are
+            % taken, and everything is stored as double, or lower-case char.
+            center = -0.75 + 0.1i;
+            [fig, state, launch_warning] = start_gui(test_case, 'Center', center, ...
+                'Width', 0.5, 'Resolution', [500; 500], 'depth_levels', int32(30), ...
+                'zoom_rect_frac', 0.2, 'log_colour', false, 'cmap_name', "Jet", ...
+                'computation_mode', 'CPU', 'max_search_depth', 5000, ...
+                'zoom_exponent', 2, 'movie_seconds', 4);
+            test_case.verifyEqual(launch_warning, '', 'no warning at launch');
+            expected = struct('center', center, 'width', 0.5, 'resolution', [500, 500], ...
+                'depth_levels', 30, 'zoom_rect_frac', 0.2, 'zoom_rect_size', [100, 100], ...
+                'log_colour', 0, 'cmap_name', 'jet', 'computation_mode', 'cpu', ...
+                'max_search_depth', 5000, 'zoom_exponent', 2, 'movie_seconds', 4, ...
+                'app_mode', 'explore');
+            for name = fieldnames(expected)'
+                test_case.verifyEqual(state.(name{1}), expected.(name{1}), name{1});
+            end
+            test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), ...
+                generate_frame(0.5, center, [500, 500], 30, 0, 'cpu', [], 5000)), ...
+                'the first frame is generate_frame''s for the inputs');
+            test_case.verifyTrue(isequaln(state.depth_map, drawn_frame(test_case, fig)), ...
+                'depth_map is the frame on screen');
+
+            menu = find_control(fig, 'set_resolution');
+            test_case.verifyEqual(menu.String, compose('%dx%d', [1920, 1080; 1280, 720; ...
+                1100, 600; 858, 480; 500, 500; 480, 360; 352, 240]), ...
+                'the launch resolution is an entry, in order');
+            test_case.verifyEqual(menu.String{menu.Value}, '500x500', 'and is selected');
+            colormaps = find_control(fig, 'set_color_map');
+            test_case.verifyEqual(colormaps.String{colormaps.Value}, 'Jet', 'colormap menu');
+            test_case.verifyEqual(fig.Colormap, escape_colormap('jet', ...
+                colour_scale(state.depth_map)), 'drawn in Jet');
+            boxes = {'enter_color_levels', '30'; 'enter_max_depth', '5000'; ...
+                'set_zoom_level', '2'; 'set_movie_time', '4'};
+            for row = boxes'
+                box = find_control(fig, row{1});
+                test_case.verifyEqual(box.String, row{2}, row{1});
+            end
+            colours = findall(fig, 'Type', 'uibuttongroup', 'Title', 'Colours');
+            test_case.verifyEqual(colours.SelectedObject.String, 'smooth', 'Colours');
+            modes = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
+            test_case.verifyEqual(modes.SelectedObject.String, 'Explore', 'Explore / Movie');
+            gpu_box = find_control(fig, 'set_gpu_mode');
+            test_case.verifyEqual(gpu_box.Value, 0, 'GPU checkbox');
+            verify_row_layout(test_case, fig, 'launched at 500x500');
+
+            % a click zooms by the input's fraction; the menu leaves the entry and comes back
+            check_click_zooms(test_case, fig, 'launched at 500x500');
+            for entry = {'1100x600', '500x500'}
+                menu.Value = find(strcmp(menu.String, entry{1}));
+                test_case.verifyEqual(fire_capturing_warning(fig, menu), '', entry{1});
+                test_case.verifyEqual(state.resolution, sscanf(entry{1}, '%dx%d')', entry{1});
+                test_case.verifyEqual(state.zoom_rect_size, 0.2 * state.resolution, ...
+                    [entry{1}, ': zoom_rect_size']);
+                verify_drawn_frame(test_case, fig, entry{1});
+            end
+        end
+
+        function launch_resolution_bigger_than_the_screen_is_fitted(test_case)
+            % A launch frame the screen cannot hold is computed at full size and shown
+            % scaled down, with the resolution menu's warning, every control on the
+            % figure (O2.4).
+            screen = get(groot, 'ScreenSize');
+            resolution = screen(3:4) + [100, 100];
+            [fig, state, launch_warning] = start_gui(test_case, 'resolution', resolution);
+            label = sprintf('launched at %dx%d', resolution);
+            test_case.verifyEqual(launch_warning, 'mandelbrot_gui:frame_exceeds_screen', label);
+            test_case.verifyEqual(state.resolution, resolution, label);
+            test_case.verifySize(drawn_frame(test_case, fig), flip(resolution), ...
+                [label, ': computed at full size']);
+            verify_drawn_frame(test_case, fig, label);
+            % fitting draws the window, so its radio buttons wait on B2.36
+            verify_frame_fits_figure(test_case, fig, label, launch_warning, false);
+            menu = find_control(fig, 'set_resolution');
+            test_case.verifyEqual(menu.String{menu.Value}, sprintf('%dx%d', resolution), ...
+                [label, ': the menu entry']);
+            test_case.verifyEqual(menu.Value, 1, [label, ': the widest entry comes first']);
+        end
+
+        function launch_inputs_are_checked(test_case)
+            % A value that breaks its input's rule is refused by the arguments block, with
+            % the argument's name first in the message, and no window opens (O2.4).
+            bad = {
+                'center', NaN, 'MATLAB:validators:mustBeFinite'
+                'center', 'a', 'MATLAB:validators:mustBeNumeric'
+                'center', [1, 2], 'MATLAB:validation:IncompatibleSize'
+                'width', 0, 'MATLAB:validators:mustBePositive'
+                'width', Inf, 'MATLAB:validators:mustBeFinite'
+                'width', 1i, 'MATLAB:validators:mustBeReal'
+                'resolution', [1100, 600.5], 'MATLAB:validators:mustBeInteger'
+                'resolution', [0, 600], 'MATLAB:validators:mustBePositive'
+                'resolution', [1100, 600, 3], 'MATLAB:validation:IncompatibleSize'
+                'resolution', '11', 'MATLAB:validators:mustBeNumeric'
+                'depth_levels', 0, 'MATLAB:validators:mustBePositive'
+                'depth_levels', 2.5, 'MATLAB:validators:mustBeInteger'
+                'depth_levels', Inf, 'MATLAB:validators:mustBeInteger'
+                'zoom_rect_frac', 0, 'MATLAB:validators:mustBeGreaterThan'
+                'zoom_rect_frac', 1, 'MATLAB:validators:mustBeLessThan'
+                'log_colour', 2, 'mandelbrot_gui:invalid_log_colour'
+                'log_colour', NaN, 'mandelbrot_gui:invalid_log_colour'
+                'cmap_name', 'parula', 'mandelbrot_gui:invalid_colormap'
+                'cmap_name', 3, 'mandelbrot_gui:invalid_colormap'
+                'computation_mode', 'tpu', 'mandelbrot_gui:invalid_computation_mode'
+                'computation_mode', {'cpu'}, 'mandelbrot_gui:invalid_computation_mode'
+                'max_search_depth', 0, 'mandelbrot_gui:invalid_max_depth'
+                'max_search_depth', 1.5, 'mandelbrot_gui:invalid_max_depth'
+                'max_search_depth', Inf, 'mandelbrot_gui:invalid_max_depth'
+                'max_search_depth', 'abc', 'mandelbrot_gui:invalid_max_depth'
+                'zoom_exponent', 0, 'MATLAB:validators:mustBePositive'
+                'zoom_exponent', NaN, 'MATLAB:validators:mustBeFinite'
+                'movie_seconds', 0.04, 'mandelbrot_gui:invalid_movie_time'
+                'movie_seconds', -1, 'mandelbrot_gui:invalid_movie_time'};
+            old_figures = findall(groot, 'Type', 'figure');
+            test_case.addTeardown(@close_new_figures, old_figures);
+            for row = bad'
+                [name, value, error_id] = row{:};
+                label = sprintf('%s = %s', name, strtrim(evalc('disp(value)')));
+                [identifier, message] = launch_error(name, value);
+                test_case.verifyEqual(identifier, error_id, label);
+                test_case.verifyTrue(startsWith(message, ...
+                    sprintf('Invalid value for ''%s'' argument. ', name)), ...
+                    sprintf('%s: the message names the argument: "%s"', label, message));
+            end
+            identifier = launch_error('bogus_name', 1);
+            test_case.verifyEqual(identifier, 'MATLAB:TooManyInputs', 'an unknown name');
+            identifier = launch_error('width');
+            test_case.verifyEqual(identifier, 'MATLAB:TooManyInputs', 'a name with no value');
+            new_figures = findall(groot, 'Type', 'figure');
+            test_case.verifyEmpty(new_figures(~ismember(new_figures, old_figures)), ...
+                'no window opened');
+        end
     end
 end
 
-function [fig, state] = start_gui(test_case)
-% START_GUI  Launch mandelbrot_gui, check it opened one undocked figure, and hide it; return
-%   the figure and its state, the EXPLORER_STATE it keeps as application data.
+function defaults = launch_defaults()
+% LAUNCH_DEFAULTS  The launch values mandelbrot_gui had before they were inputs (O2.4),
+%   one field per input, each named for the input and the state property it sets.
+    defaults = struct('center', -0.840018751752590 + 0.224304941677271i, 'width', 5, ...
+        'resolution', [1100, 600], 'depth_levels', 50, 'zoom_rect_frac', 0.1, ...
+        'log_colour', 1, 'cmap_name', 'hot', 'computation_mode', 'cpu', ...
+        'max_search_depth', [], 'zoom_exponent', 0.5, 'movie_seconds', 2);
+end
+
+function [identifier, message] = launch_error(varargin)
+% LAUNCH_ERROR  Launch mandelbrot_gui with varargin, which must fail, and return the
+%   error's identifier and message; '' for both if it launched.
+    identifier = '';
+    message = '';
+    try
+        evalc('mandelbrot_gui(varargin{:})');
+    catch exception
+        identifier = exception.identifier;
+        message = exception.message;
+    end
+end
+
+function [fig, state, launch_warning] = start_gui(test_case, varargin)
+% START_GUI  Launch mandelbrot_gui, with the name-value inputs varargin if any, check it
+%   opened one undocked figure, and hide it; return the figure, its state, the
+%   EXPLORER_STATE it keeps as application data, and the identifier of the last warning
+%   the launch gave, '' if none. The launch's output is captured, not printed. Unless
+%   that warning is mandelbrot_gui:frame_exceeds_screen, the frame must be laid out one
+%   pixel per pixel above the control row.
     old_figures = findall(groot, 'Type', 'figure');
     test_case.addTeardown(@close_new_figures, old_figures);
-    mandelbrot_gui;
+    lastwarn('', '');
+    evalc('mandelbrot_gui(varargin{:})');
+    [~, launch_warning] = lastwarn;
     new_figures = findall(groot, 'Type', 'figure');
     new_figures = new_figures(~ismember(new_figures, old_figures));
     test_case.assertSize(new_figures, [1, 1], 'the launch opened one figure (B2.12)');
@@ -681,6 +911,9 @@ function [fig, state] = start_gui(test_case)
     state = window_state(fig);
     test_case.assertClass(state, 'explorer_state', 'the figure keeps its state (O2.2)');
     test_case.verifyEqual(fig.WindowStyle, 'normal', 'the GUI figure is undocked (B2.12)');
+    if strcmp(launch_warning, 'mandelbrot_gui:frame_exceeds_screen')
+        return  % scaled down to fit: the caller checks the layout
+    end
     % the frame, one pixel per pixel, above the control row, centred across (B2.27)
     position = getpixelposition(fig);
     shown = getpixelposition(fig.CurrentAxes);
@@ -821,11 +1054,16 @@ function read_smaller_once(fig, ~)
     fig.Units = units;
 end
 
-function verify_frame_fits_figure(test_case, fig, label, warning_id)
+function verify_frame_fits_figure(test_case, fig, label, warning_id, check_buttons)
 % VERIFY_FRAME_FITS_FIGURE  The axes must show the frame one pixel per pixel, above the
 %   control row and centred in the rest of the figure, or, if the callback warned that
 %   the screen cannot hold it, scaled down with its aspect ratio kept; every control
-%   must lie on the figure, and every radio button inside its group.
+%   must lie on the figure, and, unless check_buttons is false (default true), every
+%   radio button inside its group. A window that has been drawn needs false until B2.36
+%   is fixed: drawing shrinks the Colours group's inner area below its 'bright' button.
+    if nargin < 5
+        check_buttons = true;
+    end
     state = window_state(fig);
     window = getpixelposition(fig);
     shown = getpixelposition(fig.CurrentAxes);
@@ -861,6 +1099,9 @@ function verify_frame_fits_figure(test_case, fig, label, warning_id)
             [label, ': the button groups keep their pixel size']);
         inner = group.InnerPosition;  % figure pixels
         for button = findall(group, 'Style', 'radiobutton')'
+            if ~check_buttons
+                break
+            end
             box = getpixelposition(button, true);
             test_case.verifyGreaterThanOrEqual(box(1:2), inner(1:2), ...
                 sprintf('%s: %s inside its group', label, button.String));
