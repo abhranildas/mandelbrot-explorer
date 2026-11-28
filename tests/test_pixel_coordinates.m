@@ -5,8 +5,9 @@ classdef test_pixel_coordinates < mandelbrot_test_case
 %   COMPLEX_AT_PIXEL must invert FRAME_GRID: at every grid point it returns that point,
 %   to within a few rounding steps, and at the centre pixel of an odd-sized frame it
 %   returns the frame centre exactly (B1.3). A frame one pixel wide or tall maps every
-%   position in that direction to its one grid point, the frame centre (B3.7). It takes exactly two elements,
-%   [x y]; a whole 2-by-3 CurrentPoint matrix, or any other count, is an error (B2.22).
+%   position in that direction to its one grid point, the frame centre (B3.7). It takes
+%   exactly two elements, [x y]; a whole 2-by-3 CurrentPoint matrix, or any other count,
+%   is an error (B2.22).
 %   Below a width of 1e-11 without Advanpix mp, it stays double and warns once per
 %   session. With mp, played by MANDELBROT_TEST_CASE's stand-in, its result is mp there,
 %   and the caller's centre keeps its class (B3.1). Until O2.2 these tests also covered
