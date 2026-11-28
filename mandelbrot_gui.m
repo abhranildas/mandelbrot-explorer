@@ -26,58 +26,62 @@ function mandelbrot_gui(options)
 %   arguments block that checks the inputs, R2019b or later.
 %
 %   The controls, and what their nested callbacks below do as written:
-%     Explore / Movie    set_app_mode switches app_mode. Explore turns the two centre
-%                        boxes back into readouts (a readout too long for its box at a
-%                        deep zoom is cut to fit and given in full in the box's tooltip,
-%                        EXPLORE_MOUSE_MOVE, B3.11), hides every control Movie shows, so
-%                        the controls are as they were at launch (B2.23), and redraws
-%                        the current view, at the width and centre it had, so the zoom
-%                        rectangle follows the pointer and clicks zoom again from where
-%                        they left off (B2.15); GO! does not change the view (B2.28).
-%                        Movie turns them into edit boxes, sets x_center and y_center
-%                        to the current centre and shows them in full in the boxes,
-%                        swaps the 'Position:' label for 'Center:', shows GO!, the
-%                        'Zoom:', '10^' and 'Seconds:' labels and the zoom-level and
-%                        movie-time boxes, all hidden in explore mode, and gives the
-%                        centre boxes tooltips (set_movie_controls), and redraws the
-%                        current frame, which leaves no zoom rectangle and no mouse
-%                        callback, so a click does not zoom (SHOW_FRAME). A number typed
-%                        in a box and entered is stored in x_center or y_center by
-%                        enter_x_callback or enter_y_callback if it is a finite real
-%                        number; anything else is refused with a warning
-%                        (mandelbrot_gui:invalid_center), and the box goes back to the
-%                        stored value. Both buttons redraw the frame on screen from
-%                        depth_map, as the colormap menu does, without computing it
-%                        again (S3.6).
-%     GO!                go_button_callback renders a movie zooming in on
+%     Zoom Movie         a toggle button, released at launch; set_app_mode switches
+%                        app_mode. Pressed, it switches to movie mode: it turns the two
+%                        centre boxes into edit boxes, sets x_center and y_center to the
+%                        current centre and shows them in full in the boxes, swaps the
+%                        'Position:' label for 'Center:', shows Make Movie, the 'Zoom:',
+%                        '10^' and 'Seconds:' labels and the zoom-level and movie-time
+%                        boxes, all hidden in explore mode, and gives the centre boxes
+%                        tooltips (set_movie_controls), and redraws the current frame,
+%                        which leaves no zoom rectangle and no mouse callback, so a click
+%                        does not zoom (SHOW_FRAME). A number typed in a box and entered
+%                        is stored in x_center or y_center by enter_x_callback or
+%                        enter_y_callback if it is a finite real number; anything else is
+%                        refused with a warning (mandelbrot_gui:invalid_center), and the
+%                        box goes back to the stored value. Released again, it switches
+%                        back to explore mode: it turns the centre boxes back into
+%                        readouts (a readout too long for its box at a deep zoom is cut
+%                        to fit and given in full in the box's tooltip,
+%                        EXPLORE_MOUSE_MOVE, B3.11), hides every control movie mode
+%                        shows, so the controls are as they were at launch (B2.23), and
+%                        redraws the current view, at the width and centre it had, so the
+%                        zoom rectangle follows the pointer and clicks zoom again from
+%                        where they left off (B2.15); Make Movie does not change the view
+%                        (B2.28). Either way the frame on screen is redrawn from
+%                        depth_map, as the colormap menu does, without computing it again
+%                        (S3.6). It replaced a pair of Explore / Movie radio buttons.
+%     Make Movie         make_movie_callback renders a movie zooming in on
 %                        complex(x_center, y_center) (a part that is empty or not a
 %                        finite real number is taken from center), from the view's width
 %                        down by the zoom-level and over the movie-time settings below.
-%                        The movie centre is GO!'s own: it leaves center, width and the
-%                        frame on screen as they were, so the view is unchanged (B2.28):
-%                        round(movie_seconds * 30) frames, the first width wide, each one
-%                        after it the same fraction of the one before, the last
-%                        10^zoom_exponent times narrower than the first (MOVIE_WIDTHS).
-%                        Each frame is coloured as explore mode would show it, with
-%                        ESCAPE_COLORMAP(cmap_name, n), n from COLOUR_SCALE of that frame
-%                        (B3.8). GO! first asks where to save the movie, with a save dialog
-%                        (UIPUTFILE) that offers movie.mp4 in the current folder, and
-%                        writes nothing if it is cancelled; launched with a movie_file,
-%                        it writes there instead, without asking (O2.7). The extension is
-%                        always the profile's: one typed is replaced. WRITE_MOVIE renders
-%                        the frames in parfor loops and writes them at 30 frames per
-%                        second, a block of frames at a time, so a long movie never has
-%                        to fit in memory whole (B2.29). Where VideoWriter has no MPEG-4
-%                        profile, as on Linux, the movie is Motion JPEG, .avi, with a
-%                        warning (MOVIE_PROFILE, B3.2), and the dialog offers movie.avi.
-%                        A waitbar (MOVIE_WAITBAR) shows how many frames are written,
+%                        The movie centre is Make Movie's own: it leaves center, width
+%                        and the frame on screen as they were, so the view is unchanged
+%                        (B2.28): round(movie_seconds * 30) frames, the first width
+%                        wide, each one after it the same fraction of the one before,
+%                        the last 10^zoom_exponent times narrower than the first
+%                        (MOVIE_WIDTHS). Each frame is coloured as explore mode would
+%                        show it, with ESCAPE_COLORMAP(cmap_name, n), n from
+%                        COLOUR_SCALE of that frame (B3.8). Make Movie first asks where
+%                        to save the movie, with a save dialog (UIPUTFILE) that offers
+%                        movie.mp4 in the current folder, and writes nothing if it is
+%                        cancelled; launched with a movie_file, it writes there instead,
+%                        without asking (O2.7). The extension is always the profile's:
+%                        one typed is replaced. WRITE_MOVIE renders the frames in parfor
+%                        loops and writes them at 30 frames per second, a block of
+%                        frames at a time, so a long movie never has to fit in memory
+%                        whole (B2.29). Where VideoWriter has no MPEG-4 profile, as on
+%                        Linux, the movie is Motion JPEG, .avi, with a warning
+%                        (MOVIE_PROFILE, B3.2), and the dialog offers movie.avi. A
+%                        waitbar (MOVIE_WAITBAR) shows how many frames are written,
 %                        after each block; its Cancel button stops the movie once the
 %                        block being rendered is written, and the file keeps the frames
 %                        written up to there, as after an error (B2.29). The waitbar is
-%                        closed when GO! ends, finished, stopped or failed. GO! prints
-%                        the full path of the file it wrote, and says so if the movie was
-%                        stopped short. Without the Parallel Computing Toolbox the parfor
-%                        loops still run, one frame after another in the client.
+%                        closed when Make Movie ends, finished, stopped or failed. Make
+%                        Movie prints the full path of the file it wrote, and says so if
+%                        the movie was stopped short. Without the Parallel Computing
+%                        Toolbox the parfor loops still run, one frame after another in
+%                        the client.
 %     Colours            set_color_mode sets log_colour from the selected button, 1 (log
 %                        scale) for bright and 0 for smooth, and redraws the current
 %                        frame. The button of the log_colour input is selected at launch.
@@ -95,28 +99,29 @@ function mandelbrot_gui(options)
 %                        keeps its top-left corner, and is moved only as far as it takes to
 %                        lie on its monitor, the one it overlaps most, clear of the taskbar
 %                        (B3.10).
-%                        The figure is laid out as at launch (below): the frame above the
-%                        control row, which keeps its size, and a frame narrower than the
-%                        row is centred across a figure as wide as the row, on black, so
-%                        every control stays on the figure. A frame the screen cannot
-%                        hold with the row below it, such as 1920x1080 on a 1920x1080
-%                        screen, is still computed at full size, which GO! renders the
-%                        movie at, but is shown scaled down to fit, its aspect ratio
-%                        kept, with the warning
-%                        mandelbrot_gui:frame_exceeds_screen; a launch resolution too big
-%                        for the screen is shown the same way. An entry outside the list,
-%                        which only code can make, is refused with the warning
+%                        The figure is laid out as at launch (below): the frame above
+%                        the control row, which keeps its size, and a frame narrower
+%                        than the row is centred across a figure as wide as the row, on
+%                        black, so every control stays on the figure. A frame the screen
+%                        cannot hold with the row below it, such as 1920x1080 on a
+%                        1920x1080 screen, is still computed at full size, which Make
+%                        Movie renders the movie at, but is shown scaled down to fit,
+%                        its aspect ratio kept, with the warning
+%                        mandelbrot_gui:frame_exceeds_screen; a launch resolution too
+%                        big for the screen is shown the same way. An entry outside the
+%                        list, which only code can make, is refused with the warning
 %                        mandelbrot_gui:invalid_resolution.
 %     colormap menu      set_color_map sets the escapes' colormap, the state's cmap_name
-%                        (below), to the chosen entry, lower-cased, and redraws the frame on
-%                        screen from depth_map without recomputing it. Every draw then
-%                        colours the escapes with ESCAPE_COLORMAP(cmap_name, n), n from
-%                        COLOUR_SCALE of the frame drawn, and GO! colours each movie frame
-%                        the same way, from its own COLOUR_SCALE. The interior stays
-%                        black whatever the map: gray and copper, which start at black,
-%                        lose that first row, and no offered map has a black row
-%                        anywhere else. The cmap_name input is selected at launch: by
-%                        default Hot, the colouring before the menu worked.
+%                        (below), to the chosen entry, lower-cased, and redraws the
+%                        frame on screen from depth_map without recomputing it. Every
+%                        draw then colours the escapes with ESCAPE_COLORMAP(cmap_name,
+%                        n), n from COLOUR_SCALE of the frame drawn, and Make Movie
+%                        colours each movie frame the same way, from its own
+%                        COLOUR_SCALE. The interior stays black whatever the map: gray
+%                        and copper, which start at black, lose that first row, and no
+%                        offered map has a black row anywhere else. The cmap_name input
+%                        is selected at launch: by default Hot, the colouring before the
+%                        menu worked.
 %     colour levels      enter_color_levels sets depth_levels, how many steps past the
 %                        frame's shallowest escape to keep iterating, to the number typed,
 %                        a positive integer, and redraws the current view. The box starts
@@ -130,17 +135,18 @@ function mandelbrot_gui(options)
 %     zoom level, movie time (movie mode)
 %                        set_zoom_level and set_movie_time store the number typed, a
 %                        positive number, in the state's zoom_exponent (the movie's
-%                        whole zoom, a power of ten: the box sits under the label 'Zoom:'
-%                        and follows the label '10^') and movie_seconds (its length,
-%                        seconds: the box sits under the label 'Seconds:'), which GO!
-%                        reads. They start at the inputs of the same names, by default
-%                        0.5 and 2: 60 frames, each about 0.981
-%                        times the width of the one before, a zoom of about a quarter of
-%                        a decade a second. A movie time must give GO! at least 2 frames,
-%                        so it must be 0.05 s or more. Each box's tooltip says what it
-%                        sets (B2.34). Each frame costs about as much as a redraw, so a
-%                        long movie is slow; it is written a block of frames at a time,
-%                        so its length does not limit it by memory (B2.29).
+%                        whole zoom, a power of ten: the box sits under the label
+%                        'Zoom:' and follows the label '10^') and movie_seconds (its
+%                        length, seconds: the box sits under the label 'Seconds:'),
+%                        which Make Movie reads. They start at the inputs of the same
+%                        names, by default 0.5 and 2: 60 frames, each about 0.981 times
+%                        the width of the one before, a zoom of about a quarter of a
+%                        decade a second. A movie time must give Make Movie at least 2
+%                        frames, so it must be 0.05 s or more. Each box's tooltip says
+%                        what it sets (B2.34). Each frame costs about as much as a
+%                        redraw, so a long movie is slow; it is written a block of
+%                        frames at a time, so its length does not limit it by memory
+%                        (B2.29).
 %     GPU checkbox       set_gpu_mode sets computation_mode to 'gpu' when ticked and to
 %                        'cpu' when cleared, and redraws the current view if the mode
 %                        changed. Both modes draw the same frame; a frame computed in
@@ -162,45 +168,45 @@ function mandelbrot_gui(options)
 %   :invalid_zoom_level or :invalid_movie_time. The colormap menu likewise refuses an
 %   entry outside its list (mandelbrot_gui:invalid_colormap), which only code can make.
 %
-%   Each control that recomputes the frame (the Colours buttons, the resolution menu, the
-%   colour-levels and max-depth boxes and the GPU checkbox), and a click (EXPLORE_CLICK),
-%   computes the new frame before it writes anything to the state. If the compute fails
-%   or is stopped with Ctrl+C, every setting keeps its previous value, the window keeps
-%   its size, depth_map and the frame on screen stay as they were, and the control is
-%   set back to show the state's setting, so what the window shows is always the frame
-%   of its state's view, and the next click, readout, switch of mode or GO! reads that
-%   view (B2.39).
+%   Each control that recomputes the frame (the Colours buttons, the resolution menu,
+%   the colour-levels and max-depth boxes and the GPU checkbox), and a click
+%   (EXPLORE_CLICK), computes the new frame before it writes anything to the state. If
+%   the compute fails or is stopped with Ctrl+C, every setting keeps its previous value,
+%   the window keeps its size, depth_map and the frame on screen stay as they were, and
+%   the control is set back to show the state's setting, so what the window shows is
+%   always the frame of its state's view, and the next click, readout, switch of mode or
+%   Make Movie reads that view (B2.39).
 %
 %   Layout, in figure pixels (B2.27). The controls fill a strip 56 pixels tall along the
 %   bottom of the figure, and the frame's axes sit above it, resolution pixels in size,
-%   so no control covers the frame: the figure is resolution(2) + 56 pixels tall, and
-%   as wide as the wider of the frame and the row, 1010 pixels, with the frame centred
-%   across it. Left to right, 6 to 8 pixels apart: the Explore / Movie group and the
-%   Colours group, 76 by 56 each, their two buttons one above the other; the '10^'
+%   so no control covers the frame: the figure is resolution(2) + 56 pixels tall, and as
+%   wide as the wider of the frame and the row, 1046 pixels, with the frame centred
+%   across it. Left to right, 6 to 8 pixels apart: the Zoom Movie toggle button, 76 by
+%   42, and the Colours group, 76 by 56, its two buttons one above the other; the '10^'
 %   label and the zoom-level and movie-time boxes (movie mode); the two centre boxes,
-%   120 pixels each, sized for the readouts rather than for full precision, with the
-%   '+  i' label between them; the resolution menu, the colormap menu, the
-%   colour-levels box and the max-depth box; GO! (movie mode); and the GPU checkbox.
-%   The controls are 20 pixels tall, from 8 up, and GO! is 42. The 'Position:' or
-%   'Center:' label sits above the real-part box, 'Zoom:' above the '10^' label,
-%   'Seconds:' above the movie-time box (movie mode), and each menu's or box's label,
-%   'Resolution:', 'Colormap:', 'Color Levels:' or 'Max Depth:', above it, 19 pixels
-%   tall, from 31 up. Every edit box, each colour button and GO! has a tooltip saying
-%   what it sets or does; the centre boxes only in movie mode, where they are edit
-%   boxes (B2.34). Every label, button and box is at least as wide and as tall as its
-%   text's Extent, a radio button or checkbox with 16 pixels more for its glyph, and
-%   each menu at least as wide as its widest entry's Extent with 19 pixels more for its
-%   arrow (B2.32), except a centre box in movie mode, an edit box that holds the
-%   centre in full, '%.17g', and scrolls it if it is wider (a readout too long for its
-%   box is cut to fit, B3.11); and no two visible controls overlap, in either mode.
-%   Every position is fixed in pixels, so the row keeps its size whatever the frame's.
-%   An earlier version made the controls scale with the window, by putting each in
-%   normalized units; they are now fixed in pixels, and the window is sized to the
-%   frame, because the frame is shown one screen pixel per frame pixel and each control
-%   is sized to its text, whose font does not scale. So the window cannot be resized by
-%   hand (its Resize property is 'off', B2.37), which would stretch the frame and slide
-%   it under the row with nothing to lay it out again; the resolution menu is the way
-%   to change its size.
+%   120 pixels each, sized for the readouts rather than for full precision, with the '+
+%   i' label between them; the resolution menu, the colormap menu, the colour-levels box
+%   and the max-depth box; Make Movie (movie mode); and the GPU checkbox. The controls
+%   are 20 pixels tall, from 8 up, and the two buttons, Zoom Movie and Make Movie, 42 by
+%   76, each wide enough for its bold text. The 'Position:' or 'Center:' label sits
+%   above the real-part box, 'Zoom:' above the '10^' label, 'Seconds:' above the
+%   movie-time box (movie mode), and each menu's or box's label, 'Resolution:',
+%   'Colormap:', 'Color Levels:' or 'Max Depth:', above it, 19 pixels tall, from 31 up.
+%   Every edit box, each colour button, Zoom Movie and Make Movie has a tooltip saying
+%   what it sets or does; the centre boxes only in movie mode, where they are edit boxes
+%   (B2.34). Every label, button and box is at least as wide and as tall as its text's
+%   Extent, a radio button or checkbox with 16 pixels more for its glyph, and each menu
+%   at least as wide as its widest entry's Extent with 19 pixels more for its arrow
+%   (B2.32), except a centre box in movie mode, an edit box that holds the centre in
+%   full, '%.17g', and scrolls it if it is wider (a readout too long for its box is cut
+%   to fit, B3.11); and no two visible controls overlap, in either mode. Every position
+%   is fixed in pixels, so the row keeps its size whatever the frame's. An earlier
+%   version made the controls scale with the window, by putting each in normalized
+%   units; they are now fixed in pixels, and the window is sized to the frame, because
+%   the frame is shown one screen pixel per frame pixel and each control is sized to its
+%   text, whose font does not scale. So the window cannot be resized by hand (its Resize
+%   property is 'off', B2.37), which would stretch the frame and slide it under the row
+%   with nothing to lay it out again; the resolution menu is the way to change its size.
 %
 % Inputs
 %   Name-value arguments, all optional, checked by the arguments block below; each name
@@ -232,19 +238,21 @@ function mandelbrot_gui(options)
 %   max_search_depth  hard cap on the search for the frame's shallowest escape, step
 %                     index: a positive integer, or empty for GENERATE_FRAME's default;
 %                     default empty
-%   zoom_exponent     GO!'s whole zoom, first frame to last, as a power of ten: a finite
-%                     positive real number; default 0.5
-%   movie_seconds     GO!'s movie length, seconds: a finite number giving at least 2
-%                     frames at 30 per second, 0.05 or more; default 2
-%   movie_file        where GO! writes its movie, without asking: a file name or path,
-%                     text, its extension replaced by the profile's (.mp4, or .avi
+%   zoom_exponent     Make Movie's whole zoom, first frame to last, as a power of ten: a
+%                     finite positive real number; default 0.5
+%   movie_seconds     Make Movie's movie length, seconds: a finite number giving at
+%                     least 2 frames at 30 per second, 0.05 or more; default 2
+%   movie_file        where Make Movie writes its movie, without asking: a file name or
+%                     path, text, its extension replaced by the profile's (.mp4, or .avi
 %                     without MPEG-4), a relative one taken from the current folder when
-%                     GO! is pressed; default '', which makes GO! ask with a save dialog
+%                     Make Movie is pressed; default '', which makes Make Movie ask with
+%                     a save dialog
 %   Text values may be char or string. Each value is stored as double, or as lower-case
 %   char for cmap_name and computation_mode, and as char for movie_file. The launch
-%   mode, always Explore, and GO!'s frame rate, 30 per second, are not inputs.
+%   mode, always explore, Zoom Movie released, and Make Movie's frame rate, 30 per
+%   second, are not inputs.
 % Output
-%   none; the explorer runs in a new figure, and GO! writes a movie, .mp4, or .avi
+%   none; the explorer runs in a new figure, and Make Movie writes a movie, .mp4, or .avi
 %   without MPEG-4, where the save dialog or the movie_file input says
 % State
 %   The window's state is one EXPLORER_STATE, a handle object made at launch and kept as
@@ -253,39 +261,40 @@ function mandelbrot_gui(options)
 %   and pass it to show_frame, explore_click and explore_mouse_move, which install the
 %   mouse callbacks with it; no global variable is used (O2.2). At launch:
 %   resolution        the input; the resolution menu writes it
-%   center            the input; read by GO!, as the default for a movie centre part
-%                     not typed, and never written by it
+%   center            the input; read by Make Movie, as the default for a movie centre
+%                     part not typed, and never written by it
 %   location          equal to center; read on switching to explore mode, for the
 %                     real-part readout
-%   width             the input; kept on a switch of mode; read by GO!, as the movie's
-%                     first width
+%   width             the input; kept on a switch of mode; read by Make Movie, as the
+%                     movie's first width
 %   depth_levels      the input; the colour-levels box writes it
 %   cmap              hot(depth_levels), the escapes' colormap (the interior is drawn
 %                     black); show_frame replaces it on every draw, the first one
 %                     included
-%   depth_map         read by the colormap menu and the Explore / Movie buttons: the
+%   depth_map         read by the colormap menu and the Zoom Movie button: the
 %                     frame on screen, which show_frame stores, always the frame of
 %                     the view's settings (B2.39)
 %   log_colour        the input; the Colours buttons write it
 %   computation_mode  the input, or 'cpu' if it is 'gpu' and no GPU is usable; the GPU
 %                     checkbox writes it
-%   max_search_depth  the input; the max-depth box writes it, and every draw here, GO!
-%                     and explore_click read it
-%   cmap_name         the input; the colormap menu writes it, and show_frame and GO!
-%                     read it
+%   max_search_depth  the input; the max-depth box writes it, and every draw here, Make
+%                     Movie and explore_click read it
+%   cmap_name         the input; the colormap menu writes it, and show_frame and Make
+%                     Movie read it
 %   zoom_rect_frac    the input
 %   zoom_rect_size    zoom_rect_frac * resolution; the resolution menu updates it
-%   app_mode          'explore'; the Explore / Movie buttons write it
+%   app_mode          'explore'; the Zoom Movie button writes it
 %   frame_axes        the axes above the control row
 %   show_x_center     the box showing the real part of location
 %   show_y_center     the box showing the imaginary part of location
-%   x_center          written on switching to movie mode, by enter_x_callback and by GO!;
-%                     read by GO!
-%   y_center          written on switching to movie mode, by enter_y_callback and by GO!;
-%                     read by GO!
-%   zoom_exponent     the input; the zoom-level box writes it, and GO! reads it
-%   movie_seconds     the input; the movie-time box writes it, and GO! reads it
-%   movie_file        the input; GO! reads it, and asks where to save if it is empty
+%   x_center          written on switching to movie mode, by enter_x_callback and by
+%                     Make Movie; read by Make Movie
+%   y_center          written on switching to movie mode, by enter_y_callback and by
+%                     Make Movie; read by Make Movie
+%   zoom_exponent     the input; the zoom-level box writes it, and Make Movie reads it
+%   movie_seconds     the input; the movie-time box writes it, and Make Movie reads it
+%   movie_file        the input; Make Movie reads it, and asks where to save if it is
+%                     empty
 %
 % See also EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
 %          FORMAT_COORDINATE, ESCAPE_COLORMAP, COLOUR_SCALE, MOVIE_WIDTHS, WRITE_MOVIE,
@@ -336,7 +345,7 @@ function mandelbrot_gui(options)
         state.computation_mode = 'cpu';
     end
     state.zoom_rect_frac = double(options.zoom_rect_frac);  % zoom rectangle, frame fraction
-    movie_frame_rate = frames_per_second();  % GO!'s movie, frames per second
+    movie_frame_rate = frames_per_second();  % Make Movie's movie, frames per second
 
     % WindowStyle must come before Position, which cannot be set on a docked figure. An
     % earlier version set this as a root default, DefaultFigureWindowStyle; it is now set
@@ -355,38 +364,32 @@ function mandelbrot_gui(options)
     state.max_search_depth = double(options.max_search_depth);  % empty: the default
     state.zoom_exponent = double(options.zoom_exponent);  % by default 10^0.5 in all
     state.movie_seconds = double(options.movie_seconds);  % by default 60 frames at 30 fps
-    state.movie_file = char(options.movie_file);  % by default '': GO! asks where (O2.7)
+    state.movie_file = char(options.movie_file);  % by default '': Make Movie asks where (O2.7)
 
     % The control row, in figure pixels (see the header for the layout). Each control is
     % 20 pixels tall, from 8 up, and each label 19, the height of its text, from 31 up,
     % above the control it names; each is as wide as its text needs (B2.27).
 
-    % Create radio buttons in the button group.
-    mode_group = uibuttongroup(fig, ...
-        'Title', '', 'BackgroundColor', 'black', ...
-        'ForegroundColor', 'none', 'FontWeight', 'bold', ...
-        'Units', 'pixels', 'Position', [1, 1, 76, 56], ...
-        'SelectionChangedFcn', @set_app_mode);
-    % One above the other, in pixels from the group's inner lower-left corner, 1 and 21
-    % up, the same in both groups so the two rows of buttons line up. The Colours group's
-    % inner area is 43 pixels tall until the window is drawn, and 39 once its title is
-    % drawn, so the buttons, 19 tall with 1 between, fill exactly the 39 (B2.36).
-    uicontrol(mode_group, ...
-        'Style', 'radiobutton', 'BackgroundColor', 'black', ...
-        'String', 'Explore', 'ForegroundColor', 'white', ...
-        'Position', [4, 21, 66, 19], 'FontWeight', 'bold');
-
-    uicontrol(mode_group, ...
-        'Style', 'radiobutton', 'BackgroundColor', 'black', ...
-        'String', 'Movie', 'ForegroundColor', 'white', ...
-        'Position', [4, 1, 66, 19], 'FontWeight', 'bold');
+    % The Zoom Movie toggle button, at the left end of the row, where a pair of Explore /
+    % Movie radio buttons was: pressed, it switches to movie mode, and released, back to
+    % explore mode (set_app_mode). As tall as Make Movie, and as wide as the Colours
+    % group; 'Zoom Movie' is 72 pixels wide in bold.
+    uicontrol(fig, ...
+        'Style', 'togglebutton', 'String', 'Zoom Movie', 'Value', 0, ...
+        'Position', [1, 8, 76, 42], 'FontWeight', 'bold', ...
+        'TooltipString', ['Show the zoom movie''s settings, its centre, zoom and ', ...
+        'length, and Make Movie; press again to go back to exploring'], ...
+        'Callback', @set_app_mode);
 
     color_mode = uibuttongroup(fig, ...
         'Title', 'Colours', 'BackgroundColor', 'black', ...
         'ForegroundColor', 'white', 'FontWeight', 'bold', ...
         'Units', 'pixels', 'Position', [83, 1, 76, 56], ...
         'SelectionChangedFcn', @set_color_mode);
-    % one above the other, below the title, placed as in the Explore / Movie group
+    % One above the other, in pixels from the group's inner lower-left corner, 1 and 21
+    % up. The group's inner area is 43 pixels tall until the window is drawn, and 39 once
+    % its title is drawn, so the buttons, 19 tall with 1 between, fill exactly the 39
+    % (B2.36).
     uicontrol(color_mode, ...
         'Style', 'radiobutton', 'BackgroundColor', 'black', ...
         'String', 'bright', 'ForegroundColor', 'white', ...
@@ -540,7 +543,7 @@ function mandelbrot_gui(options)
         'ForegroundColor', 'white', 'FontWeight', 'bold');
 
     gpu_mode = uicontrol(fig, ...
-        'Style', 'checkbox', 'Position', [967, 8, 44, 20], ...
+        'Style', 'checkbox', 'Position', [1003, 8, 44, 20], ...
         'String', 'GPU', 'BackgroundColor', 'Black', ...
         'ForegroundColor', 'white', 'FontWeight', 'bold', ...
         'Value', double(strcmp(state.computation_mode, 'gpu')), ...
@@ -550,12 +553,13 @@ function mandelbrot_gui(options)
             'TooltipString', 'No usable GPU (canUseGPU() is false)');
     end
 
-    go_button = uicontrol(fig, ...
+    % 'Make Movie' is 70 pixels wide in bold; 76, as wide as Zoom Movie
+    make_movie_button = uicontrol(fig, ...
         'Visible', 'off', 'Style', 'pushbutton', ...
-        'Position', [921, 8, 40, 42], 'String', 'GO!', ...
+        'Position', [921, 8, 76, 42], 'String', 'Make Movie', 'FontWeight', 'bold', ...
         'TooltipString', ['Render the zoom movie and save it: asks where, offering ', ...
         'movie.mp4 in the current folder (movie.avi where MPEG-4 is not available)'], ...
-        'Callback', @go_button_callback);
+        'Callback', @make_movie_callback);
 
     % The figure is the frame with the control row below it, as wide as the wider of the
     % two, and the axes show the frame above the row, centred across, one screen pixel
@@ -609,7 +613,7 @@ function mandelbrot_gui(options)
     %%%%%% Program the Functionality of Features %%%%%%
 
     % Arguments of every nested callback below:
-    %   src      handle of the control whose callback fired (for a uibuttongroup's
+    %   src      handle of the control whose callback fired (for the Colours group's
     %            SelectionChangedFcn, the button group itself)
     %   event    event data; for SelectionChangedFcn a structure with the fields
     %              EventName  'SelectionChanged' (read only)
@@ -618,26 +622,24 @@ function mandelbrot_gui(options)
     %   A callback that does not read src or event takes ~ in its place; each callback is
     %   called with these two arguments only.
 
-    % Radio Button Functionality
-    % Explore / Movie buttons: switch app_mode, rearrange the controls, and redraw.
-    function set_app_mode(~, event)
-        % Determine the selected data set.
-        % Set current data to the selected data set.
-        switch get(event.NewValue, 'String')
-            case 'Explore'
-                state.app_mode = 'explore';
-                set_movie_controls(false)
-                state.zoom_rect_size = state.zoom_rect_frac * state.resolution;
-                redraw_frame_on_screen()  % the same view: width and centre are kept (B2.15)
-            case 'Movie'
-                state.app_mode = 'movie';
-                set_movie_controls(true)
-                % the movie centre starts as the view's, shown in full in the boxes
-                state.x_center = real(state.center);
-                state.y_center = imag(state.center);
-                set(show_x_center, 'String', format_coordinate(state.x_center));
-                set(show_y_center, 'String', format_coordinate(state.y_center));
-                redraw_frame_on_screen()
+    % Zoom Movie toggle button: switch app_mode, to movie mode when it is pressed (Value
+    % 1) and back to explore mode when it is released (Value 0), rearrange the controls,
+    % and redraw.
+    function set_app_mode(src, ~)
+        if get(src, 'Value')
+            state.app_mode = 'movie';
+            set_movie_controls(true)
+            % the movie centre starts as the view's, shown in full in the boxes
+            state.x_center = real(state.center);
+            state.y_center = imag(state.center);
+            set(show_x_center, 'String', format_coordinate(state.x_center));
+            set(show_y_center, 'String', format_coordinate(state.y_center));
+            redraw_frame_on_screen()
+        else
+            state.app_mode = 'explore';
+            set_movie_controls(false)
+            state.zoom_rect_size = state.zoom_rect_frac * state.resolution;
+            redraw_frame_on_screen()  % the same view: width and centre are kept (B2.15)
         end
     end
 
@@ -657,22 +659,23 @@ function mandelbrot_gui(options)
 
     % Show the movie controls and make the centre boxes editable (in_movie true), or hide
     % them and turn the boxes back into readouts (false), leaving the controls as they
-    % are at launch (B2.23). The movie-only controls are the 'Center:' label, GO!,
+    % are at launch (B2.23). The movie-only controls are the 'Center:' label, Make Movie,
     % the 'Zoom:', '10^' and 'Seconds:' labels and the zoom-level and movie-time boxes;
     % 'Position:' is shown only in explore mode. As edit boxes the centre boxes have a
     % tooltip saying what they set; as readouts, under 'Position:', none (B2.34).
     function set_movie_controls(in_movie)
-        movie_only = [set_center_text, go_button, zoom_level_label, zoom_level_text, ...
+        movie_only = [set_center_text, make_movie_button, zoom_level_label, ...
+            zoom_level_text, ...
             zoom_level, movie_time_label, movie_time];
         if in_movie
             set(movie_only, 'Visible', 'on');
             current_center_text.Visible = 'off';
             set(uicontrol(show_x_center), 'Style', 'edit', 'Callback', @enter_x_callback, ...
-                'TooltipString', ['Real part of the movie''s centre, which GO! zooms in ', ...
-                'on, complex-plane units']);
-            set(uicontrol(show_y_center), 'Style', 'edit', 'Callback', @enter_y_callback, ...
-                'TooltipString', ['Imaginary part of the movie''s centre, which GO! ', ...
+                'TooltipString', ['Real part of the movie''s centre, which Make Movie ', ...
                 'zooms in on, complex-plane units']);
+            set(uicontrol(show_y_center), 'Style', 'edit', 'Callback', @enter_y_callback, ...
+                'TooltipString', ['Imaginary part of the movie''s centre, which ', ...
+                'Make Movie zooms in on, complex-plane units']);
         else
             set(movie_only, 'Visible', 'off');
             current_center_text.Visible = 'on';
@@ -683,10 +686,10 @@ function mandelbrot_gui(options)
         end
     end
 
-    % GO! button: render the zoom movie towards the movie centre and write it where the
-    % save dialog or the movie_file input says, .mp4, or .avi without MPEG-4 (B3.2),
-    % with a waitbar that can stop it (O2.7), and print the file's path.
-    function go_button_callback(~, ~)
+    % Make Movie button: render the zoom movie towards the movie centre and write it
+    % where the save dialog or the movie_file input says, .mp4, or .avi without MPEG-4
+    % (B3.2), with a waitbar that can stop it (O2.7), and print the file's path.
+    function make_movie_callback(~, ~)
         % A part that is missing or not a finite real number falls back to the view's.
         if ~is_center_part(state.x_center)
             state.x_center = real(state.center);
@@ -707,12 +710,13 @@ function mandelbrot_gui(options)
         profile = movie_profile();  % MPEG-4, or Motion JPEG AVI with a warning (B3.2)
         file_name = movie_file_name(state.movie_file, profile);  % asks if not given
         if isempty(file_name)
-            fprintf('GO! cancelled: no movie written.\n');
+            fprintf('Make Movie cancelled: no movie written.\n');
             return
         end
         n_frames = numel(widths);
         [~, short_name] = fileparts(file_name);
-        [progress, progress_bar] = movie_waitbar(n_frames, ['GO!: ', short_name]);
+        [progress, progress_bar] = movie_waitbar(n_frames, ['Make Movie: ', ...
+            short_name]);
         closer = onCleanup(@() delete(progress_bar));  % finished, stopped or failed alike
 
         tic
@@ -765,7 +769,7 @@ function mandelbrot_gui(options)
     end
 
     % Movie-time box, movie mode: store the movie's length in seconds, if valid: it must
-    % give GO! at least 2 frames.
+    % give Make Movie at least 2 frames.
     function set_movie_time(src, ~)
         state.movie_seconds = read_setting(src, state.movie_seconds, ...
             @(value) is_positive_number(value) && round(value * movie_frame_rate) >= 2, ...
@@ -969,19 +973,19 @@ end
 
 function render_frame = movie_frame_renderer(widths, movie_center, resolution, ...
     depth_levels, log_colour, computation_mode, search_cap, cmap_name)
-% MOVIE_FRAME_RENDERER  GO!'s frame k, as a function of k, for WRITE_MOVIE's parfor loops.
+% MOVIE_FRAME_RENDERER  Make Movie's frame k, as a function of k, for WRITE_MOVIE's parfor loops.
 %   render_frame = movie_frame_renderer(widths, movie_center, resolution, depth_levels, ...
 %       log_colour, computation_mode, search_cap, cmap_name)
 %
 %   Frame k is GENERATE_FRAME's frame of width widths(k) at movie_center, coloured as
-%   SHOW_FRAME would show it: by DEPTH_TO_RGB with ESCAPE_COLORMAP(cmap_name, n), n
-%   from COLOUR_SCALE of that frame, so each distinct escape depth of every frame has a
-%   row of its own, and the movie frame is pixel for pixel the frame explore mode
-%   draws, whatever frame was on screen when GO! was pressed (B2.25, B3.8). The handle
-%   is made here, in a local function rather than in GO!'s nested callback, so that it
-%   holds only these values, copied when it is made, plain numbers and a char, and not
-%   the GUI's workspace or its EXPLORER_STATE, which would otherwise go to every parfor
-%   worker with it (B2.29, O2.2).
+%   SHOW_FRAME would show it: by DEPTH_TO_RGB with ESCAPE_COLORMAP(cmap_name, n), n from
+%   COLOUR_SCALE of that frame, so each distinct escape depth of every frame has a row
+%   of its own, and the movie frame is pixel for pixel the frame explore mode draws,
+%   whatever frame was on screen when Make Movie was pressed (B2.25, B3.8). The handle
+%   is made here, in a local function rather than in Make Movie's nested callback, so
+%   that it holds only these values, copied when it is made, plain numbers and a char,
+%   and not the GUI's workspace or its EXPLORER_STATE, which would otherwise go to every
+%   parfor worker with it (B2.29, O2.2).
 %
 % Inputs
 %   widths            1-by-n_frames frame widths, complex-plane units (MOVIE_WIDTHS)
@@ -1003,14 +1007,14 @@ function render_frame = movie_frame_renderer(widths, movie_center, resolution, .
 end
 
 function file_name = movie_file_name(movie_file, profile)
-% MOVIE_FILE_NAME  Where GO! writes its movie, without an extension, asking if need be.
+% MOVIE_FILE_NAME  Where Make Movie writes its movie, without an extension, asking if need be.
 %   file_name = movie_file_name(movie_file, profile)
 %
 %   With movie_file given, it is used as it is, without asking. Otherwise a save dialog
 %   (UIPUTFILE) asks for the file, offering movie and the profile's extension in the
-%   current folder, the file GO! always wrote before it asked (O2.7); it asks before
-%   overwriting a file that exists. Cancelling the dialog gives ''. Either way the
-%   extension is dropped, since VideoWriter adds the profile's own to a name without
+%   current folder, the file Make Movie always wrote before it asked (O2.7); it asks
+%   before overwriting a file that exists. Cancelling the dialog gives ''. Either way
+%   the extension is dropped, since VideoWriter adds the profile's own to a name without
 %   one and would add it after any other, giving movie.mov.mp4 for movie.mov.
 %
 % Inputs
@@ -1196,10 +1200,11 @@ function names = colormap_names()
 end
 
 function rate = frames_per_second()
-% FRAMES_PER_SECOND  GO!'s movie frame rate, frames per second: 30.
+% FRAMES_PER_SECOND  Make Movie's movie frame rate, frames per second: 30.
 %   rate = frames_per_second()
 %
-%   Kept in one place for GO!, the movie-time box and the movie_seconds input's check.
+%   Kept in one place for Make Movie, the movie-time box and the movie_seconds input's
+%   check.
 %
 % Inputs
 %   none
@@ -1310,9 +1315,9 @@ function must_be_movie_time(value)
 % MUST_BE_MOVIE_TIME  Error unless value can be the movie_seconds input.
 %   must_be_movie_time(value)
 %
-%   The movie-time box's rule: a finite number of seconds giving GO! at least 2 frames.
-%   A validator for the arguments block of MANDELBROT_GUI, which prefixes its message
-%   with the argument's name.
+%   The movie-time box's rule: a finite number of seconds giving Make Movie at least 2
+%   frames. A validator for the arguments block of MANDELBROT_GUI, which prefixes its
+%   message with the argument's name.
 %
 % Inputs
 %   value  anything

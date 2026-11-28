@@ -447,16 +447,16 @@ The **Agent** column is what the orchestrator dispatches to. Tranches run in ord
 
 **"Done" checklist for a stage 1 tranche:**
 
-- [ ] `check_stage1(old, new, renames)` true for every file.
-- [ ] Every file has a header matching the exemplar's shape: summary, signature, `Inputs`/`Output` with units, `See also`.
-- [ ] Every identifier the repo owns is snake_case — no camelCase variable, argument, or filename left except the external-API names listed in section 3.1.1 — and no name padded out just to fit the convention.
-- [ ] Each file's `function` line agrees with its filename.
-- [ ] Formatting harmonized (skill step 2b): spacing around `=` and binary operators, space after commas, no space inside brackets, 4-space indent, no tabs, no trailing whitespace.
-- [ ] No line exceeds 100 characters except documented string-literal exceptions (listed per tranche in section 3.1.3).
-- [ ] No `save`/`load` string literal changed (there are none today).
-- [ ] Every commented-out block in the tranche's files has a verdict in section 3.1.4, and nothing was deleted or converted on the strength of it.
-- [ ] Bugs found are written down with a severity tag and not fixed (section 0.4).
-- [ ] Optimizations spotted are written down with a tier tag and not made (section 0.5).
+- [x] `check_stage1(old, new, renames)` true for every file.
+- [x] Every file has a header matching the exemplar's shape: summary, signature, `Inputs`/`Output` with units, `See also`.
+- [x] Every identifier the repo owns is snake_case — no camelCase variable, argument, or filename left except the external-API names listed in section 3.1.1 — and no name padded out just to fit the convention.
+- [x] Each file's `function` line agrees with its filename.
+- [x] Formatting harmonized (skill step 2b): spacing around `=` and binary operators, space after commas, no space inside brackets, 4-space indent, no tabs, no trailing whitespace.
+- [x] No line exceeds 100 characters except documented string-literal exceptions (listed per tranche in section 3.1.3).
+- [x] No `save`/`load` string literal changed (there are none today).
+- [x] Every commented-out block in the tranche's files has a verdict in section 3.1.4, and nothing was deleted or converted on the strength of it.
+- [x] Bugs found are written down with a severity tag and not fixed (section 0.4).
+- [x] Optimizations spotted are written down with a tier tag and not made (section 0.5).
 
 One commit per tranche, each stating the checker result and the MATLAB version. Commit, never push.
 

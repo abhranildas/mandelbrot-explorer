@@ -4,9 +4,9 @@
 
 An interactive Mandelbrot set explorer for MATLAB. Click to zoom, switch colormaps and colour scales on the fly, compute on the CPU or the GPU, and render smooth zoom movies into any point you like.
 
-![A zoom movie made with the explorer's GO! button](docs/images/zoom.gif)
+![A zoom movie made with the explorer's Make Movie button](docs/images/zoom.gif)
 
-*Zoom movie from the explorer's own Movie mode: 10⁵× into a chain of mini-Mandelbrots on the real axis near −1.7497, rendered by GO! and converted to GIF.*
+*Zoom movie from the explorer itself: 10⁵× into a chain of mini-Mandelbrots on the real axis near −1.7497, rendered by Make Movie and converted to GIF.*
 
 ## Getting started
 
@@ -34,7 +34,7 @@ mandelbrot_gui(center = -0.743643887037151 + 0.131825904205330i, width = 2e-3, .
 | `max_search_depth` | `[]` | hard cap on the escape search; empty for the built-in 10⁴ |
 | `zoom_exponent` | `0.5` | a movie's total zoom, as a power of ten |
 | `movie_seconds` | `2` | a movie's length, at 30 frames per second |
-| `movie_file` | `''` | where GO! saves; empty asks with a save dialog |
+| `movie_file` | `''` | where Make Movie saves; empty asks with a save dialog |
 
 Each call opens its own window with its own state, so several explorers can run side by side.
 
@@ -42,7 +42,7 @@ Each call opens its own window with its own state, so several explorers can run 
 
 ![The explorer at launch](docs/images/launch.png)
 
-**Explore mode** (the default)
+**Exploring** (the default)
 
 - Move the mouse over the frame: a zoom rectangle follows the pointer, and *Position* shows the complex coordinate under it.
 - **Left click** zooms in on the rectangle; **right click** zooms out by the same factor.
@@ -50,10 +50,11 @@ Each call opens its own window with its own state, so several explorers can run 
 - **Resolution**, **Colormap**, **Color Levels** and **Max Depth** change the view in place; a colormap change recolours without recomputing.
 - **GPU** switches between CPU and GPU computation. Both give the same frame. It starts ticked whenever a usable GPU is found; launch with `computation_mode = 'cpu'` to start on the CPU.
 
-**Movie mode**
+**Zoom movies**
 
+- Press **Zoom Movie** (bottom left) to show the movie settings; press it again to go back to exploring. While it is pressed, clicks do not zoom.
 - *Center* takes the zoom target (it starts at the current view's centre), *Zoom: 10^* the total zoom and *Seconds* the length.
-- **GO!** renders the movie from the current width down to the target, colouring each frame as explore mode would, and saves it as `.mp4` (or `.avi` where MPEG-4 is unavailable). The view on screen is left as it was.
+- **Make Movie** renders the movie from the current width down to the target, colouring each frame as explore mode would, and saves it as `.mp4` (or `.avi` where MPEG-4 is unavailable). The view on screen is left as it was.
 
 <p>
 <img src="docs/images/seahorse.png" alt="Seahorse valley, hot colormap" width="49%">

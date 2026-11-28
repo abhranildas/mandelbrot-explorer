@@ -48,7 +48,7 @@ classdef explorer_state < handle
 %                     (default) for none
 %   show_y_center     handle of the box showing the imaginary part of location, or
 %                     empty (default) for none
-%   The movie, read by GO!
+%   The movie, read by Make Movie
 %   x_center          real part of the movie centre, complex-plane units
 %   y_center          imaginary part of the movie centre, complex-plane units
 %   zoom_exponent     the movie's whole zoom, from its first frame to its last, as a

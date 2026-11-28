@@ -1,5 +1,5 @@
 classdef test_movie_waitbar < mandelbrot_test_case
-% TEST_MOVIE_WAITBAR  Tests for MOVIE_WAITBAR, GO!'s waitbar and its Cancel button.
+% TEST_MOVIE_WAITBAR  Tests for MOVIE_WAITBAR, Make Movie's waitbar and its Cancel button.
 %   results = runtests('tests/test_movie_waitbar.m')
 %
 %   MOVIE_WAITBAR must open a waitbar titled as asked, saying '0 of n frames written',
@@ -9,7 +9,7 @@ classdef test_movie_waitbar < mandelbrot_test_case
 %   'Stopping' and leave the window open, since the movie stops only once the block
 %   being rendered is written; a press of Cancel before the first progress call must
 %   be kept (one made while WAITBAR first draws the window, which runs it at once, is
-%   tested through GO! by TEST_MANDELBROT_GUI); and a progress call after the waitbar
+%   tested through Make Movie by TEST_MANDELBROT_GUI); and a progress call after the waitbar
 %   has been deleted must ask to stop, not error. Cancel and the close request are
 %   pressed by calling their callbacks, as MATLAB would. How far the bar is filled is
 %   not checked: WAITBAR draws it with a Java component. Every waitbar a test opens is
@@ -21,7 +21,7 @@ classdef test_movie_waitbar < mandelbrot_test_case
     methods (Test)
         function progress_says_how_many_frames_are_written(test_case)
             [progress, window] = open_waitbar(test_case, 10);
-            test_case.verifyEqual(window.Name, 'GO!: zoom', 'the title');
+            test_case.verifyEqual(window.Name, 'Make Movie: zoom', 'the title');
             test_case.verifyEqual(window.Tag, 'TMWWaitbar', 'a waitbar');
             test_case.verifyEqual(message_of(window), '0 of 10 frames written', 'at first');
             for written = [4, 8, 10]
@@ -73,9 +73,9 @@ classdef test_movie_waitbar < mandelbrot_test_case
 end
 
 function [progress, window] = open_waitbar(test_case, n_frames)
-% OPEN_WAITBAR  MOVIE_WAITBAR for n_frames, titled 'GO!: zoom', deleted when the test
+% OPEN_WAITBAR  MOVIE_WAITBAR for n_frames, titled 'Make Movie: zoom', deleted when the test
 %   ends; window is the waitbar figure.
-    [progress, window] = movie_waitbar(n_frames, 'GO!: zoom');
+    [progress, window] = movie_waitbar(n_frames, 'Make Movie: zoom');
     test_case.addTeardown(@() delete(window));
 end
 
