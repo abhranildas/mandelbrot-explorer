@@ -575,8 +575,6 @@ function mandelbrot_gui(options)
             case 'Explore'
                 state.app_mode = 'explore';
                 set_movie_controls(false)
-                show_x_center.String = format_coordinate(real(state.location), ...
-                    state.width / max(state.resolution(1) - 1, 1));
                 state.zoom_rect_size = state.zoom_rect_frac * state.resolution;
                 draw_current_frame()  % the same view: width and centre are kept (B2.15)
             case 'Movie'
