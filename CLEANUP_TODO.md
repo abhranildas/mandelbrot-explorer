@@ -13,7 +13,13 @@ Work continues around each open decision; whatever it blocks stays open until it
 
 ### Open decisions
 
-None open right now. New ones are added here with tickable options.
+Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if none fits.
+
+- **Q7 — B2.35 revisited: the Q6 cap measured worse than doing nothing.** Over 50 frames × 13 maps the cap raised merged depths from 11049 to 12690 (default hot in log colour too); details in 3.4, "B2.35 — colormap length cap (built, measured, not applied)".
+  - [ ] **(recommended)** Leave the code as is and close B2.35 as a limit of 8-bit output — today's length already gives the most distinct colours of any rule tested.
+  - [ ] Apply the cap anyway — guarantees distinct rows, but more depths merge and `lines` drops to 7 bands.
+  - [ ] Pick, per frame, the length that gives its depths the most distinct colours — never worse than today, but adds a search on every draw.
+  - [ ] Other: 
 
 ### Answered (2026-11-28)
 
@@ -21,7 +27,7 @@ None open right now. New ones are added here with tickable options.
 - **Q3** — keep the classic `mandelbrot_gui`, delete `mandelbrot.m` (unblocks O2.1, O2.2, O2.4, O3.1).
 - **Q4** — MIT licence, copyright "Abhranil Das and Alicia Downard, 2017" (fix the "Downer" misspelling in `escape_depth.m`).
 - **Q5** — `origin` (abhranildas/mandelbrot-explorer) is canonical; a GitHub Actions workflow may be added for it.
-- **Q6** — cap each colormap's length at its number of distinct 8-bit colours (B2.35).
+- **Q6** — cap each colormap's length at its number of distinct 8-bit colours (B2.35). Built and measured worse than no change; reopened as Q7.
 - **End of pass** — fast-forward `master` to `cleanup`, push `master` to `origin`, delete the `cleanup` branch (origin/master is an ancestor, so no force push; if it has moved, stop and ask).
 
 ### Q2 — defaults already taken (overrule any; new defaults are added here as rows)
@@ -177,7 +183,7 @@ None open right now. New ones are added here with tickable options.
 - [x] 🟠 **B2.32.** The resolution menu is too narrow for its own entries. `mandelbrot_gui`'s `resolution_input` popup is 70 pixels wide, and beside its arrow there is room for about six characters, so the launch entry `1100x600` shows as `1100x6...` (seen in `getframe` captures of the launched GUI, R2024a, in both modes, before and after B2.26). Display only. Found in B2.26, by running it. Note from B2.27: the menu now sits at `[591 8 70 20]`, under its label `Set Resolution:`, which is 88 pixels wide, so the menu can widen to 88 without moving anything; it was left at 70, so it still reads `1100x6...`. **Fixed** (work log 3.4): a `getframe` experiment showed that a menu draws its selected entry whole only when it is at least the entry's text `Extent` plus 19 pixels wide, for every entry tried, so the 70-pixel menu cut even the launch entry, 52 pixels of text, short. The resolution menu is now 88 pixels wide, as wide as its label, which leaves 11 pixels to spare beside `1920x1080`, its widest entry at 58; nothing else moves and the row is still 1097 pixels wide. The colormap menu, 120 pixels for `Summer` at 43, already fitted and is unchanged. `verify_row_layout` in `tests/test_mandelbrot_gui.m` now checks every visible menu: its widest entry's `Extent`, measured with a hidden text control in the menu's font, plus 19, must fit its width.
 - [x] 🟠 **B2.33.** Choosing 858x480 straight after launch warns that the frame does not fit the screen, though it does. From the launch 1100x600, `set_resolution` to 858x480 warns `mandelbrot_gui:frame_exceeds_screen`, `shown scaled down to 849x475`, on this 1920x1080 screen, and the axes end up 855.7 by 480 pixels, neither one pixel per pixel nor the size the warning gives. It happened in every one of four runs, two on HEAD and two with B2.26's fix (855.3 by 480 there, in the wider figure); 352x240 next, and then 1100x600 again, are shown one pixel per pixel. `test_mandelbrot_gui/resolution_menu_resizes_and_redraws` takes the entries from 1920x1080 down, and accepts a scaled-down frame whenever the warning comes, so it does not see this. Display only; I did not look into the cause. Found in B2.26, by running it. Note from B2.27: in two runs on HEAD and two with B2.27's fix, in one session with the figure visible, 858x480 straight after launch gave no warning and axes of exactly 858 by 480, in figures of 1089 by 480 and 1097 by 536, so it did not reproduce then. **Fixed** (work log 3.4): it comes with the first figure MATLAB shows in a session, which is why it came every time from a fresh process and never later in one. MATLAB sizes that window with assumed borders, 4 pixels at the sides and bottom, and once the window system has drawn it, it keeps the window's outer edge and reads its inside 8 by 5 pixels smaller for a moment, then gives it back the size asked for. `fit_figure_to_frame` read the size back in that moment, after its `drawnow`, took it for what the window system allowed, scaled the frame to 849x475 and warned; the window then took its asked size, and the axes, left in normalized units, stretched with it, to 855.24 by 479.47. It no longer reads the size back: the axes are placed, in normalized units, from the figure size it asked for. A `drawnow` before it measures the borders lets a window just shown take on its real ones; without it, 1920x1080 as a session's first action asks for a window that runs 4 pixels under the taskbar. In fresh processes, 858x480 straight after launch now gives no warning and axes of exactly 858 by 480 in 5 of 5, where HEAD warned in 6 of 6, and 1920x1080 is shown at 1666 by 937 in a window filling the work area, as on HEAD. A new test, `resolution_entry_survives_a_window_still_settling`, makes that moment with a one-shot `SizeChangedFcn` for every entry, and fails on HEAD with the same 855.24 by 479.47.
 - [x] 🟠 **B2.34.** In Movie mode nothing says what the movie-time box is. In `mandelbrot_gui` the zoom-level box follows the label `10^`, but the movie-time box beside it, which holds the movie's length in seconds, `2` at launch, has no label and no tooltip, so neither what it sets nor its unit is shown; the zoom-level box has no tooltip either, and `10^` alone does not say that it sets the movie's zoom. Display only. A label, or tooltips on both boxes, would do; since B2.27 the label tier above the two boxes is empty, from 165 to 256 across and 31 to 49 up, so a label there costs no room. Found in B2.27, by running it. **Fixed** (work log 3.4): in Movie mode the label `Zoom:` now sits above the `10^` label and the zoom-level box, and `Seconds:` above the movie-time box, shown and hidden with the other movie controls. `Seconds:` is wider than the empty tier, so the centre boxes, the `+  i` label and the resolution menu move 26 pixels right, and the colormap menu gives up those 26 pixels, 120 to 94, still wider than its label and its widest entry; the row stays 1097 pixels and the launch figure 1100 by 656. Both boxes have a tooltip saying what they set and in what unit, and the same check of every other control gave tooltips to GO! (where the movie is written), to the centre boxes in Movie mode only, to the colour-levels box and to both colour buttons.
-- [ ] 🟠 **B2.35.** Two distinct escape depths can share a colour on screen and in the movie when the colormap is longer than its map can tell apart in 8 bits. `colour_scale` gives each distinct depth a row of its own, and in log colour asks for many more rows than there are depths (1095 on the first harness frame at 400 levels), but a map has only so many distinct 8-bit colours (through `escape_colormap` at 5000 rows: gray 255, copper 541, pink 578, bone 600, hot 765, jet 1027), so rows close together floor to the same colour, and the two deepest, closest depths, a row apart, can merge. Verified with B2.31's fix, R2024a: on that frame, gray, bone and copper show 51 colours for 52 depths, and gray at 2000 levels in linear colour, 680 rows, shows 29 colours for 54 depths; hot shows 52 for 52 there, and 54 for 54 at 2000 levels in either colour mode. Display only, and only at non-default maps and colour-level settings well above the default 50. A fix needs a choice that B2.25 deliberately did not make: cap the map's length at what its 8 bits can show and accept that close depths merge, or space the rows by rank rather than by value, which would undo what log colour draws. Found in B2.31, by running it.
+- [ ] 🟠 **B2.35.** Two distinct escape depths can share a colour on screen and in the movie when the colormap is longer than its map can tell apart in 8 bits. `colour_scale` gives each distinct depth a row of its own, and in log colour asks for many more rows than there are depths (1095 on the first harness frame at 400 levels), but a map has only so many distinct 8-bit colours (through `escape_colormap` at 5000 rows: gray 255, copper 541, pink 578, bone 600, hot 765, jet 1027), so rows close together floor to the same colour, and the two deepest, closest depths, a row apart, can merge. Verified with B2.31's fix, R2024a: on that frame, gray, bone and copper show 51 colours for 52 depths, and gray at 2000 levels in linear colour, 680 rows, shows 29 colours for 54 depths; hot shows 52 for 52 there, and 54 for 54 at 2000 levels in either colour mode. Display only, and only at non-default maps and colour-level settings well above the default 50. A fix needs a choice that B2.25 deliberately did not make: cap the map's length at what its 8 bits can show and accept that close depths merge, or space the rows by rank rather than by value, which would undo what log colour draws. Found in B2.31, by running it. **Not fixed; Q6's choice needs a second look** (work log 3.4): the cap was built and measured, and on balance it makes this item worse. With it, every row is its own 8-bit colour, but close depths merge into rows. Over 50 test frames and the 13 menu maps, more depths share a colour with the cap than without it: 116 frame-and-map pairs get worse, 64 better and 75 stay the same, and 11049 merged depths become 12690. Bone, copper and pink about double. Hot at 400 levels in log colour goes from 52 colours for 52 depths to 51. Lines drops to 7 rows. Two other readings of "its number of distinct 8-bit colours" are also worse than leaving it as it is. The implementation is kept as a patch, not committed.
 - [x] 🟡 **B3.1.** `convert_pixel_to_complex_coords.m:5` overwrites the global `center` with an `mp` value as a hidden side effect, so `center` stays `mp` even after zooming back out past 1e-11. Latent: unreachable while `mp` isn't installed, since `pixel_to_complex` then leaves `center` `double` (B2.4's fallback). Dissolved by O2.2. **Fixed** (work log 3.4), without touching the globals: `pixel_to_complex` no longer writes any global, and its result is still `mp` below 1e-11, since `complex_at_pixel` converts a copy of its own. A second route kept `center` `mp`: `explore_click` stores the click's `mp` result, and nothing turned it back. `explore_click` now keeps that `mp` centre, with every digit, while the new width is below 1e-11, and turns it back to `double` once a zoom takes the width to 1e-11 or wider; a centre from a wider frame stays `double` on the way in, since `mp` would add no digits to it. With a stand-in `mp` on the path, clicks from 3e-11 to 3e-12, 3e-13, 3e-12, 3e-11 and 3e-10 leave `center` `double`, `mp`, `mp`, `double`, `double`, where HEAD left it `mp` from the first click on, through the mouse-move readout that `show_frame` runs after every draw. Without Advanpix nothing changes. Two new tests, both failing on HEAD; golden replay unchanged.
 - [ ] 🟡 **B3.2.** `VideoWriter('…','MPEG-4')` is not available on Linux. Fall back to `'Motion JPEG AVI'` when the profile isn't available.
 - [x] 🟡 **B3.3.** HTML strings in `uicontrol` popups (`createColormapDropdown.m`) rely on Java rendering, which the web-based figures of R2025a+ don't support. Moot if O1.1 deletes the file. — closed: file deleted in O1.1, no code change
@@ -4946,6 +4952,167 @@ That is B2.33's 142 tests and the new one.
 **What else this closes.** Nothing else. The choice of the labels' text and of taking the room from the colormap menu is a default that belongs with the others in the waiting-on-input section, which I left alone while it was being rewritten. Section 2's entry-point table now mentions the labels and tooltips. The 0.4 heading stays ☑️, since no 🔴 item is open.
 
 **New findings.** None: no bug, organizational item or optimization was found.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">B2.35 — colormap length cap (built, measured, not applied)</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**Status.** Q6 chose to cap each map's length at its number of distinct 8-bit colours. I built the cap, checked that it does what it promises, and then measured it against the bug it is meant to fix. On balance it makes the bug worse: more distinct depths share an 8-bit colour with the cap than without it. Two other readings of the cap rule are also worse than leaving the code as it is. So I did not commit it, and B2.35 stays open for the user to decide again. The implementation is saved as a patch (below), so it can be applied unchanged if the user still wants it. No code in the repo changed.
+
+**Still there.** I found the bug again by name and it is as recorded. `colour_scale(depth_map)` gives every distinct escape value its own row. `escape_colormap(name, n)` builds `n` rows. Nothing checks that those rows are different colours under the 8-bit rule, `floor(255 * v)`.
+
+**What was built.** `colour_scale` takes an optional second argument, `cmap_name`. With it, the length is cut down until `escape_colormap(cmap_name, n)` has as many distinct 8-bit colours as rows. The search is a fixed point: build the map, count its distinct 8-bit colours, rebuild at that count, and repeat until the two are equal. The colour limits come from the cut length, so `CLim` and `depth_to_rgb` still choose the same row. The search had to live in `colour_scale` and not in `escape_colormap`, because `colour_scale` is the one place that sets both the length and the limits. The two callers changed: `show_frame` calls `colour_scale(frame, cmap_name)`, and `mandelbrot.m`'s movie calls `colour_scale(frame, 'hot')`. The GUI's movie uses the global `cmap` that `show_frame` installs, so it picks up the cut length too. Headers were updated in `colour_scale`, `show_frame`, `depth_to_rgb`, `escape_colormap`, `mandelbrot.m` and `mandelbrot_gui.m`. A full-length search is not possible because "has n distinct rows" does not hold for every length up to a limit and fail above it. On HEAD's `escape_colormap`, out to 5000 rows, hsv has scattered good lengths up to 1527 even though its first bad length is 1021. Copper has good lengths at 212, 214 and 234 even though its first bad length is 207. Pink and cool show the same pattern. A step-down search from a large `n` would also be too slow, about 15000 builds for gray at 2000 levels in log colour.
+
+**A second problem the cap creates: exact ties.** Without the cap, linear colour never puts a depth exactly half way between two rows. With the cap it can. In the first version, every map except winter had lengths, up to 331 of the 2000, where the simulated screen binning and `depth_to_rgb`'s `round` picked different rows. A `getframe` check found real screen-versus-movie differences at a few of these ties: summer and autumn at 683 rows wanted, and gray at 261. Moving only the screen's bin edges was not enough, and hot at 1089 and 1681 still differed. Neither the screen nor `round` settles an exact tie the same way every time: each goes up or down depending on rounding error. The patch fixes this by moving the half-way point down by 1e-8 of a row in both places. `colour_scale`'s limits get `- 1e-8 * step`, and `depth_to_rgb` adds `1e-8` before `round`. A tie then goes up in both. This changes the result only for a value within 1e-8 of a row below half way, which is never the case for an uncapped linear frame. With that change, every menu map at every wanted length from 1 to 2000 has one 8-bit colour per row. The binning and the rounding agree on every one of those lengths. Wherever the map already had distinct rows, the length and `CLim` stay as they were. Verbatim, R2024a:
+
+```
+map     distOK  unchg  bites maxcap firstbt maxgap   nbld  binMism tieCases
+jet          1      1    980   1020    1021      1      5        0      368
+hsv          1      1    811   1527    1021     54      4        0      182
+hot          1      1   1318    682     683      1      6        0       82
+cool         1      1   1742    259     258      2      4        0      146
+spring       1      1   1742    259     258      2      4        0      146
+summer       1      1   1744    256     257      0      3        0      872
+autumn       1      1   1744    256     257      0      2        0      872
+winter       1      1   1743    257     258      0      4        0        3
+gray         1      1   1745    255     256      0      2        0      436
+bone         1      1   1776    224     225      0    102        0      888
+copper       1      1   1791    234     207     20     26        0      897
+pink         1      1   1747    268     240      6     16        0      873
+lines        1      1   1993      7       8      0      2        0      498
+ALL OK: 1
+24.1.0.2537033 (R2024a)
+```
+
+The column meanings:
+
+- `distOK`: every capped map has one 8-bit colour per row, with the capped length `m` no greater than the wanted length `n`.
+- `unchg`: `n` and `CLim` are unchanged wherever the map already had distinct rows.
+- `bites`: how many wanted lengths get capped.
+- `maxgap`: how many rows the fixed point falls short of the longest good length.
+- `nbld`: the most colormap builds in one search.
+- `binMism`: lengths where `CLim` binning and `depth_to_rgb` pick different rows.
+- `tieCases`: lengths with a depth exactly half way between two rows.
+
+A `getframe` run then rendered up to 12 tied lengths per map through `show_frame`. Verbatim: `totals: screen~=round 0, screen~=fix 0, round~=fix 0`.
+
+**Why it was not applied: the frames.** A scratch function drew the first harness frame (centre -0.5, width 3, 60 by 40, CPU) twice, once with the HEAD tree (`git archive HEAD`) and once with the patched tree. It used `show_frame` in `'movie'` mode, in an invisible 6-pixels-per-pixel figure, read back with `getframe` as B2.25 and B2.31 did. The columns are:
+
+- `n`: rows installed.
+- `depths`: distinct escape depths.
+- `colours`: distinct screen colours among the escapes.
+- `int_blk`: every interior pixel is black.
+- `esc_scr`, `esc_mov`, `esc_mm`: escape pixels drawn black on screen, in the GUI's movie and in `mandelbrot.m`'s movie.
+- `scr==mov`: pixels on which screen and movie agree.
+- `=HEADscr`, `=HEADmov`: the fix is `isequal` to HEAD.
+
+Verbatim, R2024a:
+
+```
+map    levl log impl     n depths colours int_blk esc_scr esc_mov  esc_mm scr==mov   =HEADscr =HEADmov
+gray    400   1 HEAD  1095     52      51       1       0       0     NaN 2400/2400        -        -
+gray    400   1 fix    255     52      50       1       0       0     NaN 2400/2400        0        0
+gray    400   0 HEAD   374     52      39       1       0       0     NaN 2400/2400        -        -
+gray    400   0 fix    255     52      42       1       0       0     NaN 2400/2400        0        0
+gray   2000   1 HEAD  1205     54      53       1       0       0     NaN 2400/2400        -        -
+gray   2000   1 fix    255     54      52       1       0       0     NaN 2400/2400        0        0
+gray   2000   0 HEAD   680     54      29       1       0       0     NaN 2400/2400        -        -
+gray   2000   0 fix    255     54      31       1       0       0     NaN 2400/2400        0        0
+bone    400   1 HEAD  1095     52      51       1       0       0     NaN 2400/2400        -        -
+bone    400   1 fix    224     52      49       1       0       0     NaN 2400/2400        0        0
+bone    400   0 HEAD   374     52      47       1       0       0     NaN 2400/2400        -        -
+bone    400   0 fix    224     52      40       1       0       0     NaN 2400/2400        0        0
+bone   2000   1 HEAD  1205     54      54       1       0       0     NaN 2400/2400        -        -
+bone   2000   1 fix    224     54      49       1       0       0     NaN 2400/2400        0        0
+bone   2000   0 HEAD   680     54      39       1       0       0     NaN 2400/2400        -        -
+bone   2000   0 fix    224     54      28       1       0       0     NaN 2400/2400        0        0
+copper  400   1 HEAD  1095     52      51       1       0       0     NaN 2400/2400        -        -
+copper  400   1 fix    214     52      50       1       0       0     NaN 2400/2400        0        0
+copper  400   0 HEAD   374     52      51       1       0       0     NaN 2400/2400        -        -
+copper  400   0 fix    214     52      38       1       0       0     NaN 2400/2400        0        0
+copper 2000   1 HEAD  1205     54      53       1       0       0     NaN 2400/2400        -        -
+copper 2000   1 fix    214     54      52       1       0       0     NaN 2400/2400        0        0
+copper 2000   0 HEAD   680     54      42       1       0       0     NaN 2400/2400        -        -
+copper 2000   0 fix    214     54      30       1       0       0     NaN 2400/2400        0        0
+hot     400   1 HEAD  1095     52      52       1       0       0       0 2400/2400        -        -
+hot     400   1 fix    681     52      51       1       0       0       0 2400/2400        0        0
+hot     400   0 HEAD   374     52      52       1       0       0       0 2400/2400        -        -
+hot     400   0 fix    374     52      52       1       0       0       0 2400/2400        1        1
+hot    2000   1 HEAD  1205     54      54       1       0       0       0 2400/2400        -        -
+hot    2000   1 fix    681     54      53       1       0       0       0 2400/2400        0        0
+hot    2000   0 HEAD   680     54      54       1       0       0       0 2400/2400        -        -
+hot    2000   0 fix    680     54      54       1       0       0       0 2400/2400        1        1
+hot      50   1 HEAD   190     38      38       1       0       0       0 2400/2400        -        -
+hot      50   1 fix    190     38      38       1       0       0       0 2400/2400        1        1
+hot      50   0 HEAD    49     38      38       1       0       0       0 2400/2400        -        -
+hot      50   0 fix     49     38      38       1       0       0       0 2400/2400        1        1
+lines    50   1 HEAD   190     38       7       1       0       0     NaN 2400/2400        -        -
+lines    50   1 fix      7     38       7       1       0       0     NaN 2400/2400        0        0
+lines    50   0 HEAD    49     38       7       1       0       0     NaN 2400/2400        -        -
+lines    50   0 fix      7     38       7       1       0       0     NaN 2400/2400        0        0
+jet     400   1 HEAD  1095     52      52       1       0       0     NaN 2400/2400        -        -
+jet     400   1 fix   1019     52      52       1       0       0     NaN 2400/2400        0        0
+24.1.0.2537033 (R2024a)
+```
+
+The patch keeps the guarantees that are not in question. Screen and movie agree on every pixel. The interior is black and no escape is black. Wherever the cap does not bite, the result is bit for bit HEAD's, as with hot at the default 50 levels and hot in linear colour at 400 and 2000 levels.
+
+**The colour count.** The colour count is what B2.35 is about, and the cap improves it in only 2 of these 16 evidence cases: gray in linear colour, 39 to 42 at 400 levels and 29 to 31 at 2000. In 13 cases it gets worse. Copper in linear colour at 400 levels falls from 51 colours to 38, bone in log colour at 2000 from 54 to 49, and hot, the default map, in log colour at 400 levels from 52 to 51. The reason is that a long map's 8-bit collisions are scattered. Only some adjacent rows floor to the same colour, and a frame's 50 or so depths seldom land on those rows. The cap instead makes every row coarser, so the deepest, closest depths, which need the long map, are the ones that merge.
+
+**The same test, more frames.** To check that this was not just one frame, a scratch function took 50 frames: five views, at 50, 100, 200, 400 and 1000 levels, in linear and log colour, each 60 by 40. For every menu map it counted the merged depths, meaning distinct depths minus distinct 8-bit colours computed through `depth_to_rgb`. It compared HEAD's length with three readings of the cap rule:
+
+- (A) the fixed point above, the longest length whose rows all differ;
+- (B) the number of 8-bit colours the map has at the length wanted;
+- (C) the map's total number of 8-bit colours, taken at 5000 rows (bone 600, hot 765).
+
+Verbatim, R2024a:
+
+```
+map       Dmax |     HEAD  A fixpt   B D(n)   C Dmax | worse vs HEAD:    A    B    C
+jet       1027 |       19       13        9       11 |                  0    0    0
+hsv       1528 |        5        2        6        3 |                  0    1    0
+hot        765 |      143      157      163      154 |                  7    8    7
+cool       257 |      849      861      862      856 |                  9   10    7
+spring     257 |      849      861      862      856 |                  9   10    7
+summer     256 |      866      851      848      851 |                  8    7    8
+autumn     256 |      866      851      851      851 |                  8    8    8
+winter     257 |      849      856      876      856 |                  7   11    7
+gray       255 |      883      868      868      868 |                  5    5    5
+bone       600 |      404      990      501      465 |                 21   14    9
+copper     541 |      440     1043      559      507 |                 20   19   10
+pink       578 |      356      814      543      457 |                 19   15    9
+lines        7 |     4520     4523     4523     4523 |                  3    3    3
+all            |    11049    12690    11471    11258 |                116  111   80
+```
+
+The first four numeric columns are the merged depths summed over the 50 frames. The last three count the frames that have more merged depths than with HEAD's length. Under every reading, the total number of merged depths is higher than with HEAD's length. A, the only reading that makes every row a distinct colour, is the worst, at 12690 against 11049. A cap helps jet and hsv a little and gray, summer and autumn by about 2%. It hurts hot, cool, spring and winter, and it roughly doubles the merging for bone, copper and pink. A further run, `b235_sweep`, counted the frames on which A bites: 255 frame-and-map pairs, of which 64 got better, 116 worse and 75 stayed the same. The cause is general. Any uniform-spacing length below the one `colour_scale` asks for makes the rows coarser. The long map already uses about as many 8-bit colours as the map has, so cutting the length cannot add colours, and it removes some.
+
+**Lines.** Lines repeats 7 colours, so under any reading of the rule it gets 7 rows. That replaces its repeating bands with seven broad bands at every setting, including the defaults: 49 or 190 rows become 7. The colour count on the harness frame stays the same, 7 for 38 depths, because lines already shows only 7 colours.
+
+**Patch and scripts.** The patch is `C:/Users/Abhranil Das/AppData/Local/Temp/claude/c8bbfd062ed5fea4/04ba5682-5d61-4f50-a455-49cc645e5de1/scratchpad/b235_cap.patch`. It covers `colour_scale.m`, `show_frame.m`, `depth_to_rgb.m`, `escape_colormap.m`, `mandelbrot.m` and `mandelbrot_gui.m`, all headers included, and it was taken against `40b131b`. The scratch functions are `b235_maps`, `b235_ties2`, `b235_frames`, `b235_sweep` and `b235_variants`. The scripts are in the same scratchpad folder. That folder is outside the repo and could be cleared. The tests were not updated for the patch. If it is applied, these tests need changes:
+
+- `test_mandelbrot_gui/colormap_menu_sets_escape_colours` compares the installed map with `escape_colormap(name, colour_scale(frame))`, which fails for lines.
+- Several `test_colour_scale` tests expect exact limits, which move by `1e-8 * step`.
+- `test_escape_colormap/long_map_frame_has_no_black_escape` asserts 1095 rows for hot.
+
+I did not run `buildtool` or the golden replay. No tracked code changed. The replay checksums depth maps, which the patch does not touch.
+
+**What the user needs to decide again.** Q6's recommended option said that close depths would merge "only in extreme cases". The measurements show more merging overall, starting as soon as the cap bites, including with hot. The options as I see them, best first:
+
+1. Leave the code as it is, and close B2.35 as a limit of 8-bit output. With uniform spacing, HEAD's length already gives the most distinct colours of any length tested.
+2. Apply the cap anyway, for its guarantee that distinct rows are distinct colours, and accept the measured extra merging and lines' seven bands.
+3. A new rule: choose, per frame, the length up to `colour_scale`'s that gives that frame's depths the most distinct 8-bit colours. By construction it is never worse than HEAD, but it costs a search per draw, and it gives no row-level guarantee.
+
+Q6's "rank" option is unchanged by any of this.
+
+**Call sites, and why the list is exhaustive.** I ran `grep -rn "colour_scale\|escape_colormap\|depth_to_rgb"` over every `.m` file, and `grep -rln` over every file except `.git`. The only callers that make an escape colormap are `show_frame` (screen, and the GUI's movie through the global `cmap`), `mandelbrot.m`'s movie, `mandelbrot_gui`'s `movie_frame_renderer` (which uses the global `cmap`) and the four test files named above. No ancestral directory remains (O1.1).
+
+**New findings.** None filed. The finding above concerns the Q6 decision rather than a new bug: B2.35 is unchanged and stays open. No organizational item or optimization was found.
 
 </div>
 
