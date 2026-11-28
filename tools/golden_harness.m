@@ -11,7 +11,7 @@ function golden = golden_harness(mode, golden_file)
 %   Entry points (CLEANUP_TODO.md section 1):
 %     generate_frame    CPU path, several fixed frames, log colour on and off
 %     escape kernel     CPU arrayfun over a fixed grid
-%     pixel -> complex  a fixed set of pixel coordinates
+%     pixel -> complex  COMPLEX_AT_PIXEL at a fixed set of pixel coordinates
 %     generate_frame    GPU path, only when canUseGPU() is true
 %
 %   Not covered: the GUI and the explore-mode callbacks, which
@@ -94,17 +94,19 @@ d = escape_depth(a, b, max_depth, log_colour);
 end
 
 function s = pixel_checksum()
-% pixel -> complex conversion reads globals; set them, call, restore.
-global center width resolution %#ok<GVMIS>
-saved = {center, width, resolution};
+% pixel -> complex conversion, by the pure core COMPLEX_AT_PIXEL. Until O2.2 this called
+% the wrapper PIXEL_TO_COMPLEX, which read center, width and resolution from globals,
+% set here to these values, and returned complex_at_pixel(pixel, center, width,
+% resolution); the wrapper is gone, and the core is called with the same inputs, which
+% gives bit-identical values. The entry keeps its name, pixel_to_complex, so that the
+% golden reference still matches.
 center = -0.5 + 0.25i;
 width = 3;
 resolution = [60 40];
 pts = [1 1; 30 20; 60 40; 17 33];
 z = zeros(size(pts, 1), 1);
 for k = 1:size(pts, 1)
-    z(k) = pixel_to_complex(pts(k, :));
+    z(k) = complex_at_pixel(pts(k, :), center, width, resolution);
 end
-[center, width, resolution] = saved{:};
 s = [real(z); imag(z)].';
 end

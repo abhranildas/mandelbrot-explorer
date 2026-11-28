@@ -10,8 +10,11 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   row's layout is checked by each control's text Extent and by overlaps in figure
 %   pixels, which depend on the font MATLAB draws with here. A control is driven by
 %   calling its callback the way MATLAB would, with a synthetic event, rather than by
-%   clicking it. Every global the GUI writes is restored, and every figure the launch
-%   opened is closed, when each test ends. GO! is pressed by one test only, for the
+%   clicking it. Every figure the launch opened is closed when each test ends, and with
+%   it the window's state, an EXPLORER_STATE kept on the figure, so nothing is left to
+%   restore. Two windows open at once must keep views of their own: a click, a mouse
+%   move or a setting in one, made while the other is the current figure, must leave the
+%   other as it was (O2.2). GO! is pressed by one test only, for the
 %   shortest movie, 2 frames, with a temporary folder as the current folder, since it
 %   writes movie.mp4 there, or movie.avi where VideoWriter has no MPEG-4 (B3.2); its
 %   parfor loop opens a parallel pool if there is none, and the test closes that pool
@@ -26,22 +29,21 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   accepts either a 1:1 frame with no warning or a scaled-down one with
 %   mandelbrot_gui:frame_exceeds_screen, and checks the layout either way.
 %
-% See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS, TEST_WRITE_MOVIE,
-%          MANDELBROT_TEST_CASE
+% See also MANDELBROT_GUI, EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS,
+%          TEST_WRITE_MOVIE, MANDELBROT_TEST_CASE
 
     methods (Test)
         function colour_buttons_set_log_colour_and_redraw(test_case)
             % each button sets log_colour and redraws the frame in that mode (B2.6)
-            global log_colour
-            fig = start_gui(test_case);
+            [fig, state] = start_gui(test_case);
             group = findall(fig, 'Type', 'uibuttongroup', 'Title', 'Colours');
             test_case.assertSize(group, [1, 1], 'no Colours button group');
             test_case.verifyEqual(group.SelectedObject.String, 'bright', ...
                 'bright is selected at launch');
-            test_case.verifyEqual(double(log_colour), 1, 'log_colour at launch');
+            test_case.verifyEqual(double(state.log_colour), 1, 'log_colour at launch');
             for choice = {'smooth', 0; 'bright', 1; 'smooth', 0}'
                 select_button(fig, group, choice{1});
-                test_case.verifyEqual(double(log_colour), choice{2}, ...
+                test_case.verifyEqual(double(state.log_colour), choice{2}, ...
                     sprintf('log_colour after selecting %s', choice{1}));
                 verify_drawn_frame(test_case, fig, choice{1});
             end
@@ -49,35 +51,38 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
         function movie_centre_defaults_to_view_and_refuses_bad_input(test_case)
             % Movie mode starts from the view's centre; a bad entry is refused (B2.7)
-            global center x_center y_center show_x_center show_y_center
-            fig = start_gui(test_case);
+            [fig, state] = start_gui(test_case);
             group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
             test_case.assertSize(group, [1, 1], 'no Explore / Movie button group');
-            view_center = center;
+            view_center = state.center;
             select_button(fig, group, 'Movie');
-            test_case.verifyEqual(x_center, real(view_center), 'x_center on entering Movie');
-            test_case.verifyEqual(y_center, imag(view_center), 'y_center on entering Movie');
-            test_case.verifyEqual(str2double(show_x_center.String), real(view_center), ...
+            test_case.verifyEqual(state.x_center, real(view_center), ...
+                'x_center on entering Movie');
+            test_case.verifyEqual(state.y_center, imag(view_center), ...
+                'y_center on entering Movie');
+            test_case.verifyEqual(str2double(state.show_x_center.String), real(view_center), ...
                 'real-part box shows x_center in full');
-            test_case.verifyEqual(str2double(show_y_center.String), imag(view_center), ...
+            test_case.verifyEqual(str2double(state.show_y_center.String), imag(view_center), ...
                 'imaginary-part box shows y_center in full');
 
             for typed = {'abc', '', 'Inf', 'NaN', '1+2i'}
-                enter_text(test_case, show_x_center, typed{1}, 'mandelbrot_gui:invalid_center');
-                test_case.verifyEqual(x_center, real(view_center), ...
+                enter_text(test_case, state.show_x_center, typed{1}, ...
+                    'mandelbrot_gui:invalid_center');
+                test_case.verifyEqual(state.x_center, real(view_center), ...
                     sprintf('x_center kept after "%s"', typed{1}));
-                test_case.verifyEqual(str2double(show_x_center.String), real(view_center), ...
-                    sprintf('real-part box reverted after "%s"', typed{1}));
+                test_case.verifyEqual(str2double(state.show_x_center.String), ...
+                    real(view_center), sprintf('real-part box reverted after "%s"', typed{1}));
             end
-            enter_text(test_case, show_y_center, 'oops', 'mandelbrot_gui:invalid_center');
-            test_case.verifyEqual(y_center, imag(view_center), 'y_center kept after "oops"');
-            test_case.verifyEqual(str2double(show_y_center.String), imag(view_center), ...
+            enter_text(test_case, state.show_y_center, 'oops', 'mandelbrot_gui:invalid_center');
+            test_case.verifyEqual(state.y_center, imag(view_center), ...
+                'y_center kept after "oops"');
+            test_case.verifyEqual(str2double(state.show_y_center.String), imag(view_center), ...
                 'imaginary-part box reverted after "oops"');
 
-            enter_text(test_case, show_x_center, '-0.75', '');
-            enter_text(test_case, show_y_center, '0.1', '');
-            test_case.verifyEqual(x_center, -0.75, 'x_center after "-0.75"');
-            test_case.verifyEqual(y_center, 0.1, 'y_center after "0.1"');
+            enter_text(test_case, state.show_x_center, '-0.75', '');
+            enter_text(test_case, state.show_y_center, '0.1', '');
+            test_case.verifyEqual(state.x_center, -0.75, 'x_center after "-0.75"');
+            test_case.verifyEqual(state.y_center, 0.1, 'y_center after "0.1"');
         end
 
         function colour_buttons_sit_inside_their_group(test_case)
@@ -110,22 +115,22 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         function colormap_menu_sets_escape_colours(test_case)
             % each entry recolours the escapes of the same frame, never in black, not even
             % in 8 bits (B2.13, B2.31)
-            global cmap depth_map
-            fig = start_gui(test_case);
+            [fig, state] = start_gui(test_case);
             menu = find_control(fig, 'set_color_map');
             names = menu.String;
             test_case.verifyEqual(names{menu.Value}, 'Hot', 'Hot is selected at launch');
-            test_case.verifyEqual(getappdata(fig, 'cmap_name'), 'hot', 'cmap_name at launch');
-            frame = depth_map;
+            test_case.verifyEqual(state.cmap_name, 'hot', 'cmap_name at launch');
+            frame = state.depth_map;
             [n_colours, colour_limits] = colour_scale(frame);  % one row per escape (B2.25)
             for k = 1:numel(names)
                 menu.Value = k;
                 fire(test_case, fig, menu, '');
                 name = lower(names{k});
-                test_case.verifyEqual(getappdata(fig, 'cmap_name'), name);
-                test_case.verifyEqual(cmap, escape_colormap(name, n_colours), name);
+                test_case.verifyEqual(state.cmap_name, name);
+                test_case.verifyEqual(state.cmap, escape_colormap(name, n_colours), name);
                 test_case.verifyEqual(fig.CurrentAxes.CLim, colour_limits, [name, ': CLim']);
-                test_case.verifyFalse(any(all(floor(255 * cmap) == 0, 2)), [name, ': a black row']);
+                test_case.verifyFalse(any(all(floor(255 * state.cmap) == 0, 2)), ...
+                    [name, ': a black row']);
                 test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), frame), ...
                     [name, ': the frame is recoloured, not recomputed']);
                 for n = 1:256
@@ -138,53 +143,52 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             menu.Value = 99;
             fire(test_case, fig, menu, 'mandelbrot_gui:invalid_colormap');
             test_case.verifyEqual(names{menu.Value}, names{end}, 'the menu reverted');
-            test_case.verifyEqual(getappdata(fig, 'cmap_name'), lower(names{end}));
+            test_case.verifyEqual(state.cmap_name, lower(names{end}));
         end
 
         function colour_levels_box_sets_depth_levels_and_redraws(test_case)
             % a positive integer sets depth_levels and redraws; anything else is refused
-            global depth_levels
-            fig = start_gui(test_case);
+            [fig, state] = start_gui(test_case);
             box = find_control(fig, 'enter_color_levels');
             test_case.verifyEqual(box.String, '50', 'the box at launch');
             for typed = {'abc', '0', '-3', '2.5', 'Inf', '', '1+2i'}
                 enter_text(test_case, box, typed{1}, 'mandelbrot_gui:invalid_color_levels');
-                test_case.verifyEqual(depth_levels, 50, sprintf('kept after "%s"', typed{1}));
+                test_case.verifyEqual(state.depth_levels, 50, ...
+                    sprintf('kept after "%s"', typed{1}));
                 test_case.verifyEqual(box.String, '50', sprintf('reverted after "%s"', typed{1}));
             end
             enter_text(test_case, box, '30', '');
-            test_case.verifyEqual(depth_levels, 30, 'depth_levels after "30"');
+            test_case.verifyEqual(state.depth_levels, 30, 'depth_levels after "30"');
             verify_drawn_frame(test_case, fig, 'colour levels 30');
         end
 
         function max_depth_box_caps_the_search_and_redraws(test_case)
             % At this view the shallowest escape is at step s: a cap of s - 1 finds no
             % escape, s finds it, and empty is generate_frame's default (B2.13).
-            global center width resolution depth_levels log_colour
-            fig = start_gui(test_case);
+            [fig, state] = start_gui(test_case);
             box = find_control(fig, 'enter_max_depth');
             test_case.verifyEqual(box.String, '', 'the box at launch');
-            test_case.verifyEmpty(getappdata(fig, 'max_search_depth'), 'the cap at launch');
-            center = 0.25 + 1e-4;
-            width = 2e-6;
-            default_view = generate_frame(width, center, resolution, depth_levels, ...
-                log_colour, 'cpu');
+            test_case.verifyEmpty(state.max_search_depth, 'the cap at launch');
+            state.center = 0.25 + 1e-4;
+            state.width = 2e-6;
+            default_view = generate_frame(state.width, state.center, state.resolution, ...
+                state.depth_levels, state.log_colour, 'cpu');
             s = round(exp(min(default_view(:))) - 1);
             for typed = {'abc', '0', '1.5', 'Inf'}
                 enter_text(test_case, box, typed{1}, 'mandelbrot_gui:invalid_max_depth');
-                test_case.verifyEmpty(getappdata(fig, 'max_search_depth'), ...
+                test_case.verifyEmpty(state.max_search_depth, ...
                     sprintf('kept after "%s"', typed{1}));
                 test_case.verifyEqual(box.String, '', sprintf('reverted after "%s"', typed{1}));
             end
             enter_text(test_case, box, sprintf('%d', s - 1), '');
-            test_case.verifyEqual(getappdata(fig, 'max_search_depth'), s - 1);
+            test_case.verifyEqual(state.max_search_depth, s - 1);
             test_case.verifyTrue(all(isnan(drawn_frame(test_case, fig)), 'all'), ...
                 'a cap below the shallowest escape');
             enter_text(test_case, box, sprintf('%d', s), '');
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), default_view), ...
                 'a cap at the shallowest escape');
             enter_text(test_case, box, '', '');
-            test_case.verifyEmpty(getappdata(fig, 'max_search_depth'), 'empty is the default');
+            test_case.verifyEmpty(state.max_search_depth, 'empty is the default');
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), default_view), ...
                 'the default cap');
         end
@@ -192,7 +196,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         function zoom_level_and_movie_time_boxes_store_valid_values(test_case)
             % positive numbers are stored for GO! (B2.16); anything else is refused, and so
             % is a movie time that gives fewer than 2 frames at 30 per second
-            fig = start_gui(test_case);
+            [fig, state] = start_gui(test_case);
             select_button(fig, findall(fig, 'Type', 'uibuttongroup', 'Title', ''), 'Movie');
             refused = {'abc', '0', '-2', 'Inf', 'NaN', ''};
             boxes = {'set_zoom_level', 'zoom_exponent', 0.5, ...
@@ -203,21 +207,21 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 [callback_name, setting, start, warning_id, bad_entries] = row{:};
                 box = find_control(fig, callback_name);
                 test_case.verifyEqual(char(box.Visible), 'on', [setting, ': box visible']);
-                test_case.verifyEqual(getappdata(fig, setting), start, [setting, ' at launch']);
+                test_case.verifyEqual(state.(setting), start, [setting, ' at launch']);
                 test_case.verifyEqual(box.String, num2str(start), [setting, ': the box']);
                 for typed = bad_entries
                     enter_text(test_case, box, typed{1}, warning_id);
-                    test_case.verifyEqual(getappdata(fig, setting), start, ...
+                    test_case.verifyEqual(state.(setting), start, ...
                         sprintf('%s kept after "%s"', setting, typed{1}));
                     test_case.verifyEqual(box.String, num2str(start), ...
                         sprintf('%s: box reverted after "%s"', setting, typed{1}));
                 end
                 enter_text(test_case, box, '12.5', '');
-                test_case.verifyEqual(getappdata(fig, setting), 12.5, [setting, ' after "12.5"']);
+                test_case.verifyEqual(state.(setting), 12.5, [setting, ' after "12.5"']);
             end
             % the shortest movie time taken: 0.05 s, 2 frames
             enter_text(test_case, find_control(fig, 'set_movie_time'), '0.05', '');
-            test_case.verifyEqual(getappdata(fig, 'movie_seconds'), 0.05, ...
+            test_case.verifyEqual(state.movie_seconds, 0.05, ...
                 'movie_seconds after "0.05"');
         end
 
@@ -275,40 +279,39 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % figure to the frame one pixel per pixel (or scaled down, with a warning, if
             % the screen cannot hold it) with every control on it, and redraws the same
             % view; a click then zooms in the new frame (B2.14).
-            global resolution zoom_rect_size zoom_rect_frac center width
-            fig = start_gui(test_case);
+            [fig, state] = start_gui(test_case);
             menu = find_control(fig, 'set_resolution');
             labels = menu.String;
-            test_case.verifyEqual(labels{menu.Value}, sprintf('%dx%d', resolution), ...
+            test_case.verifyEqual(labels{menu.Value}, sprintf('%dx%d', state.resolution), ...
                 'the launch resolution is selected at launch');
-            view_center = center;
-            view_width = width;
+            view_center = state.center;
+            view_width = state.width;
             launch_entry = menu.Value;
             for k = [1:numel(labels), launch_entry]
                 label = labels{k};
                 menu.Value = k;
                 warning_id = fire_capturing_warning(fig, menu);
                 expected = sscanf(label, '%dx%d')';
-                test_case.verifyEqual(resolution, expected, [label, ': resolution']);
+                test_case.verifyEqual(state.resolution, expected, [label, ': resolution']);
                 test_case.verifyGreaterThan(expected(1), expected(2), ...
                     [label, ': width first, as WxH']);
-                test_case.verifyEqual(zoom_rect_size, zoom_rect_frac * resolution, ...
-                    [label, ': zoom_rect_size']);
-                test_case.verifyEqual(center, view_center, [label, ': centre kept']);
-                test_case.verifyEqual(width, view_width, [label, ': width kept']);
-                test_case.verifySize(drawn_frame(test_case, fig), flip(resolution), ...
+                test_case.verifyEqual(state.zoom_rect_size, ...
+                    state.zoom_rect_frac * state.resolution, [label, ': zoom_rect_size']);
+                test_case.verifyEqual(state.center, view_center, [label, ': centre kept']);
+                test_case.verifyEqual(state.width, view_width, [label, ': width kept']);
+                test_case.verifySize(drawn_frame(test_case, fig), flip(state.resolution), ...
                     [label, ': frame size']);
                 verify_drawn_frame(test_case, fig, label);
                 verify_frame_fits_figure(test_case, fig, label, warning_id);
 
                 check_click_zooms(test_case, fig, label);
-                center = view_center;  % back to the launch view for the next entry
-                width = view_width;
+                state.center = view_center;  % back to the launch view for the next entry
+                state.width = view_width;
             end
             menu.Value = 99;
             fire(test_case, fig, menu, 'mandelbrot_gui:invalid_resolution');
             test_case.verifyEqual(menu.Value, launch_entry, 'the menu reverted');
-            test_case.verifyEqual(resolution, sscanf(labels{launch_entry}, '%dx%d')', ...
+            test_case.verifyEqual(state.resolution, sscanf(labels{launch_entry}, '%dx%d')', ...
                 'resolution kept');
         end
 
@@ -343,13 +346,12 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         function mode_switch_keeps_the_view_and_movie_clicks_do_not_zoom(test_case)
             % Movie mode takes away both mouse callbacks and the zoom rectangle, so a
             % click cannot zoom; Explore comes back at the same view, with both (B2.15).
-            global center width zoom_rect zoom_rect_size
-            fig = start_gui(test_case);
+            [fig, state] = start_gui(test_case);
             group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
             check_click_zooms(test_case, fig, 'first click');
             check_click_zooms(test_case, fig, 'second click');
-            view_center = center;
-            view_width = width;
+            view_center = state.center;
+            view_width = state.width;
             view_frame = drawn_frame(test_case, fig);
 
             select_button(fig, group, 'Movie');
@@ -364,8 +366,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 test_case.verifyEmpty(findall(fig.CurrentAxes, 'Type', 'rectangle'), ...
                     [label, ': a zoom rectangle on the frame']);
             end
-            test_case.verifyEqual(center, view_center, 'Movie: centre kept');
-            test_case.verifyEqual(width, view_width, 'Movie: width kept');
+            test_case.verifyEqual(state.center, view_center, 'Movie: centre kept');
+            test_case.verifyEqual(state.width, view_width, 'Movie: width kept');
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
                 'Movie: the same frame');
 
@@ -373,14 +375,14 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % let the centre boxes finish turning back into text, which Java does later;
             % closing the figure before then prints a Java NullPointerException
             drawnow
-            test_case.verifyEqual(center, view_center, 'Explore: centre kept');
-            test_case.verifyEqual(width, view_width, 'Explore: width kept');
+            test_case.verifyEqual(state.center, view_center, 'Explore: centre kept');
+            test_case.verifyEqual(state.width, view_width, 'Explore: width kept');
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
                 'Explore: the same frame');
             test_case.verifyNotEmpty(fig.WindowButtonDownFcn, 'Explore: button-down callback');
             test_case.verifyNotEmpty(fig.WindowButtonMotionFcn, 'Explore: motion callback');
-            test_case.verifyEqual(findall(fig.CurrentAxes, 'Type', 'rectangle'), zoom_rect, ...
-                'Explore: one zoom rectangle, the global zoom_rect');
+            test_case.verifyEqual(findall(fig.CurrentAxes, 'Type', 'rectangle'), ...
+                state.zoom_rect, 'Explore: one zoom rectangle, the state''s zoom_rect');
 
             % the rectangle follows a mouse move 70% across, 20% down the frame
             window = getpixelposition(fig);
@@ -389,8 +391,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             callback = fig.WindowButtonMotionFcn;
             callback(fig, []);
             pixel = fig.CurrentAxes.CurrentPoint(1, 1:2);
-            test_case.verifyEqual(zoom_rect.Position, ...
-                [pixel - zoom_rect_size / 2, zoom_rect_size], 'AbsTol', 1e-9, ...
+            test_case.verifyEqual(state.zoom_rect.Position, ...
+                [pixel - state.zoom_rect_size / 2, state.zoom_rect_size], 'AbsTol', 1e-9, ...
                 'Explore: the rectangle follows the pointer');
             check_click_zooms(test_case, fig, 'Explore again');
         end
@@ -398,8 +400,6 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         function go_leaves_the_view_alone(test_case)
             % GO! renders a 2-frame movie towards a typed centre and leaves the view's
             % centre, width and frame as they were, in Movie and back in Explore (B2.28)
-            global center width cmap resolution depth_levels log_colour computation_mode ...
-                show_x_center show_y_center
             % GO! writes movie.mp4, or movie.avi without MPEG-4 with a warning (B3.2), to
             % the current folder: make that a temporary one
             test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
@@ -410,7 +410,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             end
             movie_file = fullfile(pwd, movie_name);
             opens_pool = ~isempty(ver('parallel')) && isempty(gcp('nocreate'));
-            fig = start_gui(test_case);
+            [fig, state] = start_gui(test_case);
             if opens_pool  % GO!'s parfor opens a pool: close it again
                 test_case.addTeardown(@() delete(gcp('nocreate')));
             end
@@ -418,12 +418,12 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             select_button(fig, group, 'Movie');
             enter_text(test_case, find_control(fig, 'set_zoom_level'), '1', '');
             enter_text(test_case, find_control(fig, 'set_movie_time'), '0.05', '');
-            enter_text(test_case, show_x_center, '-0.75', '');
-            enter_text(test_case, show_y_center, '0.1', '');
-            view_center = center;
-            view_width = width;
+            enter_text(test_case, state.show_x_center, '-0.75', '');
+            enter_text(test_case, state.show_y_center, '0.1', '');
+            view_center = state.center;
+            view_width = state.width;
             view_frame = drawn_frame(test_case, fig);
-            view_cmap = cmap;
+            view_cmap = state.cmap;
 
             printed = fire_capturing_output(test_case, fig, ...
                 find_control(fig, 'go_button_callback'), go_warning);
@@ -432,28 +432,28 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             written = dir('movie.*');
             test_case.verifyEqual({written.name}, {movie_name}, ...
                 'GO! writes one file, named by its profile');
-            test_case.verifyEqual(center, view_center, 'GO!: centre kept');
-            test_case.verifyEqual(width, view_width, 'GO!: width kept');
+            test_case.verifyEqual(state.center, view_center, 'GO!: centre kept');
+            test_case.verifyEqual(state.width, view_width, 'GO!: width kept');
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
                 'GO!: the same frame on screen');
 
             select_button(fig, group, 'Explore');
             drawnow  % as in the mode-switch test, before the figure can be closed
-            test_case.verifyEqual(center, view_center, 'Explore after GO!: centre kept');
-            test_case.verifyEqual(width, view_width, 'Explore after GO!: width kept');
+            test_case.verifyEqual(state.center, view_center, 'Explore after GO!: centre kept');
+            test_case.verifyEqual(state.width, view_width, 'Explore after GO!: width kept');
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
                 'Explore after GO!: the same frame');
 
             % the movie's first frame is centred on the typed centre, not the view's;
             % MPEG-4 and Motion JPEG are lossy, so it is compared by mean difference
             movie = read(VideoReader(movie_file));
-            test_case.verifySize(movie, [resolution(2), resolution(1), 3, 2], ...
+            test_case.verifySize(movie, [state.resolution(2), state.resolution(1), 3, 2], ...
                 'the movie: two frames of the view''s size');
-            search_cap = getappdata(fig, 'max_search_depth');
+            search_cap = state.max_search_depth;
             first = double(movie(:, :, :, 1)) / 255;
             difference = @(centre) mean(abs(first - depth_to_rgb(generate_frame( ...
-                view_width, centre, resolution, depth_levels, log_colour, ...
-                computation_mode, [], search_cap), view_cmap)), 'all');
+                view_width, centre, state.resolution, state.depth_levels, state.log_colour, ...
+                state.computation_mode, [], search_cap), view_cmap)), 'all');
             test_case.verifyLessThan(difference(complex(-0.75, 0.1)), ...
                 difference(view_center), ...
                 'movie frame 1 is nearer the typed centre''s frame than the view''s');
@@ -463,11 +463,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % Movie shows its controls and makes the centre boxes editable; Explore must
             % undo all of it, leaving every control as it was at launch (B2.23). The two
             % readouts' text follows the pointer, so it is left out of the comparison.
-            global show_x_center show_y_center
-            fig = start_gui(test_case);
+            [fig, state] = start_gui(test_case);
             group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
             controls = findall(fig, 'Type', 'uicontrol');
-            readouts = ismember(controls, [show_x_center, show_y_center]);
+            readouts = ismember(controls, [state.show_x_center, state.show_y_center]);
             at_launch = control_states(controls, readouts);
             labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
             movie_only = [labelled('Set Center:'), labelled('Zoom:'), labelled('10^ '), ...
@@ -477,7 +476,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.assertSize(movie_only, [1, 7], 'the seven movie-only controls');
             test_case.assertSize(position_label, [1, 1], 'one "Position:" label');
             visible = @(controls) arrayfun(@(h) char(h.Visible), controls, 'UniformOutput', false);
-            tooltips = @() {char(show_x_center.TooltipString), char(show_y_center.TooltipString)};
+            tooltips = @() {char(state.show_x_center.TooltipString), ...
+                char(state.show_y_center.TooltipString)};
             test_case.verifyEqual(visible(movie_only), repmat({'off'}, 1, 7), ...
                 'launch: the movie-only controls hidden');
             test_case.verifyEqual(char(position_label.Visible), 'on', 'launch: "Position:" shown');
@@ -488,7 +488,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(visible(movie_only), repmat({'on'}, 1, 7), ...
                 'Movie: the movie-only controls shown');
             test_case.verifyEqual(char(position_label.Visible), 'off', 'Movie: "Position:" hidden');
-            test_case.verifyEqual({show_x_center.Style, show_y_center.Style}, ...
+            test_case.verifyEqual({state.show_x_center.Style, state.show_y_center.Style}, ...
                 {'edit', 'edit'}, 'Movie: the centre boxes are editable');
             test_case.verifyTrue(all(cellfun(@(tip) contains(tip, 'movie''s centre'), ...
                 tooltips())), 'Movie: the centre boxes say what they set (B2.34)');
@@ -533,18 +533,17 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % or with an exponent (B2.26); and with that text in them, no two visible
             % controls may overlap, the Colours group included, nor cover the frame
             % (B2.27).
-            global show_x_center show_y_center
             % each written with all 17 digits, 19 to 23 characters
             values = [-0.88888888888888884, -0.77777777777777779, -1.9999999999999998, ...
                 -0.00012345678901234567, -0.00088888888888888893, -1.2345678901234568e-05];
-            fig = start_gui(test_case);
+            [fig, state] = start_gui(test_case);
             group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
             for app_mode = {'Explore', 'Movie'}
                 select_button(fig, group, app_mode{1});
                 drawnow
                 for value = values
                     text = format_coordinate(value);
-                    for box = [show_x_center, show_y_center]
+                    for box = [state.show_x_center, state.show_y_center]
                         box.String = text;
                         test_case.verifyLessThanOrEqual(box.Extent(3), box.Position(3), ...
                             sprintf('%s: "%s" fits the %s box at [%g %g]', app_mode{1}, ...
@@ -589,59 +588,87 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
         function gpu_checkbox_switches_computation_mode(test_case)
             % ticked: 'gpu', the same frame as on the CPU; cleared: 'cpu' (B2.13)
-            global computation_mode
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
-            fig = start_gui(test_case);
+            [fig, state] = start_gui(test_case);
             box = find_control(fig, 'set_gpu_mode');
             test_case.verifyEqual(char(box.Enable), 'on', 'enabled');
             test_case.verifyEqual(box.Value, 0, 'cleared at launch');
             cpu_frame = drawn_frame(test_case, fig);
             box.Value = 1;
             fire(test_case, fig, box, '');
-            test_case.verifyEqual(computation_mode, 'gpu', 'mode when ticked');
+            test_case.verifyEqual(state.computation_mode, 'gpu', 'mode when ticked');
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), cpu_frame), ...
                 'the GPU frame is the CPU frame');
             box.Value = 0;
             fire(test_case, fig, box, '');
-            test_case.verifyEqual(computation_mode, 'cpu', 'mode when cleared');
+            test_case.verifyEqual(state.computation_mode, 'cpu', 'mode when cleared');
             verify_drawn_frame(test_case, fig, 'clearing GPU');
         end
 
         function gpu_checkbox_disabled_without_gpu(test_case)
             % With canUseGPU() false the box is greyed out at launch, and if it is ticked
             % anyway it clears itself, warns and stays on the CPU (B2.13).
-            global computation_mode
             shadow = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             file = fopen(fullfile(shadow.Folder, 'canUseGPU.m'), 'w');
             fprintf(file, 'function tf = canUseGPU()\ntf = false;\nend\n');
             fclose(file);
             test_case.applyFixture(matlab.unittest.fixtures.PathFixture(shadow.Folder));
             test_case.assertFalse(canUseGPU(), 'the shadow canUseGPU is first on the path');
-            fig = start_gui(test_case);
+            [fig, state] = start_gui(test_case);
             box = find_control(fig, 'set_gpu_mode');
             test_case.verifyEqual(char(box.Enable), 'off', 'disabled');
             test_case.verifyNotEmpty(box.TooltipString, 'the tooltip says why');
             box.Value = 1;
             fire(test_case, fig, box, 'mandelbrot_gui:no_gpu');
             test_case.verifyEqual(box.Value, 0, 'cleared again');
-            test_case.verifyEqual(computation_mode, 'cpu', 'still on the CPU');
+            test_case.verifyEqual(state.computation_mode, 'cpu', 'still on the CPU');
+        end
+
+        function two_windows_keep_their_own_views(test_case)
+            % Each window has a state of its own (O2.2): a click, a mouse move, a colour
+            % switch or a colormap in one window, each fired with the other window as the
+            % current figure, must change nothing the other holds or shows.
+            [fig_a, state_a] = start_gui(test_case);
+            [fig_b, state_b] = start_gui(test_case);
+            test_case.verifyNotSameHandle(state_a, state_b, 'one state per window');
+            b_at_launch = window_view(test_case, fig_b);
+
+            set(groot, 'CurrentFigure', fig_b);
+            check_click_zooms(test_case, fig_a, 'window A, B current');
+            set(groot, 'CurrentFigure', fig_b);
+            move_pointer(fig_a, [0.7, 0.2]);
+            test_case.verifyEqual(str2double(state_a.show_x_center.String), ...
+                real(state_a.location), 'AbsTol', state_a.width / 1000, ...
+                'window A: its readout follows its pointer');
+            select_button(fig_a, findall(fig_a, 'Type', 'uibuttongroup', 'Title', 'Colours'), ...
+                'smooth');
+            menu = find_control(fig_a, 'set_color_map');
+            menu.Value = find(strcmp(menu.String, 'Jet'));
+            set(groot, 'CurrentFigure', fig_b);
+            callback = menu.Callback;
+            callback(menu, []);
+            test_case.verifyEqual(state_a.cmap_name, 'jet', 'window A: its colormap');
+            test_case.verifyEqual(fig_a.Colormap, state_a.cmap, 'window A: drawn in Jet');
+            test_case.verifyEqual(state_a.log_colour, 0, 'window A: smooth');
+            test_case.verifyTrue(isequaln(window_view(test_case, fig_b), b_at_launch), ...
+                'window B is as it was at launch after all that in window A');
+
+            a_now = window_view(test_case, fig_a);
+            set(groot, 'CurrentFigure', fig_a);
+            check_click_zooms(test_case, fig_b, 'window B, A current');
+            set(groot, 'CurrentFigure', fig_a);
+            move_pointer(fig_b, [0.2, 0.5]);
+            test_case.verifyTrue(isequaln(window_view(test_case, fig_a), a_now), ...
+                'window A is as it was after a click and a move in window B');
+            test_case.verifyNotEqual(state_b.center, b_at_launch.center, ...
+                'window B: its own click moved its centre');
         end
     end
 end
 
-function fig = start_gui(test_case)
-% START_GUI  Launch mandelbrot_gui, check it opened one undocked figure, and hide it.
-    global center location width resolution depth_levels cmap log_colour computation_mode ...
-        zoom_rect_frac zoom_rect_size app_mode show_x_center show_y_center x_center y_center ...
-        depth_map zoom_rect
-    names = {'center', 'location', 'width', 'resolution', 'depth_levels', 'cmap', ...
-        'log_colour', 'computation_mode', 'zoom_rect_frac', 'zoom_rect_size', 'app_mode', ...
-        'show_x_center', 'show_y_center', 'x_center', 'y_center', 'depth_map', 'zoom_rect'};
-    old_values = {center, location, width, resolution, depth_levels, cmap, log_colour, ...
-        computation_mode, zoom_rect_frac, zoom_rect_size, app_mode, show_x_center, ...
-        show_y_center, x_center, y_center, depth_map, zoom_rect};
-    test_case.addTeardown(@restore_globals, cell2struct(old_values, names, 2));
-
+function [fig, state] = start_gui(test_case)
+% START_GUI  Launch mandelbrot_gui, check it opened one undocked figure, and hide it; return
+%   the figure and its state, the EXPLORER_STATE it keeps as application data.
     old_figures = findall(groot, 'Type', 'figure');
     test_case.addTeardown(@close_new_figures, old_figures);
     mandelbrot_gui;
@@ -651,15 +678,46 @@ function fig = start_gui(test_case)
     fig = new_figures(arrayfun(@(f) ~isempty(f.WindowButtonDownFcn), new_figures));
     test_case.assertSize(fig, [1, 1], 'no figure with a button-down callback');
     fig.Visible = 'off';
+    state = window_state(fig);
+    test_case.assertClass(state, 'explorer_state', 'the figure keeps its state (O2.2)');
     test_case.verifyEqual(fig.WindowStyle, 'normal', 'the GUI figure is undocked (B2.12)');
     % the frame, one pixel per pixel, above the control row, centred across (B2.27)
     position = getpixelposition(fig);
     shown = getpixelposition(fig.CurrentAxes);
     row = control_row(fig);
-    test_case.verifyEqual(position(3:4), [max(resolution(1), row(1)), resolution(2) + row(2)], ...
+    test_case.verifyEqual(position(3:4), [max(state.resolution(1), row(1)), ...
+        state.resolution(2) + row(2)], ...
         'the GUI figure size, pixels: the frame above the control row');
-    test_case.verifyEqual(shown, [floor((position(3) - resolution(1)) / 2) + 1, row(2) + 1, ...
-        resolution], 'AbsTol', 1e-6, 'the axes, pixels: the frame above the control row');
+    test_case.verifyEqual(shown, [floor((position(3) - state.resolution(1)) / 2) + 1, ...
+        row(2) + 1, state.resolution], 'AbsTol', 1e-6, ...
+        'the axes, pixels: the frame above the control row');
+end
+
+function state = window_state(fig)
+% WINDOW_STATE  The EXPLORER_STATE that mandelbrot_gui keeps as fig's application data.
+    state = getappdata(fig, 'explorer_state');
+end
+
+function view = window_view(test_case, fig)
+% WINDOW_VIEW  What a window holds and shows, for comparing it before and after: its
+%   view, colour settings, frame on screen, colormap, pointer location and readouts.
+    state = window_state(fig);
+    view = struct('center', state.center, 'width', state.width, ...
+        'log_colour', state.log_colour, 'cmap_name', state.cmap_name, ...
+        'cmap', state.cmap, 'depth_map', state.depth_map, 'location', state.location, ...
+        'drawn', drawn_frame(test_case, fig), 'colormap', fig.Colormap, ...
+        'readouts', {{state.show_x_center.String, state.show_y_center.String}});
+end
+
+function move_pointer(fig, fraction)
+% MOVE_POINTER  Move the pointer to fraction [across down] of the frame and fire the
+%   figure's mouse-move callback, as MATLAB would, without changing the current figure.
+    window = getpixelposition(fig);
+    shown = getpixelposition(fig.CurrentAxes);
+    fig.CurrentPoint = (shown(1:2) - 1 + [fraction(1), 1 - fraction(2)] .* shown(3:4)) ...
+        ./ window(3:4);
+    callback = fig.WindowButtonMotionFcn;
+    callback(fig, []);
 end
 
 function select_button(fig, group, label)
@@ -768,16 +826,16 @@ function verify_frame_fits_figure(test_case, fig, label, warning_id)
 %   control row and centred in the rest of the figure, or, if the callback warned that
 %   the screen cannot hold it, scaled down with its aspect ratio kept; every control
 %   must lie on the figure, and every radio button inside its group.
-    global resolution
+    state = window_state(fig);
     window = getpixelposition(fig);
     shown = getpixelposition(fig.CurrentAxes);
     if isempty(warning_id)
-        test_case.verifyEqual(shown(3:4), resolution, 'AbsTol', 1e-6, ...
+        test_case.verifyEqual(shown(3:4), state.resolution, 'AbsTol', 1e-6, ...
             [label, ': axes size, pixels']);
     else
         test_case.verifyEqual(warning_id, 'mandelbrot_gui:frame_exceeds_screen', label);
-        test_case.verifyLessThan(shown(3:4), resolution, [label, ': scaled down']);
-        test_case.verifyEqual(shown(3) / shown(4), resolution(1) / resolution(2), ...
+        test_case.verifyLessThan(shown(3:4), state.resolution, [label, ': scaled down']);
+        test_case.verifyEqual(shown(3) / shown(4), state.resolution(1) / state.resolution(2), ...
             'RelTol', 2 / min(shown(3:4)), [label, ': aspect ratio kept']);
     end
     % left and below, then right and above, in the figure less the control row (B2.27)
@@ -905,20 +963,21 @@ function check_click_zooms(test_case, fig, label)
 % CHECK_CLICK_ZOOMS  A normal click 30% across and 40% down the frame must recentre on
 %   the complex point under it at the current resolution, divide the width by
 %   1 / zoom_rect_frac and draw the frame there.
-    global center width resolution zoom_rect_frac
+    state = window_state(fig);
     window = getpixelposition(fig);
     shown = getpixelposition(fig.CurrentAxes);
     fig.CurrentPoint = (shown(1:2) - 1 + [0.3, 0.6] .* shown(3:4)) ./ window(3:4);
     fig.SelectionType = 'normal';
     pixel = fig.CurrentAxes.CurrentPoint(1, 1:2);
-    test_case.verifyEqual(pixel ./ resolution, [0.3, 0.4], 'AbsTol', 0.01, ...
+    test_case.verifyEqual(pixel ./ state.resolution, [0.3, 0.4], 'AbsTol', 0.01, ...
         [label, ': the click lands 30% across, 40% down the frame']);
-    expected_center = complex_at_pixel(pixel, center, width, resolution);
-    expected_width = zoom_rect_frac * width;
+    expected_center = complex_at_pixel(pixel, state.center, state.width, state.resolution);
+    expected_width = state.zoom_rect_frac * state.width;
     callback = fig.WindowButtonDownFcn;
     callback(fig, []);
-    test_case.verifyEqual(center, expected_center, [label, ': click centre']);
-    test_case.verifyEqual(width, expected_width, 'RelTol', 4 * eps, [label, ': click width']);
+    test_case.verifyEqual(state.center, expected_center, [label, ': click centre']);
+    test_case.verifyEqual(state.width, expected_width, 'RelTol', 4 * eps, ...
+        [label, ': click width']);
     verify_drawn_frame(test_case, fig, [label, ', after a click']);
 end
 
@@ -975,10 +1034,11 @@ end
 
 function verify_drawn_frame(test_case, fig, label)
 % VERIFY_DRAWN_FRAME  The 2-D image drawn must be the current frame in the current mode,
-%   at the figure's search cap.
-    global width center resolution depth_levels log_colour computation_mode
-    expected = generate_frame(width, center, resolution, depth_levels, log_colour, ...
-        computation_mode, [], getappdata(fig, 'max_search_depth'));
+%   at the window's search cap.
+    state = window_state(fig);
+    expected = generate_frame(state.width, state.center, state.resolution, ...
+        state.depth_levels, state.log_colour, state.computation_mode, [], ...
+        state.max_search_depth);
     test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), expected), ...
         sprintf('frame drawn after %s', label));
 end
@@ -987,28 +1047,4 @@ function close_new_figures(old_figures)
 % CLOSE_NEW_FIGURES  Close every figure not in old_figures.
     figures = findall(groot, 'Type', 'figure');
     delete(figures(~ismember(figures, old_figures)));
-end
-
-function restore_globals(old)
-% RESTORE_GLOBALS  Put back the globals START_GUI saved.
-    global center location width resolution depth_levels cmap log_colour computation_mode ...
-        zoom_rect_frac zoom_rect_size app_mode show_x_center show_y_center x_center y_center ...
-        depth_map zoom_rect
-    center = old.center;
-    location = old.location;
-    width = old.width;
-    resolution = old.resolution;
-    depth_levels = old.depth_levels;
-    cmap = old.cmap;
-    log_colour = old.log_colour;
-    computation_mode = old.computation_mode;
-    zoom_rect_frac = old.zoom_rect_frac;
-    zoom_rect_size = old.zoom_rect_size;
-    app_mode = old.app_mode;
-    show_x_center = old.show_x_center;
-    show_y_center = old.show_y_center;
-    x_center = old.x_center;
-    y_center = old.y_center;
-    depth_map = old.depth_map;
-    zoom_rect = old.zoom_rect;
 end

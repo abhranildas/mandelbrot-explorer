@@ -29,7 +29,7 @@ function [x, y] = frame_grid(center, width, resolution, computation_mode)
 %   y  1-by-resolution(2) imaginary parts of the pixel rows, top to bottom,
 %      complex-plane units
 %
-% See also GENERATE_FRAME, COMPLEX_AT_PIXEL, PIXEL_TO_COMPLEX
+% See also GENERATE_FRAME, COMPLEX_AT_PIXEL
 
     if nargin < 4
         computation_mode = 'cpu';

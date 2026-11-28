@@ -2,30 +2,31 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
 % COMPLEX_AT_PIXEL  Complex-plane coordinate of a pixel position in a given frame.
 %   complex_coords = complex_at_pixel(pixel_coords, center, width, resolution)
 %
-%   The pure core of PIXEL_TO_COMPLEX: everything comes in as an argument and nothing
-%   global is read or written. It is the inverse of FRAME_GRID, which GENERATE_FRAME
-%   draws from: pixel (k, j) maps to the grid point of column k and row j. The frame
-%   centre is at pixel (resolution + 1) / 2, the spacing is width / (resolution(1) - 1)
-%   across and height / (resolution(2) - 1) down, with height = width * resolution(2)
-%   / resolution(1), and positions between pixels are interpolated linearly. Pixel
-%   positions are those of imagesc with its default XData and YData, [1 resolution(1)]
-%   and [1 resolution(2)]: pixel k is centred at k, the image spans 0.5 to
-%   resolution + 0.5, and y runs downward, which is what the axes' CurrentPoint gives
+%   Everything comes in as an argument and nothing else is read or written; the explore
+%   callbacks pass the frame on screen from their window's EXPLORER_STATE
+%   (EXPLORE_CLICK, EXPLORE_MOUSE_MOVE). It is the inverse of FRAME_GRID, which
+%   GENERATE_FRAME draws from: pixel (k, j) maps to the grid point of column k and row
+%   j. The frame centre is at pixel (resolution + 1) / 2, the spacing is width /
+%   (resolution(1) - 1) across and height / (resolution(2) - 1) down, with height =
+%   width * resolution(2) / resolution(1), and positions between pixels are interpolated
+%   linearly. Pixel positions are those of imagesc with its default XData and YData, [1
+%   resolution(1)] and [1 resolution(2)]: pixel k is centred at k, the image spans 0.5
+%   to resolution + 0.5, and y runs downward, which is what the axes' CurrentPoint gives
 %   for a click on the frame drawn by SHOW_FRAME. At the frame centre the result is
 %   center exactly; at the other grid points it agrees with FRAME_GRID to within a few
 %   rounding steps at the size of the coordinates, since linspace computes the same
 %   points in a different order (the tests allow 8 * eps(abs(center) + width)). A frame
 %   one pixel wide or tall has no spacing in that direction: FRAME_GRID puts its one
 %   column on the right edge, or its one row on the bottom edge, because linspace
-%   returns its end point when asked for one point, and every position in that
-%   direction maps there. pixel_coords must have exactly two elements, x then y.
-%   Anything else is refused with the error complex_at_pixel:not_two_elements, before
-%   any conversion; that includes the whole 2-by-3 CurrentPoint matrix, whose first two
-%   elements by linear index are both x, which the mouse-move readout once passed
-%   (B2.22). Below a width of 1e-11, center is converted to Advanpix multiprecision
-%   (mp) locally, so the result is an mp value; the offset from the centre stays
-%   double, which is ample for a distance of under one frame width. Without Advanpix,
-%   USE_MULTIPRECISION warns once per session and the result stays double.
+%   returns its end point when asked for one point, and every position in that direction
+%   maps there. pixel_coords must have exactly two elements, x then y. Anything else is
+%   refused with the error complex_at_pixel:not_two_elements, before any conversion;
+%   that includes the whole 2-by-3 CurrentPoint matrix, whose first two elements by
+%   linear index are both x, which the mouse-move readout once passed (B2.22). Below a
+%   width of 1e-11, center is converted to Advanpix multiprecision (mp) locally, so the
+%   result is an mp value; the offset from the centre stays double, which is ample for a
+%   distance of under one frame width. Without Advanpix, USE_MULTIPRECISION warns once
+%   per session and the result stays double.
 %
 % Inputs
 %   pixel_coords  [x y] position in the frame, pixels, as the axes' CurrentPoint(1, 1:2)
@@ -37,7 +38,8 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
 % Output
 %   complex_coords  complex scalar, complex-plane units
 %
-% See also PIXEL_TO_COMPLEX, FRAME_GRID, GENERATE_FRAME, USE_MULTIPRECISION
+% See also FRAME_GRID, GENERATE_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
+%          USE_MULTIPRECISION
 
     if numel(pixel_coords) ~= 2
         error('complex_at_pixel:not_two_elements', ...

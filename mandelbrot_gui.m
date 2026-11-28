@@ -2,14 +2,16 @@ function mandelbrot_gui
 % MANDELBROT_GUI  Mandelbrot set explorer in a figure with a control panel.
 %   mandelbrot_gui
 %
-%   Sets the parameters at the top of the function as globals, builds a hidden black
-%   figure with a row of controls along its bottom edge and the frame's axes above the
-%   row, resolution pixels in size (the layout is below), shows it centred on the screen
-%   and, in 'explore' mode, draws the first frame at initial_width with show_frame,
-%   which makes left and right clicks zoom in and out (explore_click) and keeps the
-%   centre readout current (explore_mouse_move). The figure's WindowStyle is set to
-%   'normal' on the figure itself, so that it keeps its size even when the root default
-%   WindowStyle is 'docked'; the root defaults are left alone.
+%   Sets the parameters at the top of the function in the window's state, a new
+%   EXPLORER_STATE (below), builds a hidden black figure with a row of controls along its
+%   bottom edge and the frame's axes above the row, resolution pixels in size (the layout
+%   is below), shows it centred on the screen and, in 'explore' mode, draws the first
+%   frame at initial_width with show_frame, which makes left and right clicks zoom in and
+%   out (explore_click) and keeps the centre readout current (explore_mouse_move). The
+%   figure's WindowStyle is set to 'normal' on the figure itself, so that it keeps its
+%   size even when the root default WindowStyle is 'docked'; the root defaults are left
+%   alone. Each call opens a window of its own, with a state of its own, so two windows
+%   can be open at once, and neither a click nor a setting in one changes the other.
 %
 %   The controls, and what their nested callbacks below do as written:
 %     Explore / Movie    set_app_mode switches app_mode. Explore turns the two centre
@@ -71,7 +73,7 @@ function mandelbrot_gui
 %                        mandelbrot_gui:frame_exceeds_screen. An entry outside the list,
 %                        which only code can make, is refused with the warning
 %                        mandelbrot_gui:invalid_resolution.
-%     colormap menu      set_color_map sets the escapes' colormap, the figure's 'cmap_name'
+%     colormap menu      set_color_map sets the escapes' colormap, the state's cmap_name
 %                        (below), to the chosen entry, lower-cased, and redraws the frame on
 %                        screen from depth_map without recomputing it. Every draw then
 %                        colours the escapes with ESCAPE_COLORMAP(cmap_name, n), n from
@@ -83,7 +85,7 @@ function mandelbrot_gui
 %     colour levels      enter_color_levels sets depth_levels, how many steps past the
 %                        frame's shallowest escape to keep iterating, to the number typed,
 %                        a positive integer, and redraws the current view.
-%     max depth          enter_max_depth sets the figure's 'max_search_depth', the hard cap
+%     max depth          enter_max_depth sets the state's max_search_depth, the hard cap
 %                        on the search for the frame's shallowest escape (GENERATE_FRAME),
 %                        to the number typed, a positive integer, or to empty, which means
 %                        GENERATE_FRAME's default, and redraws the current view. Every
@@ -91,9 +93,9 @@ function mandelbrot_gui
 %                        starts empty, at the default.
 %     zoom level, movie time (movie mode)
 %                        set_zoom_level and set_movie_time store the number typed, a
-%                        positive number, in the figure's 'zoom_exponent' (the movie's
+%                        positive number, in the state's zoom_exponent (the movie's
 %                        whole zoom, a power of ten: the box sits under the label 'Zoom:'
-%                        and follows the label '10^') and 'movie_seconds' (its length,
+%                        and follows the label '10^') and movie_seconds (its length,
 %                        seconds: the box sits under the label 'Seconds:'), which GO!
 %                        reads. They start at 0.5 and 2: 60 frames, each about 0.981
 %                        times the width of the one before, a zoom of about a quarter of
@@ -142,48 +144,43 @@ function mandelbrot_gui
 % Output
 %   none; the explorer runs in a new figure, and GO! writes movie.mp4, or movie.avi
 %   without MPEG-4
-% Globals
-%   resolution        written: frame size [width height], pixels, [1100 600] at start; the
-%                     resolution menu writes it
-%   center            written: frame centre, complex-plane units; read by GO!, as the
+% State
+%   The window's state is one EXPLORER_STATE, a handle object made at launch and kept as
+%   the figure's application data 'explorer_state', so state.explorer_state
+%   returns it. The nested callbacks below share it through this function's workspace,
+%   and pass it to show_frame, explore_click and explore_mouse_move, which install the
+%   mouse callbacks with it; no global variable is used (O2.2). At launch:
+%   resolution        [1100 600]; the resolution menu writes it
+%   center            -0.840018751752590 + 0.224304941677271i; read by GO!, as the
 %                     default for a movie centre part not typed, and never written by it
-%   location          written: equal to center at start; read on switching to explore mode,
-%                     for the real-part readout
-%   width             written: frame width, complex-plane units, initial_width at start;
-%                     kept on a switch of mode; read by GO!, as the movie's first width
-%   depth_levels      written: how far past the shallowest escape to keep iterating,
-%                     iterations, 50 at start; the colour-levels box writes it
-%   cmap              written: hot(depth_levels), n-by-3 RGB, the escapes' colormap
-%                     (the interior is drawn black); show_frame replaces it on every draw
+%   location          equal to center; read on switching to explore mode, for the
+%                     real-part readout
+%   width             initial_width, 5; kept on a switch of mode; read by GO!, as the
+%                     movie's first width
+%   depth_levels      50; the colour-levels box writes it
+%   cmap              hot(depth_levels), the escapes' colormap (the interior is drawn
+%                     black); show_frame replaces it on every draw, and GO! reads it
 %   depth_map         read by the colormap menu: the frame on screen, which show_frame
 %                     stores
-%   log_colour        written: logical; if true, depths are coloured on a log scale
-%   computation_mode  written: 'cpu' or 'gpu', 'cpu' at start; the GPU checkbox writes it
-%   zoom_rect_frac    written: zoom rectangle as a fraction of the frame, also the zoom
-%                     factor
-%   zoom_rect_size    written: zoom rectangle size [width height], pixels, zoom_rect_frac *
-%                     resolution; the resolution menu updates it
-%   app_mode          written: 'explore' or 'movie'
-%   show_x_center     written: handle of the box showing the real part of location
-%   show_y_center     written: handle of the box showing the imaginary part of location
+%   log_colour        1, a log scale; the Colours buttons write it
+%   computation_mode  'cpu'; the GPU checkbox writes it
+%   max_search_depth  empty, GENERATE_FRAME's default; the max-depth box writes it, and
+%                     every draw here, GO! and explore_click read it
+%   cmap_name         'hot'; the colormap menu writes it, and show_frame reads it
+%   zoom_rect_frac    0.1
+%   zoom_rect_size    zoom_rect_frac * resolution; the resolution menu updates it
+%   app_mode          'explore'; the Explore / Movie buttons write it
+%   frame_axes        the axes above the control row
+%   show_x_center     the box showing the real part of location
+%   show_y_center     the box showing the imaginary part of location
 %   x_center          written on switching to movie mode, by enter_x_callback and by GO!;
-%                     read by GO!: real part of the movie centre, complex-plane units
+%                     read by GO!
 %   y_center          written on switching to movie mode, by enter_y_callback and by GO!;
-%                     read by GO!: imaginary part of the movie centre, complex-plane units
-% Figure application data (setappdata(fig, name, value) on the app's figure)
-%   The settings below live on the app's own figure, not in globals, so that they apply
-%   to this figure only: show_frame and explore_click read them from the figure they
-%   draw in, and a figure without them, one this app did not make, gets the defaults.
-%   cmap_name         name of the escapes' colormap function, char, 'hot' at start; read
-%                     by show_frame
-%   max_search_depth  hard cap on the search for a frame's shallowest escape, step index,
-%                     or empty for GENERATE_FRAME's default, empty at start; read by every
-%                     draw here, by GO! and by explore_click
-%   zoom_exponent     the movie's whole zoom, as a power of ten, from its first frame to
-%                     its last, 0.5 at start; read by GO!
-%   movie_seconds     the movie's length, seconds, 2 at start; read by GO!
+%                     read by GO!
+%   zoom_exponent     0.5; the zoom-level box writes it, and GO! reads it
+%   movie_seconds     2; the movie-time box writes it, and GO! reads it
 %
-% See also GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
+% See also EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
 %          FORMAT_COORDINATE, ESCAPE_COLORMAP, COLOUR_SCALE, MOVIE_WIDTHS, WRITE_MOVIE,
 %          MOVIE_PROFILE
 
@@ -191,34 +188,36 @@ function mandelbrot_gui
     % Mandelbrot set explorer
     % set(0,'DefaultFigureWindowStyle','normal');
 
-    global center location width resolution depth_levels cmap log_colour computation_mode ...
-        zoom_rect_frac zoom_rect_size app_mode show_x_center show_y_center x_center y_center ...
-        depth_map
+    % this window's state, shared by every callback below and every helper they call
+    % (see the header); one per window, so two windows never share a view (O2.2)
+    state = explorer_state();
 
     % overall parameters:
-    resolution = [1100, 600];  % in pixels
-    center = -0.840018751752590 + 0.224304941677271i;  % physical location of frame center
-    location = center;
-    depth_levels = 50;  % adaptive number of depth levels
-    log_colour = 1;  % logarithmic colour map
-    cmap = hot(depth_levels);  % colour map for the escapes; interior is black
+    state.resolution = [1100, 600];  % in pixels
+    state.center = -0.840018751752590 + 0.224304941677271i;  % frame centre
+    state.location = state.center;
+    state.depth_levels = 50;  % adaptive number of depth levels
+    state.log_colour = 1;  % logarithmic colour map
+    state.cmap = hot(state.depth_levels);  % colour map for the escapes; interior is black
     initial_width = 5;  % initial frame width on complex plane
-    app_mode = 'explore';  % 'explore' or 'movie'
-    computation_mode = 'cpu';  % 'cpu' or 'gpu'
-    zoom_rect_frac = .1;  % frame fraction occupied by magnifying rectangle
+    state.app_mode = 'explore';  % 'explore' or 'movie'
+    state.computation_mode = 'cpu';  % 'cpu' or 'gpu'
+    state.zoom_rect_frac = .1;  % frame fraction occupied by magnifying rectangle
     movie_frame_rate = 30;  % GO!'s movie, frames per second
 
     % WindowStyle must come before Position, which cannot be set on a docked figure
     fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Color', 'k', ...
-        'Position', [0, 0, resolution(1), resolution(2)], 'Color', 'k', ...
+        'Position', [0, 0, state.resolution(1), state.resolution(2)], 'Color', 'k', ...
         'MenuBar', 'none', 'NumberTitle', 'off');
     frame_axes = axes(fig, 'Units', 'pixels');  % placed above the control row, below
+    state.frame_axes = frame_axes;  % where show_frame draws, and the clicks are read
+    setappdata(fig, 'explorer_state', state);  % the window's state, kept with it
 
-    % the settings that live on this figure (see the header)
-    setappdata(fig, 'cmap_name', 'hot');
-    setappdata(fig, 'max_search_depth', []);  % empty: generate_frame's default
-    setappdata(fig, 'zoom_exponent', 0.5);  % 10^0.5 in all, first frame to last
-    setappdata(fig, 'movie_seconds', 2);  % 60 frames at 30 fps
+    % the settings the controls below set (see the header)
+    state.cmap_name = 'hot';
+    state.max_search_depth = [];  % empty: generate_frame's default
+    state.zoom_exponent = 0.5;  % 10^0.5 in all, first frame to last
+    state.movie_seconds = 2;  % 60 frames at 30 fps
 
     % The control row, in figure pixels (see the header for the layout). Each control is
     % 20 pixels tall, from 8 up, and each label 19, the height of its text, from 31 up,
@@ -269,6 +268,9 @@ function mandelbrot_gui
     show_y_center = uicontrol(fig, ...
         'Visible', 'on', 'Style', 'text', ...
         'Position', [464, 8, 145, 20]);
+    % the readouts explore_mouse_move writes, through the state
+    state.show_x_center = show_x_center;
+    state.show_y_center = show_y_center;
 
     current_center_text = uicontrol(fig, ...
         'Visible', 'on', 'Style', 'text', 'BackgroundColor', 'black', ...
@@ -307,14 +309,14 @@ function mandelbrot_gui
     % system draws white; a black background hid their text (B2.24)
     zoom_level = uicontrol(fig, ...
         'Style', 'edit', 'Position', [193, 8, 30, 20], ...
-        'String', setting_string(getappdata(fig, 'zoom_exponent')), ...
+        'String', setting_string(state.zoom_exponent), ...
         'TooltipString', ['The movie''s whole zoom, a power of ten: its last frame is ', ...
         '10^value times narrower than its first, which is as wide as the view'], ...
         'Visible', 'off', 'Callback', @set_zoom_level);
 
     movie_time = uicontrol(fig, ...
         'Style', 'edit', 'Position', [227, 8, 30, 20], ...
-        'String', setting_string(getappdata(fig, 'movie_seconds')), ...
+        'String', setting_string(state.movie_seconds), ...
         'TooltipString', sprintf(['The movie''s length in seconds, at %d frames per ', ...
         'second: %g s or more, for at least 2 frames'], movie_frame_rate, ...
         1.5 / movie_frame_rate), ...
@@ -329,7 +331,7 @@ function mandelbrot_gui
         'Style', 'popupmenu', ...
         'Position', [617, 8, 88, 20], ...
         'String', compose('%dx%d', resolution_list), ...
-        'Value', find(ismember(resolution_list, resolution, 'rows')), ...
+        'Value', find(ismember(resolution_list, state.resolution, 'rows')), ...
         'Callback', @set_resolution);
 
     resolution_text = uicontrol(fig, ...
@@ -345,7 +347,7 @@ function mandelbrot_gui
     % pixels for the arrow, 62 (B2.32); it gave 26 to the movie boxes' labels (B2.34)
     color_map = uicontrol(fig, ...
         'Style', 'popup', 'String', cmap_list, ...
-        'Value', find(strcmpi(cmap_list, getappdata(fig, 'cmap_name'))), ...
+        'Value', find(strcmpi(cmap_list, state.cmap_name)), ...
         'Position', [711, 8, 94, 20], ...
         'Callback', @set_color_map);
 
@@ -358,7 +360,7 @@ function mandelbrot_gui
     color_levels = uicontrol(fig, ...
         'Style', 'edit', ...
         'Position', [811, 8, 70, 20], ...
-        'String', setting_string(depth_levels), ...
+        'String', setting_string(state.depth_levels), ...
         'TooltipString', ['Steps past the frame''s shallowest escape to keep iterating, ', ...
         'a positive integer; a point not escaped by then is drawn black, as interior'], ...
         'Callback', @enter_color_levels);
@@ -372,7 +374,7 @@ function mandelbrot_gui
     max_depth_input = uicontrol(fig, ...
         'Style', 'edit', ...
         'Position', [916, 8, 70, 20], ...
-        'String', setting_string(getappdata(fig, 'max_search_depth')), ...
+        'String', setting_string(state.max_search_depth), ...
         'TooltipString', 'Hard cap on the search for the first escape; empty for the default', ...
         'Callback', @enter_max_depth);
 
@@ -386,7 +388,7 @@ function mandelbrot_gui
         'Style', 'checkbox', 'Position', [1054, 8, 44, 20], ...
         'String', 'GPU', 'BackgroundColor', 'Black', ...
         'ForegroundColor', 'white', 'FontWeight', 'bold', ...
-        'Value', double(strcmp(computation_mode, 'gpu')), ...
+        'Value', double(strcmp(state.computation_mode, 'gpu')), ...
         'Visible', 'on', 'Callback', @set_gpu_mode);
     if ~canUseGPU()
         set(gpu_mode, 'Enable', 'off', ...
@@ -404,9 +406,10 @@ function mandelbrot_gui
     % two, and the axes show the frame above the row, centred across, one screen pixel
     % per frame pixel (B2.27).
     row_extent = control_extent();
-    fig.Position(3:4) = [max(resolution(1), row_extent(1)), resolution(2) + row_extent(2)];
-    frame_axes.Position = [floor((fig.Position(3) - resolution(1)) / 2) + 1, ...
-        row_extent(2) + 1, resolution];
+    fig.Position(3:4) = [max(state.resolution(1), row_extent(1)), ...
+        state.resolution(2) + row_extent(2)];
+    frame_axes.Position = [floor((fig.Position(3) - state.resolution(1)) / 2) + 1, ...
+        row_extent(2) + 1, state.resolution];
     frame_axes.Units = 'normalized';
 
     % Initialize the UI.
@@ -446,9 +449,9 @@ function mandelbrot_gui
     fig.Visible = 'on';
 
     % Draw the first frame.
-    if strcmp(app_mode, 'explore')
-        zoom_rect_size = zoom_rect_frac * resolution;
-        width = initial_width;
+    if strcmp(state.app_mode, 'explore')
+        state.zoom_rect_size = state.zoom_rect_frac * state.resolution;
+        state.width = initial_width;
         draw_current_frame()
     end
 
@@ -471,20 +474,20 @@ function mandelbrot_gui
         % Set current data to the selected data set.
         switch get(event.NewValue, 'String')
             case 'Explore'
-                app_mode = 'explore';
+                state.app_mode = 'explore';
                 set_movie_controls(false)
-                show_x_center.String = format_coordinate(real(location), ...
-                    width / max(resolution(1) - 1, 1));
-                zoom_rect_size = zoom_rect_frac * resolution;
+                show_x_center.String = format_coordinate(real(state.location), ...
+                    state.width / max(state.resolution(1) - 1, 1));
+                state.zoom_rect_size = state.zoom_rect_frac * state.resolution;
                 draw_current_frame()  % the same view: width and centre are kept (B2.15)
             case 'Movie'
-                app_mode = 'movie';
+                state.app_mode = 'movie';
                 set_movie_controls(true)
                 % the movie centre starts as the view's, shown in full in the boxes
-                x_center = real(center);
-                y_center = imag(center);
-                set(show_x_center, 'String', format_coordinate(x_center));
-                set(show_y_center, 'String', format_coordinate(y_center));
+                state.x_center = real(state.center);
+                state.y_center = imag(state.center);
+                set(show_x_center, 'String', format_coordinate(state.x_center));
+                set(show_y_center, 'String', format_coordinate(state.y_center));
                 draw_current_frame()
         end
     end
@@ -521,21 +524,21 @@ function mandelbrot_gui
     % or movie.avi without MPEG-4 (B3.2), and print the file's path.
     function go_button_callback(src, event, handles)
         % A part that is missing or not a finite real number falls back to the view's.
-        if ~is_center_part(x_center)
-            x_center = real(center);
+        if ~is_center_part(state.x_center)
+            state.x_center = real(state.center);
         end
-        if ~is_center_part(y_center)
-            y_center = imag(center);
+        if ~is_center_part(state.y_center)
+            state.y_center = imag(state.center);
         end
         % the movie's own centre: the view's center is left alone (B2.28)
-        movie_center = complex(x_center, y_center);
+        movie_center = complex(state.x_center, state.y_center);
         % from the view's width, by the zoom-level and movie-time settings
-        widths = movie_widths(width, getappdata(fig, 'zoom_exponent'), ...
-            getappdata(fig, 'movie_seconds'), movie_frame_rate);
+        widths = movie_widths(state.width, state.zoom_exponent, ...
+            state.movie_seconds, movie_frame_rate);
 
-        render_frame = movie_frame_renderer(widths, movie_center, resolution, ...
-            depth_levels, log_colour, computation_mode, ...
-            getappdata(fig, 'max_search_depth'), cmap);
+        render_frame = movie_frame_renderer(widths, movie_center, state.resolution, ...
+            state.depth_levels, state.log_colour, state.computation_mode, ...
+            state.max_search_depth, state.cmap);
 
         tic
         movie_file = write_movie('movie', movie_frame_rate, numel(widths), render_frame);
@@ -545,68 +548,65 @@ function mandelbrot_gui
 
     % Centre real-part box, movie mode: store the typed value in x_center, if it is valid.
     function enter_x_callback(src, event, handles)
-        x_center = read_center_part(src, x_center, 'real');
+        state.x_center = read_center_part(src, state.x_center, 'real');
     end
 
     % Centre imaginary-part box, movie mode: store the typed value in y_center, if valid.
     function enter_y_callback(src, event, handles)
-        y_center = read_center_part(src, y_center, 'imaginary');
+        state.y_center = read_center_part(src, state.y_center, 'imaginary');
     end
 
     % Colours buttons: set log_colour from the selected button's label, and redraw.
     function set_color_mode(src, event, handles)
         get_color_mode = get(event.NewValue, 'String');
         if strcmp(get_color_mode, 'bright')
-            log_colour = 1;
+            state.log_colour = 1;
         elseif strcmp(get_color_mode, 'smooth')
-            log_colour = 0;
+            state.log_colour = 0;
         end
         draw_current_frame()
     end
 
     % Zoom-level box, movie mode: store the movie's whole zoom, a power of ten, if valid.
     function set_zoom_level(src, event, handles)
-        setappdata(fig, 'zoom_exponent', read_setting(src, ...
-            getappdata(fig, 'zoom_exponent'), @is_positive_number, false, ...
-            'mandelbrot_gui:invalid_zoom_level', ...
-            'the zoom level, a power of ten, must be a finite positive number'));
+        state.zoom_exponent = read_setting(src, state.zoom_exponent, ...
+            @is_positive_number, false, 'mandelbrot_gui:invalid_zoom_level', ...
+            'the zoom level, a power of ten, must be a finite positive number');
     end
 
     % Movie-time box, movie mode: store the movie's length in seconds, if valid: it must
     % give GO! at least 2 frames.
     function set_movie_time(src, event, handles)
-        setappdata(fig, 'movie_seconds', read_setting(src, ...
-            getappdata(fig, 'movie_seconds'), ...
+        state.movie_seconds = read_setting(src, state.movie_seconds, ...
             @(value) is_positive_number(value) && round(value * movie_frame_rate) >= 2, ...
             false, 'mandelbrot_gui:invalid_movie_time', ...
             sprintf(['the movie time, in seconds, must be a finite number giving at ', ...
             'least 2 frames at %d per second, %g s or more'], movie_frame_rate, ...
-            1.5 / movie_frame_rate)));
+            1.5 / movie_frame_rate));
     end
 
     % Colormap menu: set the escapes' colormap from the chosen entry, and recolour.
     function set_color_map(src, event, handles)
         choice = get(src, 'Value');
         if ~(is_positive_integer(choice) && choice <= numel(cmap_list))
-            previous = find(strcmpi(cmap_list, getappdata(fig, 'cmap_name')));
+            previous = find(strcmpi(cmap_list, state.cmap_name));
             set(src, 'Value', previous);
             warning('mandelbrot_gui:invalid_colormap', ...
                 'Ignored menu entry %s: there are %d colormaps; kept %s.', ...
                 mat2str(choice), numel(cmap_list), cmap_list{previous});
             return
         end
-        setappdata(fig, 'cmap_name', lower(cmap_list{choice}));
-        if ~isempty(depth_map)
-            % the same frame, recoloured; show_frame reads cmap_name from the figure
-            set(groot, 'CurrentFigure', fig);
-            show_frame(depth_map)
+        state.cmap_name = lower(cmap_list{choice});
+        if ~isempty(state.depth_map)
+            % the same frame, recoloured; show_frame reads cmap_name from the state
+            show_frame(state, state.depth_map)
         end
     end
 
     % Colour-levels box: set depth_levels to the typed value, if valid, and redraw.
     function enter_color_levels(src, event, handles)
-        [depth_levels, accepted] = read_setting(src, depth_levels, @is_positive_integer, ...
-            false, 'mandelbrot_gui:invalid_color_levels', ...
+        [state.depth_levels, accepted] = read_setting(src, state.depth_levels, ...
+            @is_positive_integer, false, 'mandelbrot_gui:invalid_color_levels', ...
             'the colour levels must be a positive integer, iterations');
         if accepted
             draw_current_frame()
@@ -615,10 +615,10 @@ function mandelbrot_gui
 
     % Max-depth box: set the hard search cap to the typed value, if valid, and redraw.
     function enter_max_depth(src, event, handles)
-        [cap, accepted] = read_setting(src, getappdata(fig, 'max_search_depth'), ...
+        [cap, accepted] = read_setting(src, state.max_search_depth, ...
             @is_positive_integer, true, 'mandelbrot_gui:invalid_max_depth', ...
             'the max depth must be a positive integer, or empty for the default');
-        setappdata(fig, 'max_search_depth', cap);
+        state.max_search_depth = cap;
         if accepted
             draw_current_frame()
         end
@@ -626,45 +626,46 @@ function mandelbrot_gui
 
     % GPU checkbox: compute on the GPU when ticked and a GPU is usable, and redraw.
     function set_gpu_mode(src, event, handles)
-        previous_mode = computation_mode;
+        previous_mode = state.computation_mode;
         if get(src, 'Value') && ~canUseGPU()
             set(src, 'Value', 0);
             warning('mandelbrot_gui:no_gpu', ...
                 'No usable GPU (canUseGPU() is false); staying on the CPU.');
         end
         if get(src, 'Value')
-            computation_mode = 'gpu';
+            state.computation_mode = 'gpu';
         else
-            computation_mode = 'cpu';
+            state.computation_mode = 'cpu';
         end
-        if ~strcmp(computation_mode, previous_mode)
+        if ~strcmp(state.computation_mode, previous_mode)
             draw_current_frame()
         end
     end
 
-    % Every redraw of the current view: generate the frame from the current settings,
-    % with this figure's search cap, and draw it in this figure.
+    % Every redraw of the current view: generate the frame from this window's state,
+    % search cap included, and draw it in this window, whichever figure is current.
     function draw_current_frame()
-        set(groot, 'CurrentFigure', fig);
-        show_frame(generate_frame(width, center, resolution, depth_levels, log_colour, ...
-            computation_mode, [], getappdata(fig, 'max_search_depth')))
+        show_frame(state, generate_frame(state.width, state.center, state.resolution, ...
+            state.depth_levels, state.log_colour, state.computation_mode, [], ...
+            state.max_search_depth))
     end
 
     % Resolution menu: set resolution from the chosen entry, refit the figure, and redraw.
     function set_resolution(src, event, handles)
         choice = get(src, 'Value');
         if ~(is_positive_integer(choice) && choice <= size(resolution_list, 1))
-            previous = find(ismember(resolution_list, resolution, 'rows'));
+            previous = find(ismember(resolution_list, state.resolution, 'rows'));
             if ~isempty(previous)
                 set(src, 'Value', previous);
             end
             warning('mandelbrot_gui:invalid_resolution', ...
                 'Ignored menu entry %s: there are %d resolutions; kept %dx%d.', ...
-                mat2str(choice), size(resolution_list, 1), resolution(1), resolution(2));
+                mat2str(choice), size(resolution_list, 1), state.resolution(1), ...
+                state.resolution(2));
             return
         end
-        resolution = resolution_list(choice, :);
-        zoom_rect_size = zoom_rect_frac * resolution;
+        state.resolution = resolution_list(choice, :);
+        state.zoom_rect_size = state.zoom_rect_frac * state.resolution;
         fit_figure_to_frame()
         draw_current_frame()  % the same centre and width, at the new resolution
     end
@@ -695,7 +696,7 @@ function mandelbrot_gui
         screen = screen_work_area();
         % the largest frame that fits, above the row, inside the borders
         room = screen(3:4) - border_low - border_high - [0, row(2)];
-        shown = round(min([1, room ./ resolution]) * resolution);
+        shown = round(min([1, room ./ state.resolution]) * state.resolution);
         figure_size = [max(shown(1), row(1)), shown(2) + row(2)];
         corner = [window(1), window(2) + window(4) - figure_size(2)];  % same top-left
         lowest = screen(1:2) + border_low;
@@ -707,11 +708,11 @@ function mandelbrot_gui
         frame_axes.Position = [floor((figure_size(1) - shown(1)) / 2), row(2), shown] ...
             ./ [figure_size, figure_size];
         fig.Units = 'normalized';
-        if any(shown < resolution)
+        if any(shown < state.resolution)
             warning('mandelbrot_gui:frame_exceeds_screen', ...
                 ['The %dx%d frame does not fit on the screen: it is computed at %dx%d ', ...
-                'and shown scaled down to %dx%d.'], resolution(1), resolution(2), ...
-                resolution(1), resolution(2), shown(1), shown(2));
+                'and shown scaled down to %dx%d.'], state.resolution(1), state.resolution(2), ...
+                state.resolution(1), state.resolution(2), shown(1), shown(2));
         end
     end
 

@@ -53,7 +53,7 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %              them from the shallowest escapes: SHOW_FRAME and DEPTH_TO_RGB draw them
 %              in their own colour, black.
 %
-% See also FRAME_GRID, ESCAPE_DEPTH, PIXEL_TO_COMPLEX, SHOW_FRAME, USE_MULTIPRECISION
+% See also FRAME_GRID, ESCAPE_DEPTH, COMPLEX_AT_PIXEL, SHOW_FRAME, USE_MULTIPRECISION
 
     if nargin < 7 || isempty(min_depth)
         min_depth = 0;

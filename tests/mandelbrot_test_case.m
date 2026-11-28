@@ -50,8 +50,9 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
         %   nothing. Its arithmetic is double, so it shows which class each value has and
         %   which branch the code takes, not anything about Advanpix's precision. The
         %   class is written to a temporary folder put on the path; both are removed,
-        %   and the class cleared, when the test ends. Call it before setting any global
-        %   that may come to hold an mp value, so that the global is restored first. If
+        %   and the class cleared, when the test ends. Call it before making any figure
+        %   or EXPLORER_STATE that may come to hold an mp value, so that the figure is
+        %   closed, and the value released, before the class is cleared. If
         %   which('mp') already finds a class, real Advanpix is installed and must not be
         %   shadowed, so the test is filtered by assumption instead.
         %

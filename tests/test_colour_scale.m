@@ -85,18 +85,16 @@ classdef test_colour_scale < mandelbrot_test_case
 
         function screen_matches_movie_frame(test_case)
             % show_frame's frame, read back from the screen, is depth_to_rgb's movie frame
-            global app_mode cmap depth_map zoom_rect
-            old = {app_mode, cmap, depth_map, zoom_rect};
-            test_case.addTeardown(@restore_show_frame_globals, old);
-            app_mode = 'movie';  % no callbacks, no zoom rectangle
+            state = explorer_state();
+            state.app_mode = 'movie';  % no callbacks, no zoom rectangle
             for log_colour = [false, true]
                 frame = generate_frame(3, -0.5, [60, 40], 50, log_colour, 'cpu');
                 [rows, cols] = size(frame);
                 fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Units', ...
                     'pixels', 'Position', [0, 0, 6 * cols, 6 * rows]);
                 test_case.addTeardown(@close, fig);
-                axes(fig, 'Position', [0, 0, 1, 1]);
-                show_frame(frame);
+                state.frame_axes = axes(fig, 'Position', [0, 0, 1, 1]);
+                show_frame(state, frame);
                 shot = getframe(fig.CurrentAxes);
                 y = round(((1:rows) - 0.5) / rows * size(shot.cdata, 1) + 0.5);
                 x = round(((1:cols) - 0.5) / cols * size(shot.cdata, 2) + 0.5);
@@ -107,10 +105,4 @@ classdef test_colour_scale < mandelbrot_test_case
             end
         end
     end
-end
-
-function restore_show_frame_globals(old)
-% RESTORE_SHOW_FRAME_GLOBALS  Put back the globals show_frame reads or writes.
-    global app_mode cmap depth_map zoom_rect
-    [app_mode, cmap, depth_map, zoom_rect] = old{:};
 end

@@ -2,9 +2,9 @@ function use_mp = use_multiprecision(width)
 % USE_MULTIPRECISION  Whether a frame this narrow is computed in Advanpix multiprecision.
 %   use_mp = use_multiprecision(width)
 %
-%   Below a width of 1e-11, GENERATE_FRAME and COMPLEX_AT_PIXEL (and so
-%   PIXEL_TO_COMPLEX) compute in mp, the class of the Advanpix Multiprecision Computing
-%   Toolbox, a commercial toolbox that is not part of MATLAB, and EXPLORE_CLICK keeps
+%   Below a width of 1e-11, GENERATE_FRAME and COMPLEX_AT_PIXEL compute in mp, the
+%   class of the Advanpix Multiprecision Computing Toolbox, a commercial toolbox that is
+%   not part of MATLAB, and EXPLORE_CLICK keeps
 %   an mp centre only while the width is below it. This is the one place that decides
 %   whether they do: true when width is below 1e-11 and mp is on the path, false
 %   otherwise. mp counts as installed when which('mp') finds it, which covers a classdef
@@ -25,7 +25,7 @@ function use_mp = use_multiprecision(width)
 % Output
 %   use_mp  logical scalar; true to compute the frame in mp
 %
-% See also GENERATE_FRAME, COMPLEX_AT_PIXEL, PIXEL_TO_COMPLEX, EXPLORE_CLICK
+% See also GENERATE_FRAME, COMPLEX_AT_PIXEL, EXPLORE_CLICK
 
     persistent warned
     use_mp = false;

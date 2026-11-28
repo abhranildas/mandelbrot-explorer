@@ -16,7 +16,7 @@ function coordinate_text = format_coordinate(value, spacing)
 %   back with str2double as the same double; the movie centre boxes use this.
 %
 %   A value that is not a double, such as an mp number from the Advanpix Multiprecision
-%   Toolbox (which PIXEL_TO_COMPLEX returns below a width of 1e-11 when it is
+%   Toolbox (which COMPLEX_AT_PIXEL returns below a width of 1e-11 when it is
 %   installed), is written with num2str and a count of significant digits, which the
 %   mp class overloads; its precision then follows the pixel spacing alone, since mp
 %   carries more digits than double. This path has not been run, as mp is not installed
@@ -29,7 +29,7 @@ function coordinate_text = format_coordinate(value, spacing)
 % Output
 %   coordinate_text  char row vector
 %
-% See also EXPLORE_MOUSE_MOVE, MANDELBROT_GUI, PIXEL_TO_COMPLEX
+% See also EXPLORE_MOUSE_MOVE, MANDELBROT_GUI, COMPLEX_AT_PIXEL
 
     if nargin < 2 || ~(double(spacing) > 0 && isfinite(double(spacing)))
         if isa(value, 'double')

@@ -1,0 +1,84 @@
+classdef explorer_state < handle
+% EXPLORER_STATE  The state of one explorer window: its view, its settings, what it shows.
+%   state = explorer_state()
+%
+%   One handle object per window, made by MANDELBROT_GUI when it builds its figure and
+%   kept there as the figure's application data 'explorer_state', so that
+%   getappdata(fig, 'explorer_state') returns it. The GUI's nested callbacks share it
+%   through the GUI's workspace, and SHOW_FRAME, EXPLORE_CLICK and EXPLORE_MOUSE_MOVE
+%   take it as an argument, so every one of them reads and writes the same object, and
+%   a change made through it is seen by all of them at once. Two windows have two
+%   objects, so nothing one window does reaches the other, and nothing outlives the
+%   window or carries over to the next launch. A state made here holds the defaults
+%   below, empty where no default is given; MANDELBROT_GUI sets every property it uses
+%   at launch, and a test may build a state of its own for a figure the GUI did not
+%   make.
+%
+%   Before O2.2 these were global variables shared by every window, and cmap_name,
+%   max_search_depth, zoom_exponent and movie_seconds were the figure's application
+%   data (B2.13).
+%
+% Properties
+%   The view
+%   center            frame centre, complex scalar, complex-plane units; double, or
+%                     Advanpix mp after a click on a frame narrower than 1e-11 (B3.1)
+%   width             frame width, complex-plane units
+%   resolution        frame size [width height], pixels
+%   depth_levels      how far past the frame's shallowest escape to keep iterating,
+%                     iterations
+%   log_colour        logical; if true, depths are log(depth + 1), coloured on a log scale
+%   computation_mode  'cpu' (default) or 'gpu'
+%   max_search_depth  hard cap on the search for the frame's shallowest escape, step
+%                     index, or empty (default) for GENERATE_FRAME's default
+%   cmap_name         name of the escapes' colormap function, char, 'hot' by default
+%   zoom_rect_frac    zoom rectangle as a fraction of the frame, also the zoom factor
+%   zoom_rect_size    zoom rectangle size [width height], pixels, zoom_rect_frac *
+%                     resolution
+%   app_mode          'explore' (default) or 'movie'
+%   What the window shows, written by SHOW_FRAME and EXPLORE_MOUSE_MOVE
+%   depth_map         the frame on screen: escape depths, iterations (or log(depth + 1)
+%                     if log_colour), NaN for the interior; empty before the first draw
+%   cmap              the colormap installed for the escapes, n-by-3 RGB
+%   zoom_rect         handle of the zoom rectangle, a rectangle object, explore mode
+%                     only; in movie mode the deleted handle of the last one, or empty
+%   location          complex-plane coordinate under the pointer, complex scalar
+%   The window's graphics, set when it is built
+%   frame_axes        handle of the axes the frame is drawn in
+%   show_x_center     handle of the box showing the real part of location, or empty
+%                     (default) for none
+%   show_y_center     handle of the box showing the imaginary part of location, or
+%                     empty (default) for none
+%   The movie, read by GO!
+%   x_center          real part of the movie centre, complex-plane units
+%   y_center          imaginary part of the movie centre, complex-plane units
+%   zoom_exponent     the movie's whole zoom, from its first frame to its last, as a
+%                     power of ten
+%   movie_seconds     the movie's length, seconds
+%
+% See also MANDELBROT_GUI, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE, GENERATE_FRAME
+
+    properties
+        center
+        width
+        resolution
+        depth_levels
+        log_colour
+        computation_mode = 'cpu'
+        max_search_depth = []
+        cmap_name = 'hot'
+        zoom_rect_frac
+        zoom_rect_size
+        app_mode = 'explore'
+        depth_map = []
+        cmap
+        zoom_rect = []
+        location
+        frame_axes
+        show_x_center = []
+        show_y_center = []
+        x_center
+        y_center
+        zoom_exponent
+        movie_seconds
+    end
+end
