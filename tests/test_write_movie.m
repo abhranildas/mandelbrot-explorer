@@ -1,18 +1,30 @@
 classdef test_write_movie < mandelbrot_test_case
-% TEST_WRITE_MOVIE  Tests for WRITE_MOVIE and MOVIE_CHUNKS, the movie written in blocks.
+% TEST_WRITE_MOVIE  Tests for WRITE_MOVIE, MOVIE_CHUNKS and MOVIE_PROFILE, the movie file.
 %   results = runtests('tests/test_write_movie.m')
 %
 %   MOVIE_CHUNKS must cut frames 1 to n_frames into consecutive blocks of at most
 %   chunk_size frames, every frame in exactly one block, in order. WRITE_MOVIE must write
 %   every frame once, in order, across blocks, whatever the block size, including a short
 %   last block, and give the same movie for any block size; and it must close the file
-%   when a frame fails, leaving the blocks written before it (B2.29). Its movies are
-%   small synthetic ones, 64 by 48 pixels, made of builtins only, so the frames need no
-%   repo function on the parfor workers; they are written in a temporary folder. Their
-%   parfor loops open a parallel pool if there is none, and the class closes that pool
-%   again when it ends.
+%   when a frame fails, leaving the blocks written before it (B2.29). Each of those three
+%   movie tests runs twice: with the profile WRITE_MOVIE chooses on this machine, MPEG-4
+%   where VideoWriter has it, and with Motion JPEG AVI, the fallback where it has not
+%   (B3.2), so both are tested here whatever the platform; each checks that WRITE_MOVIE
+%   returns the full path of the file it wrote, with that profile's extension.
+%   MOVIE_PROFILE must choose MPEG-4 when it is among the profiles, and Motion JPEG AVI
+%   with the warning movie_profile:no_mpeg4 when it is not. The movies are small
+%   synthetic ones, 64 by 48 pixels, made of builtins only, so the frames need no repo
+%   function on the parfor workers; they are written in a temporary folder. Their parfor
+%   loops open a parallel pool if there is none, and the class closes that pool again
+%   when it ends.
 %
-% See also WRITE_MOVIE, MOVIE_CHUNKS, TEST_MANDELBROT_GUI, MANDELBROT_TEST_CASE
+% See also WRITE_MOVIE, MOVIE_CHUNKS, MOVIE_PROFILE, TEST_MANDELBROT_GUI,
+%          MANDELBROT_TEST_CASE
+
+    properties (TestParameter)
+        % '' leaves the choice to WRITE_MOVIE (MOVIE_PROFILE); the other names it
+        profile = struct('chosen', '', 'avi', 'Motion JPEG AVI');
+    end
 
     methods (TestClassSetup)
         function close_any_pool_this_class_opens(test_case)
@@ -49,54 +61,91 @@ classdef test_write_movie < mandelbrot_test_case
             end
         end
 
-        function frames_are_written_in_order_across_blocks(test_case)
-            needs_mpeg4(test_case);
+        function frames_are_written_in_order_across_blocks(test_case, profile)
+            extension = in_temporary_folder(test_case, profile);
             % frame k is flat grey, level 20 * k, so its decoded mean names it
             render_frame = @(k) repmat(uint8(20 * k), 48, 64, 3);
             for chunk_size = {3, []}  % blocks of 3, 3, 3 and 1; and the default
-                write_movie('ordered', 30, 10, render_frame, chunk_size{1});
-                movie = read(VideoReader('ordered.mp4'));
+                file = write_movie('ordered', 30, 10, render_frame, chunk_size{1}, profile);
                 label = sprintf('chunk size %s', mat2str(chunk_size{1}));
+                test_case.verifyEqual(file, fullfile(pwd, ['ordered', extension]), label);
+                movie = read(VideoReader(file));
                 test_case.assertSize(movie, [48, 64, 3, 10], label);
                 levels = squeeze(mean(double(movie), [1, 2, 3]))' / 20;
                 test_case.verifyEqual(round(levels), 1:10, label);
                 test_case.verifyLessThan(abs(levels - (1:10)), 0.1, label);
-                delete('ordered.mp4');
+                delete(file);
             end
         end
 
-        function block_size_does_not_change_the_movie(test_case)
-            needs_mpeg4(test_case);
+        function block_size_does_not_change_the_movie(test_case, profile)
+            in_temporary_folder(test_case, profile);
             % a pattern that moves from frame to frame, so the encoder has work to do
             render_frame = @(k) repmat(uint8(mod((1:48)' + 2 * (1:64) + 7 * k, 256)), ...
                 1, 1, 3);
-            write_movie('blocks', 30, 10, render_frame, 3);
-            write_movie('whole', 30, 10, render_frame, 10);
-            in_blocks = read(VideoReader('blocks.mp4'));
-            whole = read(VideoReader('whole.mp4'));
+            in_blocks = read(VideoReader(write_movie('blocks', 30, 10, render_frame, 3, ...
+                profile)));
+            whole = read(VideoReader(write_movie('whole', 30, 10, render_frame, 10, profile)));
             test_case.verifySize(in_blocks, [48, 64, 3, 10], 'frames written in blocks');
             test_case.verifyEqual(in_blocks, whole, ...
                 'blocks of 3 decode exactly as one block of all 10');
         end
 
-        function a_failed_frame_closes_the_file(test_case)
-            needs_mpeg4(test_case);
+        function a_failed_frame_closes_the_file(test_case, profile)
+            file = ['failed', in_temporary_folder(test_case, profile)];
             % frame 5 has 4 colour planes, which IM2FRAME refuses
             render_frame = @(k) repmat(uint8(20 * k), 48, 64, 3 + (k == 5));
-            test_case.verifyError(@() write_movie('failed', 30, 10, render_frame, 3), ...
-                ?MException, 'a bad frame 5 stops the movie');
-            test_case.verifyEqual(VideoReader('failed.mp4').NumFrames, 3, ...
+            test_case.verifyError(@() write_movie('failed', 30, 10, render_frame, 3, ...
+                profile), ?MException, 'a bad frame 5 stops the movie');
+            test_case.verifyEqual(VideoReader(file).NumFrames, 3, ...
                 'the file is closed, with the first block, frames 1 to 3');
-            delete('failed.mp4');
-            test_case.verifyFalse(isfile('failed.mp4'), 'the closed file can be deleted');
+            delete(file);
+            test_case.verifyFalse(isfile(file), 'the closed file can be deleted');
+        end
+
+        function profile_is_mpeg4_where_available(test_case)
+            for available = {{'Motion JPEG AVI', 'MPEG-4', 'Uncompressed AVI'}, {'MPEG-4'}}
+                label = strjoin(available{1}, ', ');
+                chosen = test_case.verifyWarningFree(@() movie_profile(available{1}), label);
+                test_case.verifyEqual(chosen, 'MPEG-4', label);
+            end
+        end
+
+        function profile_falls_back_to_avi_with_a_warning(test_case)
+            % as on Linux (B3.2), and with no profiles at all
+            for available = {{'Archival', 'Motion JPEG AVI', 'Uncompressed AVI'}, {}}
+                label = strjoin(available{1}, ', ');
+                chosen = test_case.verifyWarning(@() movie_profile(available{1}), ...
+                    'movie_profile:no_mpeg4', label);
+                test_case.verifyEqual(chosen, 'Motion JPEG AVI', label);
+            end
+        end
+
+        function profile_follows_this_machine(test_case)
+            has_mpeg4 = any(strcmp({VideoWriter.getProfiles().Name}, 'MPEG-4'));
+            test_case.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
+                'movie_profile:no_mpeg4'));
+            expected = {'Motion JPEG AVI', 'MPEG-4'};
+            test_case.verifyEqual(movie_profile(), expected{1 + has_mpeg4}, ...
+                'MPEG-4 exactly when VideoWriter.getProfiles() lists it');
         end
     end
 end
 
-function needs_mpeg4(test_case)
-% NEEDS_MPEG4  Skip the test where VideoWriter has no MPEG-4 profile, and write its movies
-%   in a temporary folder that is deleted afterwards.
-    test_case.assumeTrue(any(strcmp({VideoWriter.getProfiles().Name}, 'MPEG-4')), ...
-        'no MPEG-4 profile for VideoWriter here (B3.2)');
+function extension = in_temporary_folder(test_case, profile)
+% IN_TEMPORARY_FOLDER  Write the test's movies in a temporary folder that is deleted
+%   afterwards, and return the extension WRITE_MOVIE gives a file name with profile:
+%   '.avi', or with '' (its own choice) '.mp4' where VideoWriter has MPEG-4 and '.avi',
+%   with its fallback warning silenced, where it has not.
     test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+    if isempty(profile)
+        if any(strcmp({VideoWriter.getProfiles().Name}, 'MPEG-4'))
+            extension = '.mp4';
+            return
+        end
+        % the fallback's warning is tested by profile_falls_back_to_avi_with_a_warning
+        test_case.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
+            'movie_profile:no_mpeg4'));
+    end
+    extension = '.avi';
 end

@@ -43,8 +43,11 @@ function mandelbrot_gui
 %                        WRITE_MOVIE renders them in parfor loops and writes them to
 %                        movie.mp4 in the current folder at 30 frames per second, a block
 %                        of frames at a time, so a long movie never has to fit in memory
-%                        whole (B2.29). Without the Parallel Computing Toolbox the parfor
-%                        loops still run, one frame after another in the client.
+%                        whole (B2.29). Where VideoWriter has no MPEG-4 profile, as on
+%                        Linux, it writes movie.avi instead, Motion JPEG, with a warning
+%                        (MOVIE_PROFILE, B3.2); GO! prints the full path of the file it
+%                        wrote. Without the Parallel Computing Toolbox the parfor loops
+%                        still run, one frame after another in the client.
 %     Colours            set_color_mode sets log_colour from the selected button, 1 (log
 %                        scale) for bright and 0 for smooth, and redraws the current
 %                        frame.
@@ -137,7 +140,8 @@ function mandelbrot_gui
 % Inputs
 %   none
 % Output
-%   none; the explorer runs in a new figure, and GO! writes movie.mp4
+%   none; the explorer runs in a new figure, and GO! writes movie.mp4, or movie.avi
+%   without MPEG-4
 % Globals
 %   resolution        written: frame size [width height], pixels, [1100 600] at start; the
 %                     resolution menu writes it
@@ -180,7 +184,8 @@ function mandelbrot_gui
 %   movie_seconds     the movie's length, seconds, 2 at start; read by GO!
 %
 % See also MANDELBROT, GENERATE_FRAME, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
-%          FORMAT_COORDINATE, ESCAPE_COLORMAP, COLOUR_SCALE, MOVIE_WIDTHS, WRITE_MOVIE
+%          FORMAT_COORDINATE, ESCAPE_COLORMAP, COLOUR_SCALE, MOVIE_WIDTHS, WRITE_MOVIE,
+%          MOVIE_PROFILE
 
     %%% Turn off default figure menu properties %%%
     % Mandelbrot set explorer
@@ -392,7 +397,7 @@ function mandelbrot_gui
         'Visible', 'off', 'Style', 'pushbutton', ...
         'Position', [1008, 8, 40, 42], 'String', 'GO!', ...
         'TooltipString', ['Render the zoom movie and write it to movie.mp4 in the ', ...
-        'current folder'], ...
+        'current folder (movie.avi where MPEG-4 is not available)'], ...
         'Callback', @go_button_callback);
 
     % The figure is the frame with the control row below it, as wide as the wider of the
@@ -514,7 +519,8 @@ function mandelbrot_gui
         end
     end
 
-    % GO! button: render the zoom movie towards the movie centre and write movie.mp4.
+    % GO! button: render the zoom movie towards the movie centre and write movie.mp4,
+    % or movie.avi without MPEG-4 (B3.2), and print the file's path.
     function go_button_callback(src, event, handles)
         % A part that is missing or not a finite real number falls back to the view's.
         if ~is_center_part(x_center)
@@ -534,8 +540,9 @@ function mandelbrot_gui
             getappdata(fig, 'max_search_depth'), cmap);
 
         tic
-        write_movie('movie', movie_frame_rate, numel(widths), render_frame);  % B2.29
+        movie_file = write_movie('movie', movie_frame_rate, numel(widths), render_frame);
         toc;
+        fprintf('Movie written to %s\n', movie_file);  % .mp4, or .avi without MPEG-4
     end
 
     % Centre real-part box, movie mode: store the typed value in x_center, if it is valid.

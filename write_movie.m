@@ -1,17 +1,23 @@
-function write_movie(file_name, frame_rate, n_frames, render_frame, chunk_size)
-% WRITE_MOVIE  Render a movie's frames in parallel and write them to an MPEG-4 file in blocks.
-%   write_movie(file_name, frame_rate, n_frames, render_frame)
-%   write_movie(file_name, frame_rate, n_frames, render_frame, chunk_size)
+function file_path = write_movie(file_name, frame_rate, n_frames, render_frame, ...
+    chunk_size, profile)
+% WRITE_MOVIE  Render a movie's frames in parallel and write them to a video file in blocks.
+%   file_path = write_movie(file_name, frame_rate, n_frames, render_frame)
+%   file_path = write_movie(file_name, frame_rate, n_frames, render_frame, chunk_size)
+%   file_path = write_movie(file_name, frame_rate, n_frames, render_frame, chunk_size, ...
+%       profile)
 %
-%   Opens a VideoWriter for file_name with the 'MPEG-4' profile at frame_rate frames per
-%   second, then renders frames 1 to n_frames, render_frame(k) for frame k, and writes
-%   them to the file in that order. The frames are rendered in blocks of chunk_size
-%   consecutive frames (MOVIE_CHUNKS), each block in a parfor loop, and each block is
-%   written before the next is rendered, so at most one block of frames is held in
-%   memory, not the whole movie (B2.29). The file is the same as from rendering every
-%   frame first and writing them all at once: the same frames, in the same order, to the
-%   same encoder. The writer is closed when write_movie returns, and also when it stops
-%   on an error, which then leaves a playable file holding the blocks written before it.
+%   Opens a VideoWriter for file_name with the profile MOVIE_PROFILE chooses, 'MPEG-4'
+%   where VideoWriter has it and 'Motion JPEG AVI', with a warning, where it has not, as
+%   on Linux (B3.2), at frame_rate frames per second, then renders frames 1 to n_frames,
+%   render_frame(k) for frame k, and writes them to the file in that order. VideoWriter
+%   adds the profile's extension, so the file is movie.mp4 or movie.avi for 'movie', and
+%   file_path says which. The frames are rendered in blocks of chunk_size consecutive
+%   frames (MOVIE_CHUNKS), each block in a parfor loop, and each block is written before
+%   the next is rendered, so at most one block of frames is held in memory, not the whole
+%   movie (B2.29). The file is the same as from rendering every frame first and writing
+%   them all at once: the same frames, in the same order, to the same encoder. The
+%   writer is closed when write_movie returns, and also when it stops on an error, which
+%   then leaves a playable file holding the blocks written before it.
 %
 %   The default chunk_size is 4 frames per worker of the parallel pool that the parfor
 %   loops use (GCP, which starts one where parfor would), so that every worker has
@@ -20,25 +26,32 @@ function write_movie(file_name, frame_rate, n_frames, render_frame, chunk_size)
 %   after another in the client, and the default is 4 frames.
 %
 % Inputs
-%   file_name     movie file name, char, passed to VideoWriter: 'movie' writes movie.mp4
-%                 in the current folder
+%   file_name     movie file name without an extension, char, passed to VideoWriter,
+%                 which adds the profile's: 'movie' writes movie.mp4 in the current
+%                 folder, or movie.avi without MPEG-4
 %   frame_rate    frames per second
 %   n_frames      number of frames, positive integer
 %   render_frame  function handle, k -> the image of frame k, an RGB array as IM2FRAME
 %                 takes it (height-by-width-by-3, uint8 or double in [0, 1]); called on
 %                 the parfor workers, so it must not rely on globals or figures there
 %   chunk_size    optional: most frames rendered and held at once, positive integer
+%   profile       optional: VideoWriter profile name, char; empty or omitted for
+%                 MOVIE_PROFILE's choice
 % Output
-%   none; the movie is written to file_name
+%   file_path     full path of the file written, char, extension included
 %
-% See also MOVIE_CHUNKS, MOVIE_WIDTHS, MANDELBROT_GUI, MANDELBROT, VIDEOWRITER
+% See also MOVIE_PROFILE, MOVIE_CHUNKS, MOVIE_WIDTHS, MANDELBROT_GUI, MANDELBROT, VIDEOWRITER
 
     if nargin < 5 || isempty(chunk_size)
         chunk_size = 4 * pool_workers();
     end
     bounds = movie_chunks(n_frames, chunk_size);
 
-    video = VideoWriter(file_name, 'MPEG-4');
+    if nargin < 6 || isempty(profile)
+        profile = movie_profile();  % MPEG-4, or Motion JPEG AVI with a warning (B3.2)
+    end
+    video = VideoWriter(file_name, profile);
+    file_path = fullfile(video.Path, video.Filename);
     video.FrameRate = frame_rate;
     open(video);
     closer = onCleanup(@() close(video));  % on return and on error alike

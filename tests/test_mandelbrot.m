@@ -12,7 +12,8 @@ classdef test_mandelbrot < mandelbrot_test_case
 %   and leave every root graphics default as it found it (B2.21). Every global the script
 %   writes is restored, every figure it opened is closed, and the root defaults are put
 %   back, when the test ends. Movie mode is not run: it would open a parallel pool for
-%   its parfor loop and write movie.mp4 to the current folder.
+%   its parfor loop and write movie.mp4, or movie.avi without MPEG-4, to the current
+%   folder.
 %
 % See also MANDELBROT, GENERATE_FRAME, SHOW_FRAME, MANDELBROT_TEST_CASE
 

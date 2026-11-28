@@ -13,17 +13,18 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   clicking it. Every global the GUI writes is restored, and every figure the launch
 %   opened is closed, when each test ends. GO! is pressed by one test only, for the
 %   shortest movie, 2 frames, with a temporary folder as the current folder, since it
-%   writes movie.mp4 there; its parfor loop opens a parallel pool if there is none, and
-%   the test closes that pool again. That test checks that GO! leaves the view alone
-%   and that the movie is centred on the typed centre; the frame widths GO! takes from
-%   the zoom level and movie time are tested by TEST_MOVIE_WIDTHS, and its writing in
-%   blocks by TEST_WRITE_MOVIE. The
-%   GPU checkbox's tick is tested only where canUseGPU() is true; its disabled state is
-%   tested everywhere, by putting a temporary canUseGPU that returns false first on the
-%   path. Whether the screen can hold a resolution menu entry's frame one pixel per pixel
-%   depends on the screen, so for each entry the test accepts either a 1:1 frame with no
-%   warning or a scaled-down one with mandelbrot_gui:frame_exceeds_screen, and checks
-%   the layout either way.
+%   writes movie.mp4 there, or movie.avi where VideoWriter has no MPEG-4 (B3.2); its
+%   parfor loop opens a parallel pool if there is none, and the test closes that pool
+%   again. That test checks that GO! leaves the view alone, that it writes the one file
+%   its profile names and prints that file's path, and that the movie is centred on the
+%   typed centre; the frame widths GO! takes from the zoom level and movie time are
+%   tested by TEST_MOVIE_WIDTHS, and its writing in blocks, with either profile, by
+%   TEST_WRITE_MOVIE. The GPU checkbox's tick is tested only where canUseGPU() is true;
+%   its disabled state is tested everywhere, by putting a temporary canUseGPU that
+%   returns false first on the path. Whether the screen can hold a resolution menu
+%   entry's frame one pixel per pixel depends on the screen, so for each entry the test
+%   accepts either a 1:1 frame with no warning or a scaled-down one with
+%   mandelbrot_gui:frame_exceeds_screen, and checks the layout either way.
 %
 % See also MANDELBROT_GUI, GENERATE_FRAME, SHOW_FRAME, TEST_MOVIE_WIDTHS, TEST_WRITE_MOVIE,
 %          MANDELBROT_TEST_CASE
@@ -245,7 +246,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % what each tooltip must mention
             expected = {'set_zoom_level', {'zoom', 'power of ten', '10^value', 'view'};
                 'set_movie_time', {'length in seconds', '30 frames per second', '0.05 s'};
-                'go_button_callback', {'movie.mp4', 'current folder'};
+                'go_button_callback', {'movie.mp4', 'current folder', 'movie.avi'};
                 'enter_color_levels', {'shallowest escape', 'positive integer'};
                 'enter_max_depth', {'Hard cap'}};
             for row = expected'
@@ -399,10 +400,15 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % centre, width and frame as they were, in Movie and back in Explore (B2.28)
             global center width cmap resolution depth_levels log_colour computation_mode ...
                 show_x_center show_y_center
-            test_case.assumeTrue(any(strcmp({VideoWriter.getProfiles().Name}, 'MPEG-4')), ...
-                'no MPEG-4 profile for VideoWriter here (B3.2)');
-            % GO! writes movie.mp4 to the current folder: make that a temporary one
+            % GO! writes movie.mp4, or movie.avi without MPEG-4 with a warning (B3.2), to
+            % the current folder: make that a temporary one
             test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            if any(strcmp({VideoWriter.getProfiles().Name}, 'MPEG-4'))
+                [movie_name, go_warning] = deal('movie.mp4', '');
+            else
+                [movie_name, go_warning] = deal('movie.avi', 'movie_profile:no_mpeg4');
+            end
+            movie_file = fullfile(pwd, movie_name);
             opens_pool = ~isempty(ver('parallel')) && isempty(gcp('nocreate'));
             fig = start_gui(test_case);
             if opens_pool  % GO!'s parfor opens a pool: close it again
@@ -419,7 +425,13 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             view_frame = drawn_frame(test_case, fig);
             view_cmap = cmap;
 
-            fire(test_case, fig, find_control(fig, 'go_button_callback'), '');
+            printed = fire_capturing_output(test_case, fig, ...
+                find_control(fig, 'go_button_callback'), go_warning);
+            test_case.verifySubstring(printed, sprintf('Movie written to %s', movie_file), ...
+                'GO! prints the path of the file it wrote');
+            written = dir('movie.*');
+            test_case.verifyEqual({written.name}, {movie_name}, ...
+                'GO! writes one file, named by its profile');
             test_case.verifyEqual(center, view_center, 'GO!: centre kept');
             test_case.verifyEqual(width, view_width, 'GO!: width kept');
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
@@ -433,10 +445,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'Explore after GO!: the same frame');
 
             % the movie's first frame is centred on the typed centre, not the view's;
-            % MPEG-4 is lossy, so it is compared by mean difference with each
-            movie = read(VideoReader('movie.mp4'));
+            % MPEG-4 and Motion JPEG are lossy, so it is compared by mean difference
+            movie = read(VideoReader(movie_file));
             test_case.verifySize(movie, [resolution(2), resolution(1), 3, 2], ...
-                'movie.mp4: two frames of the view''s size');
+                'the movie: two frames of the view''s size');
             search_cap = getappdata(fig, 'max_search_depth');
             first = double(movie(:, :, :, 1)) / 255;
             difference = @(centre) mean(abs(first - depth_to_rgb(generate_frame( ...
@@ -686,6 +698,12 @@ function fire(test_case, fig, control, warning_id)
         test_case.verifyWarning(@() callback(control, []), warning_id, ...
             sprintf('warning from the %s', control.Style));
     end
+end
+
+function printed = fire_capturing_output(test_case, fig, control, warning_id)  %#ok<INUSD>
+% FIRE_CAPTURING_OUTPUT  FIRE, returning what the callback printed instead of printing it.
+%   Its inputs are read inside evalc, which Code Analyzer does not see.
+    printed = evalc('fire(test_case, fig, control, warning_id)');
 end
 
 function warning_id = fire_capturing_warning(fig, control)
