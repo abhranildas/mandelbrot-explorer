@@ -2,7 +2,8 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
 % COMPLEX_AT_PIXEL  Complex-plane coordinate of a pixel position in a given frame.
 %   complex_coords = complex_at_pixel(pixel_coords, center, width, resolution)
 %
-%   Everything comes in as an argument and nothing else is read or written; the explore
+%   Everything comes in as an argument and nothing else is read or written, but for
+%   Advanpix's precision, mp.Digits, below 1e-11 (see below); the explore
 %   callbacks pass the frame on screen from their window's EXPLORER_STATE
 %   (EXPLORE_CLICK, EXPLORE_MOUSE_MOVE). It is the inverse of FRAME_GRID, which
 %   GENERATE_FRAME draws from: pixel (k, j) maps to the grid point of column k and row
@@ -25,8 +26,11 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
 %   linear index are both x, which the mouse-move readout once passed (B2.22). Below a
 %   width of 1e-11, center is converted to Advanpix multiprecision (mp) locally, so the
 %   result is an mp value; the offset from the centre stays double, which is ample for a
-%   distance of under one frame width. Without Advanpix, USE_MULTIPRECISION warns once
-%   per session and the result stays double.
+%   distance of under one frame width. mp.Digits is first set by MULTIPRECISION_DIGITS,
+%   from the frame passed in, to the precision GENERATE_FRAME computes that frame with,
+%   so the point is resolved to the frame's pixels whatever frame was computed last
+%   (B3.9). Without Advanpix, USE_MULTIPRECISION warns once per session and the result
+%   stays double.
 %
 % Inputs
 %   pixel_coords  [x y] position in the frame, pixels, as the axes' CurrentPoint(1, 1:2)
@@ -39,7 +43,7 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
 %   complex_coords  complex scalar, complex-plane units
 %
 % See also FRAME_GRID, GENERATE_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE,
-%          USE_MULTIPRECISION
+%          USE_MULTIPRECISION, MULTIPRECISION_DIGITS
 
     if numel(pixel_coords) ~= 2
         error('complex_at_pixel:not_two_elements', ...
@@ -48,6 +52,7 @@ function complex_coords = complex_at_pixel(pixel_coords, center, width, resoluti
             char(join(string(size(pixel_coords)), '-by-')));
     end
     if use_multiprecision(width)
+        mp.Digits(multiprecision_digits(center, width, resolution));  % as generate_frame
         center = mp(center);
     end
     columns = resolution(1);

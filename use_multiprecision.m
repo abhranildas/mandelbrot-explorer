@@ -10,6 +10,7 @@ function use_mp = use_multiprecision(width)
 %   otherwise. mp counts as installed when which('mp') finds it, which covers a classdef
 %   or old-style class constructor and a MEX or P-file; exist('mp', 'class') would miss
 %   an old-style class until its first object is made.
+%   How many digits they compute with is decided by MULTIPRECISION_DIGITS.
 %
 %   Below 1e-11 without mp, it returns false, so the callers carry on in double, and
 %   warns, identifier use_multiprecision:no_advanpix, that the image will pixelate:
@@ -25,7 +26,7 @@ function use_mp = use_multiprecision(width)
 % Output
 %   use_mp  logical scalar; true to compute the frame in mp
 %
-% See also GENERATE_FRAME, COMPLEX_AT_PIXEL, EXPLORE_CLICK
+% See also GENERATE_FRAME, COMPLEX_AT_PIXEL, EXPLORE_CLICK, MULTIPRECISION_DIGITS
 
     persistent warned
     use_mp = false;

@@ -21,7 +21,9 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   the cap. A wholly interior frame pays for all max_search_depth + 1 steps on every
 %   pixel.
 %   Below a width of 1e-11 the frame is computed in Advanpix multiprecision
-%   (mp), with more digits the deeper the zoom, if that toolbox is installed. Without
+%   (mp), if that toolbox is installed, with mp.Digits set by MULTIPRECISION_DIGITS:
+%   at least 34 digits, and enough beyond that to keep neighbouring pixel centres
+%   apart, so more the deeper the zoom (B3.9). Without
 %   it, USE_MULTIPRECISION warns once per session (identifier
 %   use_multiprecision:no_advanpix) and the frame is computed in double, which
 %   pixelates at this depth. The point each pixel stands for is defined by FRAME_GRID.
@@ -60,7 +62,8 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %              them from the shallowest escapes: SHOW_FRAME and DEPTH_TO_RGB draw them
 %              in their own colour, black.
 %
-% See also FRAME_GRID, ESCAPE_DEPTH, COMPLEX_AT_PIXEL, SHOW_FRAME, USE_MULTIPRECISION
+% See also FRAME_GRID, ESCAPE_DEPTH, COMPLEX_AT_PIXEL, SHOW_FRAME, USE_MULTIPRECISION,
+%          MULTIPRECISION_DIGITS
 
     persistent warned_gpu_multiprecision  % the mp-on-GPU warning, once per session
 
@@ -74,11 +77,7 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 
     % variable precision
     if use_multiprecision(width)
-        if log10(width) > -33
-            mp.Digits(34);  % optimized quad precision
-        else
-            mp.Digits(ceil(abs(log10(width))) + 3);  % truly variable precision
-        end
+        mp.Digits(multiprecision_digits(center, width, resolution));  % to the pixel (B3.9)
         center = mp(center);
         width = mp(width);
     end

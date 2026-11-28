@@ -11,7 +11,7 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
 %          TEST_PIXEL_COORDINATES, TEST_DEPTH_TO_RGB, TEST_EXPLORE_CLICK,
 %          TEST_EXPLORE_MOUSE_MOVE, TEST_MANDELBROT_GUI, TEST_FORMAT_COORDINATE,
 %          TEST_MOVIE_WIDTHS, TEST_COLOUR_SCALE, TEST_WRITE_MOVIE, TEST_ESCAPE_COLORMAP,
-%          TEST_MOVIE_WAITBAR
+%          TEST_MOVIE_WAITBAR, TEST_MULTIPRECISION_DIGITS
 
     methods (TestClassSetup)
         function add_repo_root_to_path(test_case)
@@ -47,9 +47,11 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
         %
         %   Advanpix is commercial and not installed here, so the code's mp path is
         %   exercised with a stand-in: a class mp, a subclass of double, whose plus and
-        %   minus return mp, as Advanpix arithmetic does, and whose static Digits does
-        %   nothing. Its arithmetic is double, so it shows which class each value has and
-        %   which branch the code takes, not anything about Advanpix's precision. The
+        %   minus return mp, as Advanpix arithmetic does, and whose static Digits
+        %   remembers the precision last set and returns it, as mp.Digits() does (empty
+        %   until one is set). Its arithmetic is double, so it shows which class each
+        %   value has, which branch the code takes and what precision it asks for, not
+        %   anything about Advanpix's precision itself. The
         %   class is written to a temporary folder put on the path; both are removed,
         %   and the class cleared, when the test ends. Call it before making any figure
         %   or EXPLORER_STATE that may come to hold an mp value, so that the figure is
@@ -83,7 +85,12 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
                 '        end'
                 '    end'
                 '    methods (Static)'
-                '        function Digits(~)'
+                '        function digits = Digits(digits)'
+                '            persistent current'
+                '            if nargin > 0'
+                '                current = digits;'
+                '            end'
+                '            digits = current;'
                 '        end'
                 '    end'
                 'end'};
