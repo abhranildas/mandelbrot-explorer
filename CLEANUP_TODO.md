@@ -60,6 +60,8 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 | Launch input names (O2.4) | snake_case, each the `explorer_state` property it sets: `center`, `width`, `resolution`, `depth_levels`, `zoom_rect_frac`, `log_colour`, `cmap_name`, `computation_mode`, `max_search_depth`, `zoom_exponent`, `movie_seconds`; MATLAB matches names in any case, so `Center`, `Width` and `Resolution` also work | TitleCase (`Center`, `DepthLevels`, `ZoomFraction`, `Colormap`, …), MATLAB's own convention for name-value names |
 | Movie progress and output (O2.7) | progress after each block of frames (`write_movie`'s optional `progress` function), shown in a `waitbar` whose Cancel stops the movie once the block being rendered is written, the partial file kept; GO! asks where to save with `uiputfile`, offering `movie.mp4` (`.avi` without MPEG-4) in the current folder, cancel = no movie, the extension always the profile's; a `movie_file` launch input skips the dialog (tests, scripts) | progress after every frame through a `parallel.pool.DataQueue` (smoother, but needs the toolbox and arrives out of step with the blocks); no dialog, `movie_file` only; remember the last folder chosen |
 | Launch inputs (O2.4) | GO!'s zoom and length are inputs too, the launch mode and frame rate are not; any resolution, one not on the menu added as an entry in size order; one too big for the screen fitted as a menu entry is, with the warning; `'gpu'` without a GPU warns and launches on the CPU; the compute helpers get no `arguments` block | menu resolutions only; an error for `'gpu'` without a GPU; `arguments` blocks on the helpers too |
+| GPU and multiprecision (B3.4) | a frame computed in `mp` (below 1e-11 with Advanpix, or an `mp` centre or width passed in) is computed on the CPU in gpu mode, with one warning per session; the GPU checkbox stays ticked | refuse gpu mode below 1e-11 (stops deep zooms on the GPU setting), or turn an `mp` centre above 1e-11 back to `double` for the GPU (drops digits the caller passed) |
+| Multiprecision digits (B3.9) | `max(34, ceil(log10(scale / spacing)) + 3)`, `spacing` the smaller pixel spacing, `scale` the largest `abs(c)` in the frame but at least 4; set by `generate_frame` and by `complex_at_pixel` | width only, `ceil(-log10(width / (resolution(1) - 1)))` plus guard digits (the item's suggestion, about 0.6 of a digit less); more or fewer guard digits |
 
 ---
 
@@ -6160,7 +6162,7 @@ Test Summary:
 
 That is B2.38's 162 and the new test. `checkcode`: 0 messages over all 39 `.m` files in the root, `tests/` and `tools/`. Every harness frame is wider than 1e-11 and `double`, so replay was expected to pass unchanged, and did, verbatim: `golden_harness replay: all 12 entries identical`. Every touched line is 100 characters or fewer, with LF line endings.
 
-**Plan items.** B3.4 ticked. The 0.4 heading stays ☑️, since no 🔴 item is open.
+**Plan items.** B3.4 ticked. The 0.4 heading stays ☑️, since no 🔴 item is open. A Q2 row records the choice, added in a plan-only commit after this one.
 
 **New findings.** None: no bug, organizational item or optimization was found.
 
@@ -6228,7 +6230,7 @@ Test Summary:
 
 That is B3.4's 163 and the five new tests. `checkcode`: 0 messages over all 41 `.m` files in the root, `tests/` and `tools/`; a first run gave 4 in the new test class, a loop variable named `center` like the class's property, renamed `frame_center`. Every harness frame is wider than 1e-11 and Advanpix is not installed, so replay was expected to pass unchanged, and did, verbatim: `golden_harness replay: all 12 entries identical`.
 
-**Plan items.** B3.9 ticked. The 0.4 heading stays ☑️, since no 🔴 item is open.
+**Plan items.** B3.9 ticked. The 0.4 heading stays ☑️, since no 🔴 item is open. A Q2 row records the rule and its alternatives, added in a plan-only commit after this one.
 
 **New findings.** None: no bug, organizational item or optimization was found.
 
