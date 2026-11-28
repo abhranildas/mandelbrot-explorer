@@ -30,7 +30,7 @@ mandelbrot_gui(center = -0.743643887037151 + 0.131825904205330i, width = 2e-3, .
 | `zoom_rect_frac` | `0.1` | zoom factor of one click, and the size of the zoom rectangle |
 | `log_colour` | `1` | `1` for a log colour scale (*bright*), `0` for a linear one (*smooth*) |
 | `cmap_name` | `'hot'` | Jet, HSV, Hot, Cool, Spring, Summer, Autumn, Winter, Gray, Bone, Copper, Pink or Lines |
-| `computation_mode` | `'cpu'` | `'cpu'` or `'gpu'` |
+| `computation_mode` | `'gpu'` if a usable GPU is found, else `'cpu'` | `'cpu'` or `'gpu'` |
 | `max_search_depth` | `[]` | hard cap on the escape search; empty for the built-in 10⁴ |
 | `zoom_exponent` | `0.5` | a movie's total zoom, as a power of ten |
 | `movie_seconds` | `2` | a movie's length, at 30 frames per second |
@@ -47,12 +47,12 @@ Each call opens its own window with its own state, so several explorers can run 
 - Move the mouse over the frame: a zoom rectangle follows the pointer, and *Position* shows the complex coordinate under it.
 - **Left click** zooms in on the rectangle; **right click** zooms out by the same factor.
 - **Colours**: *bright* (log scale) or *smooth* (linear).
-- **Set Resolution**, **Set Colormap**, **Set Color Levels** and **Set Max Depth** change the view in place; a colormap change recolours without recomputing.
-- **GPU** switches between CPU and GPU computation. Both give the same frame.
+- **Resolution**, **Colormap**, **Color Levels** and **Max Depth** change the view in place; a colormap change recolours without recomputing.
+- **GPU** switches between CPU and GPU computation. Both give the same frame. It starts ticked whenever a usable GPU is found; launch with `computation_mode = 'cpu'` to start on the CPU.
 
 **Movie mode**
 
-- *Set Center* takes the zoom target (it starts at the current view's centre), *Zoom: 10^* the total zoom and *Seconds* the length.
+- *Center* takes the zoom target (it starts at the current view's centre), *Zoom: 10^* the total zoom and *Seconds* the length.
 - **GO!** renders the movie from the current width down to the target, colouring each frame as explore mode would, and saves it as `.mp4` (or `.avi` where MPEG-4 is unavailable). The view on screen is left as it was.
 
 <p>

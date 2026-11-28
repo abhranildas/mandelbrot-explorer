@@ -517,11 +517,13 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
             if canUseGPU()
                 box = find_control(fig, 'set_gpu_mode');
-                box.Value = 1;
+                ticked = box.Value;  % ticked at launch, the default with a GPU
+                box.Value = 1 - ticked;
                 callback = box.Callback;
                 verify_fails_in_generate_frame(test_case, @() callback(box, []), ...
                     'the GPU checkbox');
-                test_case.verifyEqual(box.Value, 0, 'the GPU checkbox after a failed redraw');
+                test_case.verifyEqual(box.Value, ticked, ...
+                    'the GPU checkbox after a failed redraw');
                 test_case.verifyEqual(whole_window(test_case, fig), before, ...
                     'the window after a failed GPU redraw');
             end
@@ -753,7 +755,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             readouts = ismember(controls, [state.show_x_center, state.show_y_center]);
             at_launch = control_states(controls, readouts);
             labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
-            movie_only = [labelled('Set Center:'), labelled('Zoom:'), labelled('10^ '), ...
+            movie_only = [labelled('Center:'), labelled('Zoom:'), labelled('10^ '), ...
                 labelled('Seconds:'), find_control(fig, 'go_button_callback'), ...
                 find_control(fig, 'set_zoom_level'), find_control(fig, 'set_movie_time')];
             position_label = labelled('Position:');
@@ -811,31 +813,71 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             end
         end
 
-        function centre_boxes_fit_full_precision(test_case)
-            % In both modes, both centre boxes must be wide enough for the longest text
-            % FORMAT_COORDINATE writes at 17 significant digits, negative, in fixed point
-            % or with an exponent (B2.26); and with that text in them, no two visible
-            % controls may overlap, the Colours group included, nor cover the frame
-            % (B2.27).
-            % each written with all 17 digits, 19 to 23 characters
-            values = [-0.88888888888888884, -0.77777777777777779, -1.9999999999999998, ...
-                -0.00012345678901234567, -0.00088888888888888893, -1.2345678901234568e-05];
+        function centre_boxes_fit_the_readouts(test_case)
+            % The centre boxes are narrower than the 145 pixels that held any '%.17g'
+            % text (B2.26), but still wide enough for every readout explore mode writes
+            % at a frame width down to 1e-12, at every resolution entry, across and down,
+            % for a part on either side of zero, near it or not, and for every double
+            % readout of a part of magnitude 1/16 or more at any zoom. A longer readout is
+            % cut to fit, ending in an ellipsis, with the full text in the tooltip
+            % (B3.11). In movie mode a centre typed in full, wider than the box, is taken
+            % whole. No two visible controls overlap, nor cover the frame (B2.27).
             [fig, state] = start_gui(test_case);
             group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
-            for app_mode = {'Explore', 'Movie'}
-                select_button(fig, group, app_mode{1});
-                drawnow
-                for value = values
-                    text = format_coordinate(value);
-                    for box = [state.show_x_center, state.show_y_center]
-                        box.String = text;
-                        test_case.verifyLessThanOrEqual(box.Extent(3), box.Position(3), ...
-                            sprintf('%s: "%s" fits the %s box at [%g %g]', app_mode{1}, ...
-                            text, box.Style, box.Position(1:2)));
+            boxes = [state.show_x_center, state.show_y_center];
+            for box = boxes
+                test_case.verifyLessThan(box.Position(3), 145, ...
+                    'narrower than the full-precision boxes');
+            end
+            resolutions = cell2mat(cellfun(@(label) sscanf(label, '%dx%d')', ...
+                find_control(fig, 'set_resolution').String, 'UniformOutput', false));
+            values = [-1.9999999999999998, -0.88888888888888884, -0.3319119811897040, ...
+                0.77777777777777779, -0.0012345678901234567, 0.22430494167727100];
+            widths = [5, 10 .^ (0:-1:-12)];
+            spacings = unique(widths(:) ./ (resolutions(:)' - 1));
+            for value = values
+                for spacing = spacings'
+                    verify_fits_box(test_case, boxes(1), format_coordinate(value, spacing));
+                end
+                if abs(value) >= 1 / 16
+                    for spacing = 10 .^ (-12:-1:-25)
+                        verify_fits_box(test_case, boxes(1), ...
+                            format_coordinate(value, spacing));
                     end
                 end
-                verify_row_layout(test_case, fig, [app_mode{1}, ', 17 digits']);
             end
+
+            % a part of 0.0012345..., at a width of 1e-16: 19 decimals, cut to fit
+            test_case.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
+                'use_multiprecision:no_advanpix'));
+            state.center = complex(0.0012345678901234, 0.0012345678901234);
+            state.width = 1e-16;
+            move_pointer(fig, [0.5, 0.5]);
+            spacing = [state.width, state.width * state.resolution(2) / ...
+                state.resolution(1)] ./ (state.resolution - 1);
+            parts = [real(state.location), imag(state.location)];
+            for p = 1:2
+                full_text = format_coordinate(parts(p), spacing(p));
+                label = sprintf('box %d, "%s"', p, full_text);
+                test_case.verifyEqual(boxes(p).TooltipString, full_text, ...
+                    [label, ': the full readout in the tooltip']);
+                shown = boxes(p).String;
+                test_case.verifyEqual(shown(end), char(8230), [label, ': an ellipsis']);
+                test_case.verifyTrue(startsWith(full_text, shown(1:end - 1)), ...
+                    [label, ': the start of the readout']);
+                test_case.verifyLessThanOrEqual(boxes(p).Extent(3), boxes(p).Position(3), ...
+                    [label, ': cut to fit']);
+            end
+            verify_row_layout(test_case, fig, 'Explore, a readout cut to fit');
+
+            % movie mode: a centre wider than the box is taken in full
+            select_button(fig, group, 'Movie');
+            drawnow
+            typed = '-0.0012345678901234567';
+            enter_text(test_case, state.show_x_center, typed, '');
+            test_case.verifyEqual(state.x_center, str2double(typed), 'the centre, in full');
+            test_case.verifyEqual(state.show_x_center.String, typed, 'the box keeps it all');
+            verify_row_layout(test_case, fig, 'Movie, a centre typed in full');
             select_button(fig, group, 'Explore');
             drawnow  % the boxes turn back into text later, in Java; let that finish
         end
@@ -873,10 +915,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         function gpu_checkbox_switches_computation_mode(test_case)
             % ticked: 'gpu', the same frame as on the CPU; cleared: 'cpu' (B2.13)
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
-            [fig, state] = start_gui(test_case);
+            [fig, state] = start_gui(test_case, 'computation_mode', 'cpu');
             box = find_control(fig, 'set_gpu_mode');
             test_case.verifyEqual(char(box.Enable), 'on', 'enabled');
-            test_case.verifyEqual(box.Value, 0, 'cleared at launch');
+            test_case.verifyEqual(box.Value, 0, 'cleared for a CPU launch');
             cpu_frame = drawn_frame(test_case, fig);
             box.Value = 1;
             fire(test_case, fig, box, '');
@@ -907,8 +949,11 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             fclose(file);
             test_case.applyFixture(matlab.unittest.fixtures.PathFixture(shadow.Folder));
             test_case.assertFalse(canUseGPU(), 'the shadow canUseGPU is first on the path');
-            [fig, state] = start_gui(test_case);
+            [fig, state, launch_warning] = start_gui(test_case);
+            test_case.verifyEqual(launch_warning, '', 'the default launch does not warn');
+            test_case.verifyEqual(state.computation_mode, 'cpu', 'the default is the CPU');
             box = find_control(fig, 'set_gpu_mode');
+            test_case.verifyEqual(box.Value, 0, 'cleared at launch');
             test_case.verifyEqual(char(box.Enable), 'off', 'disabled');
             test_case.verifyNotEmpty(box.TooltipString, 'the tooltip says why');
             box.Value = 1;
@@ -924,6 +969,64 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(box.Value, 0, 'GPU launch: cleared');
             test_case.verifyEqual(char(box.Enable), 'off', 'GPU launch: disabled');
             verify_drawn_frame(test_case, fig, 'GPU launch without a GPU');
+        end
+
+        function default_computation_mode_follows_the_gpu(test_case)
+            % With no computation_mode the GUI launches on the GPU if canUseGPU() is true
+            % and on the CPU if not, without a warning, the GPU checkbox showing which;
+            % an explicit 'cpu' is honoured either way. Without a GPU the default is also
+            % tested, with a shadow canUseGPU, by gpu_checkbox_disabled_without_gpu.
+            if canUseGPU()
+                expected = 'gpu';
+            else
+                expected = 'cpu';
+            end
+            [fig, state, launch_warning] = start_gui(test_case);
+            test_case.verifyEqual(launch_warning, '', 'no warning for the default');
+            test_case.verifyEqual(state.computation_mode, expected, 'the default mode');
+            box = find_control(fig, 'set_gpu_mode');
+            test_case.verifyEqual(box.Value, double(strcmp(expected, 'gpu')), ...
+                'the GPU checkbox shows the default mode');
+            verify_drawn_frame(test_case, fig, 'the default launch');
+
+            [fig, state, launch_warning] = start_gui(test_case, 'computation_mode', 'cpu');
+            test_case.verifyEqual(launch_warning, '', 'no warning for a CPU launch');
+            test_case.verifyEqual(state.computation_mode, 'cpu', 'an explicit ''cpu'' wins');
+            test_case.verifyEqual(find_control(fig, 'set_gpu_mode').Value, 0, ...
+                'the GPU checkbox is cleared for a CPU launch');
+        end
+
+        function labels_name_their_settings_without_set(test_case)
+            % Each label names what its control sets, without a 'Set ' in front of it,
+            % in both modes: 'Resolution:', 'Colormap:', 'Color Levels:', 'Max Depth:',
+            % and 'Position:' in explore mode or 'Center:' in movie mode.
+            fig = start_gui(test_case);
+            group = findall(fig, 'Type', 'uibuttongroup', 'Title', '');
+            texts = findall(fig, 'Type', 'uicontrol', 'Style', 'text');
+            for text = cellstr(get(texts, 'String'))'
+                test_case.verifyFalse(startsWith(text{1}, 'Set'), ...
+                    sprintf('the label "%s" starts with "Set"', text{1}));
+            end
+            % {mode, the label shown above the real-part box, the one hidden}
+            shown = {'Explore', 'Position:', 'Center:'; 'Movie', 'Center:', 'Position:'};
+            for row = shown'
+                [app_mode, centre_label, hidden] = row{:};
+                select_button(fig, group, app_mode);
+                drawnow
+                for text = {'Resolution:', 'Colormap:', 'Color Levels:', 'Max Depth:', ...
+                        centre_label}
+                    label = findall(fig, 'Type', 'uicontrol', 'Style', 'text', ...
+                        'String', text{1});
+                    test_case.assertSize(label, [1, 1], sprintf('one "%s" label', text{1}));
+                    test_case.verifyEqual(char(label.Visible), 'on', ...
+                        sprintf('%s: "%s" shown', app_mode, text{1}));
+                end
+                label = findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', hidden);
+                test_case.verifyEqual(char(label.Visible), 'off', ...
+                    sprintf('%s: "%s" hidden', app_mode, hidden));
+            end
+            select_button(fig, group, 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
         end
 
         function two_windows_keep_their_own_views(test_case)
@@ -1038,7 +1141,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
         function launch_defaults_are_the_former_launch_values(test_case)
             % With no inputs the GUI launches as it did before they were inputs (O2.4),
-            % and passing every default explicitly changes nothing.
+            % except on the GPU where one is usable, and passing every default
+            % explicitly changes nothing.
             [fig, state] = start_gui(test_case);
             defaults = launch_defaults();
             for name = fieldnames(defaults)'
@@ -1197,10 +1301,16 @@ end
 
 function defaults = launch_defaults()
 % LAUNCH_DEFAULTS  The launch values mandelbrot_gui had before they were inputs (O2.4),
-%   one field per input, each named for the input and the state property it sets.
+%   one field per input, each named for the input and the state property it sets;
+%   computation_mode's is now 'gpu' when canUseGPU() is true, and 'cpu' as before if not.
+    if canUseGPU()
+        computation_mode = 'gpu';
+    else
+        computation_mode = 'cpu';
+    end
     defaults = struct('center', -0.840018751752590 + 0.224304941677271i, 'width', 5, ...
         'resolution', [1100, 600], 'depth_levels', 50, 'zoom_rect_frac', 0.1, ...
-        'log_colour', 1, 'cmap_name', 'hot', 'computation_mode', 'cpu', ...
+        'log_colour', 1, 'cmap_name', 'hot', 'computation_mode', computation_mode, ...
         'max_search_depth', [], 'zoom_exponent', 0.5, 'movie_seconds', 2, ...
         'movie_file', '');
 end
@@ -1489,8 +1599,10 @@ function verify_row_layout(test_case, fig, label)
 %   least as wide and as tall as its text's Extent, a radio button or checkbox with 16
 %   pixels more across for its glyph, and every visible menu at least as wide as its
 %   widest entry's Extent with 19 pixels more for its arrow, whichever entry is selected
-%   (B2.32); no two visible controls or button groups may overlap, except a radio button
-%   and its own group; and no control or group may overlap the frame's axes (B2.27).
+%   (B2.32), except a centre box in movie mode, an edit box that holds the centre in
+%   full and scrolls it; no two visible controls or button groups may overlap, except a
+%   radio button and its own group; and no control or group may overlap the frame's
+%   axes (B2.27).
     glyph = 16;  % a radio button's or checkbox's glyph and the gap beside it, pixels
     % a menu's arrow and the margins around its text, pixels: in R2024a's default font,
     % the narrowest menu that draws an entry whole, not cut short with '...', is that
@@ -1502,10 +1614,15 @@ function verify_row_layout(test_case, fig, label)
     boxes = cell2mat(arrayfun(@(h) getpixelposition(h, true), controls, ...
         'UniformOutput', false));
     names = arrayfun(@control_name, controls, 'UniformOutput', false);
+    state = window_state(fig);
+    centre_boxes = [state.show_x_center, state.show_y_center];
     for k = 1:numel(controls)
         control = controls(k);
         if ~isprop(control, 'Style')
             continue  % a button group: its buttons are checked on their own
+        end
+        if strcmp(control.Style, 'edit') && any(control == centre_boxes)
+            continue  % a movie-mode centre box: the full centre, scrolled
         end
         if strcmp(control.Style, 'popupmenu')
             needed = widest_entry(control) + [arrow, 0];
@@ -1532,6 +1649,14 @@ function verify_row_layout(test_case, fig, label)
         test_case.verifyEqual(rectint(boxes(k, :), frame), 0, sprintf( ...
             '%s: the %s covers the frame', label, names{k}));
     end
+end
+
+function verify_fits_box(test_case, box, text)
+% VERIFY_FITS_BOX  text, put in box, must be no wider than the box; the box's String is
+%   left as text.
+    box.String = text;
+    test_case.verifyLessThanOrEqual(box.Extent(3), box.Position(3), ...
+        sprintf('"%s" fits the %s box at [%g %g]', text, box.Style, box.Position(1:2)));
 end
 
 function extent = widest_entry(menu)

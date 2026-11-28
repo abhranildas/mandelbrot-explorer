@@ -5,7 +5,8 @@ function mandelbrot_gui(options)
 %   mandelbrot_gui(name = value, ...)
 %
 %   Sets the window's state, a new EXPLORER_STATE (below), from the inputs, each of
-%   which defaults to the launch value it had before it was an input (O2.4), builds a
+%   which defaults to the launch value it had before it was an input (O2.4), except
+%   computation_mode, which defaults to the GPU whenever one is usable, builds a
 %   hidden black figure with a row of controls along its bottom edge and the frame's
 %   axes above the row, resolution pixels in size (the layout is below), shows it
 %   centred on the screen and, in 'explore' mode, draws the first frame, width wide at
@@ -35,7 +36,7 @@ function mandelbrot_gui(options)
 %                        they left off (B2.15); GO! does not change the view (B2.28).
 %                        Movie turns them into edit boxes, sets x_center and y_center
 %                        to the current centre and shows them in full in the boxes,
-%                        swaps the 'Position:' label for 'Set Center:', shows GO!, the
+%                        swaps the 'Position:' label for 'Center:', shows GO!, the
 %                        'Zoom:', '10^' and 'Seconds:' labels and the zoom-level and
 %                        movie-time boxes, all hidden in explore mode, and gives the
 %                        centre boxes tooltips (set_movie_controls), and redraws the
@@ -145,12 +146,14 @@ function mandelbrot_gui(options)
 %                        changed. Both modes draw the same frame; a frame computed in
 %                        Advanpix mp is drawn on the CPU in either, with one warning per
 %                        session, since the GPU computes in double only (B3.4), and
-%                        the box stays ticked. Ticked while canUseGPU()
-%                        is false, it clears itself, warns (mandelbrot_gui:no_gpu) and
-%                        stays on the CPU. When there is no usable GPU at launch the
-%                        checkbox is disabled, greyed out, with a tooltip saying why, and
-%                        a computation_mode input of 'gpu' gives the same warning and
-%                        launches on the CPU, the checkbox cleared.
+%                        the box stays ticked. It starts ticked when the GUI launches on
+%                        the GPU, which by default it does whenever canUseGPU() is true;
+%                        a computation_mode input of 'cpu' launches it cleared. Ticked
+%                        while canUseGPU() is false, it clears itself, warns
+%                        (mandelbrot_gui:no_gpu) and stays on the CPU. When there is no
+%                        usable GPU at launch the checkbox is disabled, greyed out, with a
+%                        tooltip saying why, and a computation_mode input of 'gpu' gives
+%                        the same warning and launches on the CPU, the checkbox cleared.
 %
 %   A number typed in the colour-levels, max-depth, zoom-level or movie-time box that
 %   breaks the box's rule is refused, as a bad movie centre is: the setting keeps its
@@ -171,29 +174,33 @@ function mandelbrot_gui(options)
 %   Layout, in figure pixels (B2.27). The controls fill a strip 56 pixels tall along the
 %   bottom of the figure, and the frame's axes sit above it, resolution pixels in size,
 %   so no control covers the frame: the figure is resolution(2) + 56 pixels tall, and
-%   as wide as the wider of the frame and the row, 1097 pixels, with the frame centred
+%   as wide as the wider of the frame and the row, 1010 pixels, with the frame centred
 %   across it. Left to right, 6 to 8 pixels apart: the Explore / Movie group and the
 %   Colours group, 76 by 56 each, their two buttons one above the other; the '10^'
 %   label and the zoom-level and movie-time boxes (movie mode); the two centre boxes,
-%   with the '+  i' label between them; the resolution menu, the colormap menu, the
+%   120 pixels each, sized for the readouts rather than for full precision, with the
+%   '+  i' label between them; the resolution menu, the colormap menu, the
 %   colour-levels box and the max-depth box; GO! (movie mode); and the GPU checkbox.
 %   The controls are 20 pixels tall, from 8 up, and GO! is 42. The 'Position:' or
-%   'Set Center:' label sits above the real-part box, 'Zoom:' above the '10^' label,
-%   'Seconds:' above the movie-time box (movie mode), and each menu's or box's
-%   'Set ...:' label above it, 19 pixels tall, from 31 up. Every edit box, each colour
-%   button and GO! has a tooltip saying what it sets or does; the centre boxes only
-%   in movie mode, where they are edit boxes (B2.34). Every label, button and box
-%   is at least as wide and as tall as its text's Extent, a radio button or checkbox
-%   with 16 pixels more for its glyph, and each menu at least as wide as its widest
-%   entry's Extent with 19 pixels more for its arrow (B2.32); and no two visible
-%   controls overlap, in either mode. Every position is fixed in pixels, so the row
-%   keeps its size whatever the frame's. An earlier version made the controls scale with
-%   the window, by putting each in normalized units; they are now fixed in pixels, and
-%   the window is sized to the frame, because the frame is shown one screen pixel per
-%   frame pixel and each control is sized to its text, whose font does not scale. So
-%   the window cannot be resized by hand (its Resize property is 'off', B2.37), which
-%   would stretch the frame and slide it under the row with nothing to lay it out again;
-%   the resolution menu is the way to change its size.
+%   'Center:' label sits above the real-part box, 'Zoom:' above the '10^' label,
+%   'Seconds:' above the movie-time box (movie mode), and each menu's or box's label,
+%   'Resolution:', 'Colormap:', 'Color Levels:' or 'Max Depth:', above it, 19 pixels
+%   tall, from 31 up. Every edit box, each colour button and GO! has a tooltip saying
+%   what it sets or does; the centre boxes only in movie mode, where they are edit
+%   boxes (B2.34). Every label, button and box is at least as wide and as tall as its
+%   text's Extent, a radio button or checkbox with 16 pixels more for its glyph, and
+%   each menu at least as wide as its widest entry's Extent with 19 pixels more for its
+%   arrow (B2.32), except a centre box in movie mode, an edit box that holds the
+%   centre in full, '%.17g', and scrolls it if it is wider (a readout too long for its
+%   box is cut to fit, B3.11); and no two visible controls overlap, in either mode.
+%   Every position is fixed in pixels, so the row keeps its size whatever the frame's.
+%   An earlier version made the controls scale with the window, by putting each in
+%   normalized units; they are now fixed in pixels, and the window is sized to the
+%   frame, because the frame is shown one screen pixel per frame pixel and each control
+%   is sized to its text, whose font does not scale. So the window cannot be resized by
+%   hand (its Resize property is 'off', B2.37), which would stretch the frame and slide
+%   it under the row with nothing to lay it out again; the resolution menu is the way
+%   to change its size.
 %
 % Inputs
 %   Name-value arguments, all optional, checked by the arguments block below; each name
@@ -219,8 +226,9 @@ function mandelbrot_gui(options)
 %   cmap_name         the escapes' colormap: one of the colormap menu's names, in any
 %                     case (Jet, HSV, Hot, Cool, Spring, Summer, Autumn, Winter, Gray,
 %                     Bone, Copper, Pink, Lines); default 'hot'
-%   computation_mode  'cpu' or 'gpu', in any case; default 'cpu'. 'gpu' without a usable
-%                     GPU warns (mandelbrot_gui:no_gpu) and launches on the CPU
+%   computation_mode  'cpu' or 'gpu', in any case; default 'gpu' if canUseGPU() is
+%                     true, else 'cpu'. 'gpu' without a usable GPU warns
+%                     (mandelbrot_gui:no_gpu) and launches on the CPU
 %   max_search_depth  hard cap on the search for the frame's shallowest escape, step
 %                     index: a positive integer, or empty for GENERATE_FRAME's default;
 %                     default empty
@@ -284,7 +292,8 @@ function mandelbrot_gui(options)
 %          MOVIE_PROFILE, MOVIE_WAITBAR, SCREEN_WORK_AREA
 
     % the launch view and settings (see the header's Inputs); each default is the value
-    % the GUI launched with before these were inputs (O2.4)
+    % the GUI launched with before these were inputs (O2.4), except computation_mode's,
+    % the GPU whenever one is usable
     arguments
         options.center (1, 1) {mustBeNumeric, mustBeFinite} = ...
             -0.840018751752590 + 0.224304941677271i
@@ -298,7 +307,7 @@ function mandelbrot_gui(options)
             mustBeLessThan(options.zoom_rect_frac, 1)} = 0.1
         options.log_colour (1, 1) {must_be_log_colour} = 1
         options.cmap_name {must_be_colormap_name} = 'hot'
-        options.computation_mode {must_be_computation_mode} = 'cpu'
+        options.computation_mode {must_be_computation_mode} = default_computation_mode()
         options.max_search_depth {must_be_search_cap} = []
         options.zoom_exponent (1, 1) {mustBeNumeric, mustBeReal, mustBeFinite, ...
             mustBePositive} = 0.5
@@ -394,18 +403,23 @@ function mandelbrot_gui(options)
         color_mode.SelectedObject = color_mode_smooth;
     end
 
-    % the two centre boxes are wide enough for the longest text FORMAT_COORDINATE writes
-    % at 17 significant digits, such as '-0.00012345678901234567' or
-    % '-1.2345678901234568e-05', 137 pixels in the default font (B2.26), and any '%.17g'
-    % text, 141 pixels with a three-digit exponent; a deeper readout that does not fit
-    % is cut to fit by explore_mouse_move, in full in the box's tooltip (B3.11)
+    % The two centre boxes are 120 pixels wide, sized for the readouts explore mode
+    % writes rather than for full precision: every readout down to a frame width of
+    % 1e-12, past the double-precision limit of 1e-11, at every resolution entry, at most
+    % 19 characters such as '-0.8400187517525900', 113 pixels in the default font, and
+    % every double readout of a part of magnitude 1/16 or more at any zoom, such as
+    % '-0.33191198118970400', 119. A longer readout, of a part nearer zero at a deeper
+    % zoom or in mp, is cut to fit by explore_mouse_move, in full in the box's tooltip
+    % (B3.11). They were 145 wide, enough for any '%.17g' text (B2.26). In movie mode,
+    % as edit boxes, they hold the centre in full, '%.17g', which reads back as the same
+    % double; a text wider than the box scrolls in it.
     show_x_center = uicontrol(fig, ...
         'Visible', 'on', 'Style', 'text', ...
-        'Position', [289, 8, 145, 20]);
+        'Position', [289, 8, 120, 20]);
 
     show_y_center = uicontrol(fig, ...
         'Visible', 'on', 'Style', 'text', ...
-        'Position', [464, 8, 145, 20]);
+        'Position', [439, 8, 120, 20]);
     % the readouts explore_mouse_move writes, through the state
     state.show_x_center = show_x_center;
     state.show_y_center = show_y_center;
@@ -417,13 +431,13 @@ function mandelbrot_gui(options)
 
     uicontrol(fig, ...
         'Visible', 'on', 'Style', 'text', 'BackgroundColor', 'black', ...
-        'Position', [437, 8, 24, 19], 'FontWeight', 'bold', ...
+        'Position', [412, 8, 24, 19], 'FontWeight', 'bold', ...
         'ForegroundColor', 'white', 'String', '+  i');
 
     set_center_text = uicontrol(fig, ...
         'Visible', 'off', 'Style', 'text', 'BackgroundColor', 'black', ...
-        'Position', [289, 31, 67, 19], 'FontWeight', 'bold', ...
-        'ForegroundColor', 'white', 'String', 'Set Center:');
+        'Position', [289, 31, 46, 19], 'FontWeight', 'bold', ...
+        'ForegroundColor', 'white', 'String', 'Center:');
 
     % the movie boxes' labels (movie mode): 'Zoom:' above the '10^' label and the
     % zoom-level box, 'Seconds:' above the movie-time box; each box also has a tooltip
@@ -461,10 +475,9 @@ function mandelbrot_gui(options)
         'Visible', 'off', 'Callback', @set_movie_time);
 
     % the resolution menu's entries, [width height] pixels, one per row, shown as WxH;
-    % the launch resolution is one of them, and is selected at launch. The menu is as
-    % wide as its label, 88 pixels: a menu draws its entry whole only with 19 pixels
-    % beside it for the arrow, and '1920x1080' is 58 wide in the default font (B2.32),
-    % '10000x9999' 64
+    % the launch resolution is one of them, and is selected at launch. The menu is 88
+    % pixels wide: a menu draws its entry whole only with 19 pixels beside it for the
+    % arrow, and '1920x1080' is 58 wide in the default font (B2.32), '10000x9999' 64
     resolution_list = [1920, 1080; 1280, 720; 1100, 600; 858, 480; 480, 360; 352, 240];
     if ~ismember(state.resolution, resolution_list, 'rows')
         % a launch resolution not on the list is an entry of its own, in order (O2.4)
@@ -472,15 +485,15 @@ function mandelbrot_gui(options)
     end
     uicontrol(fig, ...
         'Style', 'popupmenu', ...
-        'Position', [617, 8, 88, 20], ...
+        'Position', [567, 8, 88, 20], ...
         'String', compose('%dx%d', resolution_list), ...
         'Value', find(ismember(resolution_list, state.resolution, 'rows')), ...
         'Callback', @set_resolution);
 
     uicontrol(fig, ...
         'Style', 'text', 'BackgroundColor', 'black', ...
-        'Position', [617, 31, 88, 19], ...
-        'String', 'Set Resolution:', ...
+        'Position', [567, 31, 67, 19], ...
+        'String', 'Resolution:', ...
         'ForegroundColor', 'white', 'FontWeight', 'bold');
 
     cmap_list = colormap_names();  % the menu's entries, which cmap_name must be one of
@@ -490,18 +503,18 @@ function mandelbrot_gui(options)
     uicontrol(fig, ...
         'Style', 'popup', 'String', cmap_list, ...
         'Value', find(strcmpi(cmap_list, state.cmap_name)), ...
-        'Position', [711, 8, 94, 20], ...
+        'Position', [661, 8, 94, 20], ...
         'Callback', @set_color_map);
 
     uicontrol(fig, ...
         'Style', 'text', 'BackgroundColor', 'black', ...
-        'Position', [711, 31, 83, 19], ...
-        'String', 'Set Colormap:', ...
+        'Position', [661, 31, 62, 19], ...
+        'String', 'Colormap:', ...
         'ForegroundColor', 'white', 'FontWeight', 'bold');
 
     uicontrol(fig, ...
         'Style', 'edit', ...
-        'Position', [811, 8, 70, 20], ...
+        'Position', [761, 8, 70, 20], ...
         'String', setting_string(state.depth_levels), ...
         'TooltipString', ['Steps past the frame''s shallowest escape to keep iterating, ', ...
         'a positive integer; a point not escaped by then is drawn black, as interior'], ...
@@ -509,25 +522,25 @@ function mandelbrot_gui(options)
 
     uicontrol(fig, ...
         'Style', 'text', 'BackgroundColor', 'black', ...
-        'Position', [811, 31, 99, 19], ...
-        'String', 'Set Color Levels:', ...
+        'Position', [761, 31, 78, 19], ...
+        'String', 'Color Levels:', ...
         'ForegroundColor', 'white', 'FontWeight', 'bold');
 
     uicontrol(fig, ...
         'Style', 'edit', ...
-        'Position', [916, 8, 70, 20], ...
+        'Position', [845, 8, 70, 20], ...
         'String', setting_string(state.max_search_depth), ...
         'TooltipString', 'Hard cap on the search for the first escape; empty for the default', ...
         'Callback', @enter_max_depth);
 
     uicontrol(fig, ...
         'Style', 'text', 'BackgroundColor', 'black', ...
-        'Position', [916, 31, 86, 19], ...
-        'String', 'Set Max Depth:', ...
+        'Position', [845, 31, 70, 19], ...
+        'String', 'Max Depth:', ...
         'ForegroundColor', 'white', 'FontWeight', 'bold');
 
     gpu_mode = uicontrol(fig, ...
-        'Style', 'checkbox', 'Position', [1054, 8, 44, 20], ...
+        'Style', 'checkbox', 'Position', [967, 8, 44, 20], ...
         'String', 'GPU', 'BackgroundColor', 'Black', ...
         'ForegroundColor', 'white', 'FontWeight', 'bold', ...
         'Value', double(strcmp(state.computation_mode, 'gpu')), ...
@@ -539,7 +552,7 @@ function mandelbrot_gui(options)
 
     go_button = uicontrol(fig, ...
         'Visible', 'off', 'Style', 'pushbutton', ...
-        'Position', [1008, 8, 40, 42], 'String', 'GO!', ...
+        'Position', [921, 8, 40, 42], 'String', 'GO!', ...
         'TooltipString', ['Render the zoom movie and save it: asks where, offering ', ...
         'movie.mp4 in the current folder (movie.avi where MPEG-4 is not available)'], ...
         'Callback', @go_button_callback);
@@ -644,7 +657,7 @@ function mandelbrot_gui(options)
 
     % Show the movie controls and make the centre boxes editable (in_movie true), or hide
     % them and turn the boxes back into readouts (false), leaving the controls as they
-    % are at launch (B2.23). The movie-only controls are the 'Set Center:' label, GO!,
+    % are at launch (B2.23). The movie-only controls are the 'Center:' label, GO!,
     % the 'Zoom:', '10^' and 'Seconds:' labels and the zoom-level and movie-time boxes;
     % 'Position:' is shown only in explore mode. As edit boxes the centre boxes have a
     % tooltip saying what they set; as readouts, under 'Position:', none (B2.34).
@@ -1251,6 +1264,25 @@ function must_be_computation_mode(value)
 
     if ~(is_text(value) && any(strcmpi({'cpu', 'gpu'}, value)))
         error('mandelbrot_gui:invalid_computation_mode', 'Value must be ''cpu'' or ''gpu''.');
+    end
+end
+
+function mode = default_computation_mode()
+% DEFAULT_COMPUTATION_MODE  The computation_mode input's default: 'gpu' if a GPU is usable.
+%   mode = default_computation_mode()
+%
+%   'gpu' when canUseGPU() is true and 'cpu' otherwise, so the GUI computes on the GPU
+%   whenever it can, unless it is launched with computation_mode 'cpu'.
+%
+% Inputs
+%   none
+% Output
+%   mode  'gpu' or 'cpu', char
+
+    if canUseGPU()
+        mode = 'gpu';
+    else
+        mode = 'cpu';
     end
 end
 

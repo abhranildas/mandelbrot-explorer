@@ -14,7 +14,7 @@ classdef test_explore_mouse_move < mandelbrot_test_case
 %   than a tenth of one (B2.11), at a shallow and at a deep zoom. location must equal
 %   COMPLEX_AT_PIXEL at the pointer's pixel, CurrentPoint(1, 1:2), in both its real and
 %   its imaginary part, so the imaginary part follows the pointer's y (B2.22). Live boxes
-%   are the GUI's, 145 pixels wide, since a readout is fitted to its box. Below a width
+%   are the GUI's, 120 pixels wide, since a readout is fitted to its box. Below a width
 %   of about 1e-17 every readout must fit its box: in double, a part near zero in
 %   scientific notation, with no tooltip, and with a stand-in mp, whose text follows
 %   the spacing alone, cut to the longest start that fits, ending in an ellipsis, with
@@ -44,12 +44,12 @@ classdef test_explore_mouse_move < mandelbrot_test_case
         function deep_readout_fits_its_box(test_case)
             % Below a frame width of about 1e-17 a readout can outgrow its box (B3.11).
             % In double, a real part near zero is shown in scientific notation, which
-            % fits, and one at 1e-19, whose fixed-point text fits, stays in fixed
+            % fits, and one at 1e-14, whose fixed-point text fits, stays in fixed
             % point; neither has a tooltip, and the imaginary part, near 1, fits as is.
             test_case.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
                 'use_multiprecision:no_advanpix'));
             % {center, width, real part's notation}
-            frames = {3e-21 + 1i, 1e-25, 'scientific'; 3e-21 + 1i, 1e-19, 'fixed'};
+            frames = {3e-21 + 1i, 1e-25, 'scientific'; 3e-21 + 1i, 1e-14, 'fixed'};
             for k = 1:size(frames, 1)
                 [fig, state] = start_explorer(test_case, 'live', frames(k, 1:2));
                 for figure_point = {[15, 30], [45, 10]}
@@ -147,9 +147,9 @@ function [fig, state] = start_explorer(test_case, readout, frame)
             delete([state.show_x_center, state.show_y_center]);
         case 'live'  % the GUI's boxes, at its size, since a readout is fitted to its box
             state.show_x_center = uicontrol(fig, 'Style', 'text', ...
-                'Position', [289, 8, 145, 20]);
+                'Position', [289, 8, 120, 20]);
             state.show_y_center = uicontrol(fig, 'Style', 'text', ...
-                'Position', [464, 8, 145, 20]);
+                'Position', [439, 8, 120, 20]);
     end
     show_frame(state, generate_frame(state.width, state.center, state.resolution, ...
         state.depth_levels, state.log_colour, 'cpu'));
