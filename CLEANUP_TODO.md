@@ -135,7 +135,7 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 - [x] 🟡 **O3.7.** [`-mechanical`] The Explore case of `set_app_mode` in `mandelbrot_gui` writes the real-part readout, `show_x_center.String = format_coordinate(real(location), ...)`, just before `draw_current_frame`, which overwrites it: `show_frame` in explore mode calls `explore_mouse_move`, which rewrites both readouts from the pointer. So the line has no visible effect. Delete it, or keep it only if a later change stops the redraw from refreshing the readouts. Marginal. Found in B2.15, by running it.
 - [x] 🟡 **O3.8.** [`-mechanical`] The `figure` call near the top of `mandelbrot_gui` passes `'Color', 'k'` twice, once before `'Position'` and once after it. The second has no effect beyond the first. Delete one. Marginal. Found in B2.24, from reading.
 - [x] 🟡 **O3.9.** [`-mechanical`] `mandelbrot_gui`'s nested callbacks declare `(src, event, handles)` and most read neither `src` nor `event`, while `handles` is never supplied (the GUI's own comment above them says so): Code Analyzer gives 25 INUSD warnings, now 25 of the GUI's 38 and of the repo's 38 since O2.2 cleared the GVMIS ones. Replace each unread argument with `~` and drop `handles`, which no caller passes. A signature change, if only in form, so not Stage 1; marginal. Found in O2.2, from the `checkcode` before/after.
-- [ ] 🟡 **O3.10.** [`-mechanical`] `test_mandelbrot_gui`'s `start_gui` checks the launched figure's size with an exact `verifyEqual`, while its axes check beside it allows `'AbsTol', 1e-6`. Launched at 64 by 48, `getpixelposition` reads the figure's height as 104 less 5.7e-14 pixels, so the check fails on a layout that is right (seen in O2.7, which then launched its cancel test at 200 by 120 instead). Give the size check the same tolerance. Marginal: the GUI is right, and no test launches that small. Found in O2.7, by running it.
+- [x] 🟡 **O3.10.** [`-mechanical`] `test_mandelbrot_gui`'s `start_gui` checks the launched figure's size with an exact `verifyEqual`, while its axes check beside it allows `'AbsTol', 1e-6`. Launched at 64 by 48, `getpixelposition` reads the figure's height as 104 less 5.7e-14 pixels, so the check fails on a layout that is right (seen in O2.7, which then launched its cancel test at 200 by 120 instead). Give the size check the same tolerance. Marginal: the GUI is right, and no test launches that small. Found in O2.7, by running it.
 
 </div>
 
@@ -1820,6 +1820,30 @@ Call sites, and why the list is exhaustive: `git grep -n -E` over every tracked 
 `checkcode` on `mandelbrot_gui.m`, before to after: 25 to 0 messages (INUSD 25 to 0); the file is now clean, and the repo's Code Analyzer total is 0. The help text of `buildfile.m`'s `check` task said the GUI still carried warnings, unused control handles (O3.5) and unused callback arguments; that comment-only sentence was removed, as it is no longer true.
 
 Checks, MATLAB R2024a (24.1.0.2537033). `buildtool`, exit status 0: `Warnings: 0 (Threshold: Inf)`, `Total Tests: 160`, `Passed: 159`, `Failed: 0`, `Incomplete: 1` (the pending B2.36 test). Golden replay is run after the last item.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">O3.10 — figure-size tolerance</h5></summary>
+
+<div style="margin-left:1.5em">
+
+Item O3.10: gave the figure-size check in `tests/test_mandelbrot_gui.m`'s `start_gui` the tolerance its axes check beside it already has, `'AbsTol', 1e-6` (pixels), so a figure height of 104 less 5.7e-14 pixels no longer fails a layout that is right.
+
+Still accurate: the check was an exact `verifyEqual(position(3:4), [...])`, found by name in `start_gui`.
+
+The cancel test was moved to a 200 by 120 launch in O2.7 only because of this; I left it as it is, since the tolerance is the fix for the check and the larger launch is a fine, independent choice for a test that renders two blocks of frames.
+
+Call sites, and why the list is exhaustive: only the one `verifyEqual` in the one helper changed; every test that launches the GUI goes through `start_gui`, and a tolerance can only make a check pass that failed by float noise.
+
+Checks, MATLAB R2024a (24.1.0.2537033). `buildtool`, exit status 0: `Warnings: 0 (Threshold: Inf)`, `Total Tests: 160`, `Passed: 159`, `Failed: 0`, `Incomplete: 1` (the pending B2.36 test). Golden replay, run on the tree after all six items of this batch (O3.4, O3.8, O3.7, O3.5, O3.9, O3.10), verbatim:
+
+```
+golden_harness replay: all 12 entries identical
+24.1.0.2537033 (R2024a)
+```
 
 </div>
 
