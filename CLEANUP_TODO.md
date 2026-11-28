@@ -13,24 +13,31 @@ Work continues around each open decision; whatever it blocks stays open until it
 
 ### Open decisions
 
+Tick one box per decision (change `[ ]` to `[x]`, or click it in a preview that supports task lists); add a note after "Other:" if none fits. I pick up ticked boxes at the start of each step.
+
 - **Q1 — move the clone off Google Drive?** Drive sync can corrupt `.git`, and two PCs share this one repo through Drive.
-  1. Clone to a local disk on each PC and sync through GitHub — removes the corruption risk entirely.
-  2. Stay on Drive, but never run git on the other PC while work is in progress — no effort, risk remains.
+  - [ ] **(recommended)** Clone to a local disk on each PC and sync through GitHub — removes the corruption risk entirely.
+  - [ ] Stay on Drive, but never run git on the other PC while work is in progress — no effort, risk remains.
+  - [ ] Other: 
 - **Q3 — which GUI survives (O2.1)?** Blocks O2.1, O2.2 (removing globals), O2.4 (config as inputs), O3.1 (package layout).
-  1. Keep the classic `figure`/`uicontrol` app `mandelbrot_gui`, delete `mandelbrot.m` — every Stage 4 fix and 17 GUI tests live there and it works now.
-  2. Port to `uifigure` / App Designer — modern and future-proof, but a rewrite that must be re-verified from scratch.
-  3. Keep both entry points — least work, but duplicated logic and shared globals stay.
+  - [ ] **(recommended)** Keep the classic `figure`/`uicontrol` app `mandelbrot_gui`, delete `mandelbrot.m` — every Stage 4 fix and 17 GUI tests live there and it works now.
+  - [ ] Port to `uifigure` / App Designer — modern and future-proof, but a rewrite that must be re-verified from scratch.
+  - [ ] Keep both entry points — least work, but duplicated logic and shared globals stay.
+  - [ ] Other: 
 - **Q4 — which licence (O1.3)?** Only the `LICENSE` file waits; the third-party code is already replaced.
-  1. MIT — permissive and the simplest; the common choice for a small tool.
-  2. BSD-3-Clause — as permissive, plus a no-endorsement clause.
-  3. GPL-3.0 — keeps any derived work open source.
+  - [ ] **(recommended)** MIT — permissive and the simplest; the common choice for a small tool.
+  - [ ] BSD-3-Clause — as permissive, plus a no-endorsement clause.
+  - [ ] GPL-3.0 — keeps any derived work open source.
+  - [ ] Other: 
 - **Q5 — which remote is canonical (O3.3)?** Named in the README; also blocks the GitHub Actions workflow O2.6 left out.
-  1. `origin` (abhranildas/mandelbrot-explorer) — the repo you push to and own.
-  2. `upstream` (adownard/Mandelbrot) — if the co-author's repo is meant to be the project's home.
+  - [ ] **(recommended)** `origin` (abhranildas/mandelbrot-explorer) — the repo you push to and own.
+  - [ ] `upstream` (adownard/Mandelbrot) — if the co-author's repo is meant to be the project's home.
+  - [ ] Other: 
 - **Q6 — colormap longer than its distinct 8-bit colours (B2.35)?** In log colour or at many colour levels, two depths can share a screen colour (gray at 2000 levels: 29 colours for 54 depths); `hot`, the default, is unaffected.
-  1. Cap the map length at its number of distinct 8-bit colours — keeps log colour meaningful; close depths merge only in extreme cases.
-  2. Space rows by depth rank — every depth distinct, but log colour then looks identical to linear.
-  3. Leave as is — only non-default maps at long lengths are affected.
+  - [ ] **(recommended)** Cap the map length at its number of distinct 8-bit colours — keeps log colour meaningful; close depths merge only in extreme cases.
+  - [ ] Space rows by depth rank — every depth distinct, but log colour then looks identical to linear.
+  - [ ] Leave as is — only non-default maps at long lengths are affected.
+  - [ ] Other: 
 
 ### Q2 — defaults already taken (overrule any; new defaults are added here as rows)
 
