@@ -45,7 +45,9 @@ function mandelbrot_gui(options)
 %                        enter_x_callback or enter_y_callback if it is a finite real
 %                        number; anything else is refused with a warning
 %                        (mandelbrot_gui:invalid_center), and the box goes back to the
-%                        stored value.
+%                        stored value. Both buttons redraw the frame on screen from
+%                        depth_map, as the colormap menu does, without computing it
+%                        again (S3.6).
 %     GO!                go_button_callback renders a movie zooming in on
 %                        complex(x_center, y_center) (a part that is empty or not a
 %                        finite real number is taken from center), from the view's width
@@ -244,8 +246,8 @@ function mandelbrot_gui(options)
 %   cmap              hot(depth_levels), the escapes' colormap (the interior is drawn
 %                     black); show_frame replaces it on every draw, the first one
 %                     included
-%   depth_map         read by the colormap menu: the frame on screen, which show_frame
-%                     stores
+%   depth_map         read by the colormap menu and the Explore / Movie buttons: the
+%                     frame on screen, which show_frame stores
 %   log_colour        the input; the Colours buttons write it
 %   computation_mode  the input, or 'cpu' if it is 'gpu' and no GPU is usable; the GPU
 %                     checkbox writes it
@@ -603,7 +605,7 @@ function mandelbrot_gui(options)
                 state.app_mode = 'explore';
                 set_movie_controls(false)
                 state.zoom_rect_size = state.zoom_rect_frac * state.resolution;
-                draw_current_frame()  % the same view: width and centre are kept (B2.15)
+                redraw_frame_on_screen()  % the same view: width and centre are kept (B2.15)
             case 'Movie'
                 state.app_mode = 'movie';
                 set_movie_controls(true)
@@ -612,7 +614,19 @@ function mandelbrot_gui(options)
                 state.y_center = imag(state.center);
                 set(show_x_center, 'String', format_coordinate(state.x_center));
                 set(show_y_center, 'String', format_coordinate(state.y_center));
-                draw_current_frame()
+                redraw_frame_on_screen()
+        end
+    end
+
+    % A switch of mode: draw the frame on screen again, so that show_frame swaps the
+    % mouse callbacks and the zoom rectangle for the new mode. The view's settings have
+    % not changed, so that frame is depth_map, and it is not computed again (S3.6); only
+    % if no frame has been drawn yet is one generated.
+    function redraw_frame_on_screen()
+        if isempty(state.depth_map)
+            draw_current_frame()
+        else
+            show_frame(state, state.depth_map)
         end
     end
 
