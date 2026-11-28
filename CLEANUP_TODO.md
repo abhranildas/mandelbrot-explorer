@@ -13,31 +13,16 @@ Work continues around each open decision; whatever it blocks stays open until it
 
 ### Open decisions
 
-Tick one box per decision (change `[ ]` to `[x]`, or click it in a preview that supports task lists); add a note after "Other:" if none fits. I pick up ticked boxes at the start of each step.
+None open right now. New ones are added here with tickable options.
 
-- **Q1 — move the clone off Google Drive?** Drive sync can corrupt `.git`, and two PCs share this one repo through Drive.
-  - [ ] **(recommended)** Clone to a local disk on each PC and sync through GitHub — removes the corruption risk entirely.
-  - [ ] Stay on Drive, but never run git on the other PC while work is in progress — no effort, risk remains.
-  - [ ] Other: 
-- **Q3 — which GUI survives (O2.1)?** Blocks O2.1, O2.2 (removing globals), O2.4 (config as inputs), O3.1 (package layout).
-  - [ ] **(recommended)** Keep the classic `figure`/`uicontrol` app `mandelbrot_gui`, delete `mandelbrot.m` — every Stage 4 fix and 17 GUI tests live there and it works now.
-  - [ ] Port to `uifigure` / App Designer — modern and future-proof, but a rewrite that must be re-verified from scratch.
-  - [ ] Keep both entry points — least work, but duplicated logic and shared globals stay.
-  - [ ] Other: 
-- **Q4 — which licence (O1.3)?** Only the `LICENSE` file waits; the third-party code is already replaced.
-  - [ ] **(recommended)** MIT — permissive and the simplest; the common choice for a small tool.
-  - [ ] BSD-3-Clause — as permissive, plus a no-endorsement clause.
-  - [ ] GPL-3.0 — keeps any derived work open source.
-  - [ ] Other: 
-- **Q5 — which remote is canonical (O3.3)?** Named in the README; also blocks the GitHub Actions workflow O2.6 left out.
-  - [ ] **(recommended)** `origin` (abhranildas/mandelbrot-explorer) — the repo you push to and own.
-  - [ ] `upstream` (adownard/Mandelbrot) — if the co-author's repo is meant to be the project's home.
-  - [ ] Other: 
-- **Q6 — colormap longer than its distinct 8-bit colours (B2.35)?** In log colour or at many colour levels, two depths can share a screen colour (gray at 2000 levels: 29 colours for 54 depths); `hot`, the default, is unaffected.
-  - [ ] **(recommended)** Cap the map length at its number of distinct 8-bit colours — keeps log colour meaningful; close depths merge only in extreme cases.
-  - [ ] Space rows by depth rank — every depth distinct, but log colour then looks identical to linear.
-  - [ ] Leave as is — only non-default maps at long lengths are affected.
-  - [ ] Other: 
+### Answered (2026-11-28)
+
+- **Q1** — stay on Google Drive; don't run git on the other PC while work is in progress.
+- **Q3** — keep the classic `mandelbrot_gui`, delete `mandelbrot.m` (unblocks O2.1, O2.2, O2.4, O3.1).
+- **Q4** — MIT licence, copyright "Abhranil Das and Alicia Downard, 2017" (fix the "Downer" misspelling in `escape_depth.m`).
+- **Q5** — `origin` (abhranildas/mandelbrot-explorer) is canonical; a GitHub Actions workflow may be added for it.
+- **Q6** — cap each colormap's length at its number of distinct 8-bit colours (B2.35).
+- **End of pass** — fast-forward `master` to `cleanup`, push `master` to `origin`, delete the `cleanup` branch (origin/master is an ancestor, so no force push; if it has moved, stop and ask).
 
 ### Q2 — defaults already taken (overrule any; new defaults are added here as rows)
 
@@ -119,7 +104,7 @@ Tick one box per decision (change `[ ]` to `[x]`, or click it in a preview that 
 - [x] 🔴 **O1.1.** [`-mechanical`] Delete the dead and prototype files excluded from scope in section 2 (or move them to `archive/` if their history should stay visible): `simple_gui/` (the MathWorks GUIDE tutorial from 2002/2003, unrelated to this project); `mandelApp.m` + `.fig` and `mandelbrotApp.m` + `.fig` (broken GUIDE prototypes); `createColormapDropdown.m` (a standalone `surf(peaks)` snippet — fold colormap selection into the main app instead); `mandelbrot_parallel_test.m` (a benchmark copied from a MathWorks blog post — delete, or fix and move to `benchmarks/`). Clear win, and it dissolves B2.17–B2.20 and B3.3 outright.
 - [x] 🔴 **O1.2.** [`-mechanical`] Remove the leftover `display(get_color_mode)` debug output at `mandelbrot_gui.m:372`, in `set_color_mode`. It is live code rather than commented-out code, so it is not covered by the Stage 1 triage.
 - [ ] 🔴 **O1.3.** [`-mechanical`] Add a `LICENSE` file for the project, and settle the two pieces of third-party code still in use. **The third-party code is settled** (work log 3.3): `mat2im.m` (File Exchange, Rob Campbell 2009) is deleted, and the two movie loops in `mandelbrot.m` and `mandelbrot_gui.m` now call the project's own `depth_to_rgb.m`, which uses base MATLAB only, is `isequal` to `mat2im` on all 270 non-constant cases tested, and colours a constant frame with the first colormap row, closing B2.9. `escape_depth.m` no longer carries the MathWorks copyright line or the `PARALLELDEMO_GPU_MANDELBROT` reference; its code is unchanged in behaviour, B1.1's `z = c` start included. The golden reference was not recaptured: replay is identical. **Only the `LICENSE` file remains, waiting on Q4.**
-- [ ] 🔴 **O1.4.** [`-mechanical`] Write a README (currently just `# Mandelbrot`): what the explorer does with a screenshot, how to launch it, the controls (left/right click, modes), the minimum MATLAB release, and required vs optional toolboxes (Parallel Computing, Advanpix `mp`) with what degrades without each. Depends on O2.1 for "how to launch it".
+- [ ] 🔴 **O1.4.** [`-mechanical`] Write a README (currently just `# Mandelbrot`): what the explorer does with a screenshot, how to launch it, the controls (left/right click, modes), the minimum MATLAB release, and required vs optional toolboxes (Parallel Computing, Advanpix `mp`) with what degrades without each. Depends on O2.1 for "how to launch it". The user asked (2026-11-28) for it to be illustrated: two or three screenshots of `mandelbrot_gui` (e.g. launch view, a deep zoom at an interesting location with the controls visible, a different colormap) and a GIF of a zoom into an interesting location rendered with the app's own movie feature (GO!) and converted frame by frame to GIF; images in `docs/images/`, GIF kept to a few MB, zoom kept above width 1e-11 (no Advanpix), intermediate `.mp4` not committed.
 - [x] 🔴 **O1.5.** [`-mechanical`] Delete the commented-out blocks whose Stage 1 verdict is *superseded* or *scaffolding*, citing each row of section 3.1.4: T1 (`generate_frame.m`, the `%[X,Y]=meshgrid(...mp...)` line), T2 (`explore_click.m`, `%D=D*depth_levels/...`), T3 and T4 (`mandelbrot.m`, `%global location` and `%zoom_iter`), T6, T8, T9, T10 and T12 (`mandelbrot_gui.m`: the old `% global ...` line, the `DefaultFigureMenu`/`clear variables` lines, the colour-mode popup, the `enter_x`/`enter_y` edit boxes, `%zoom_iter`). Comment-only, so `check_stage1` with an empty map must still pass on every touched file. Leave T5, T7, T11, T13 and T14 for O2.8.
 - [ ] 🟠 **O2.1.** [`stage3`] Pick one GUI approach and one entry point. Today there are three competing ones and none fully works (section 2). GUIDE is deprecated and slated for removal. Options: port `mandelbrot_gui` to a `uifigure`-based app (App Designer `.mlapp`, or programmatic `uifigure` + `uigridlayout`) with a single entry function; or keep classic `figure`/`uicontrol` in one clean function file. Then delete whichever of `mandelbrot.m` / `mandelbrot_gui.m` loses. A real design decision for the user.
 - [ ] 🟠 **O2.2.** [`stage3`] Remove the global state. The main files share 23 distinct `global` names (`center`, `width`, `resolution`, `cmap`, `D`, …; Code Analyzer flags GVMIS / PFGV / TLEV). Stale state leaks between runs — `clear variables` at `mandelbrot.m:49` does **not** clear globals — and two windows at once are impossible. Hold the state in one struct or `handle` class and pass it explicitly. Wide call-site surface; shaped by O2.1. Dissolves B3.1. Note from B2.30: the `clear variables` line is gone, so the script now leaves the caller's variables alone; the globals still keep their values from one run to the next, as before.
