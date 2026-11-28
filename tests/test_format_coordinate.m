@@ -6,7 +6,9 @@ classdef test_format_coordinate < mandelbrot_test_case
 %   steps by less than the spacing, so that it reads back within half a pixel and
 %   neighbouring pixels differ, never more digits than double resolves, and no minus
 %   sign on a zero. Without one, it must be '%.17g', which reads back exactly (B2.11).
-%   The mp path is not tested, since Advanpix is not installed here.
+%   In scientific notation the text must keep the same last digit, and be shorter near
+%   zero at a deep zoom (B3.11). The mp path is tested with a stand-in mp, since
+%   Advanpix is not installed here.
 %
 % See also FORMAT_COORDINATE, TEST_EXPLORE_MOUSE_MOVE, MANDELBROT_TEST_CASE
 
@@ -67,6 +69,56 @@ classdef test_format_coordinate < mandelbrot_test_case
                 test_case.verifyEqual(format_coordinate(0.1, spacing{1}), ...
                     '0.10000000000000001', sprintf('spacing %g', spacing{1}));
             end
+        end
+
+        function scientific_keeps_the_last_digit(test_case)
+            % the same last digit as the fixed-point text, in scientific notation (B3.11)
+            % {value, spacing, expected text}
+            cases = {1.2345678e-21, 1e-24, '1.2346e-21'; ...
+                -1.2345678e-21, 1e-24, '-1.2346e-21'; ...
+                -0.840018751752590, 1e-3, '-8.400e-01'; ...
+                9.996, 0.01, '9.996e+00'; ...
+                9.9996, 0.01, '1.0000e+01'; ...
+                1234.567, 3, '1.235e+03'; ...
+                -1e-30, 0.02, '0'};
+            for k = 1:size(cases, 1)
+                [value, spacing, expected] = cases{k, :};
+                test_case.verifyEqual(format_coordinate(value, spacing, 'scientific'), ...
+                    expected, sprintf('%.17g at spacing %g', value, spacing));
+            end
+            test_case.verifyEqual(format_coordinate(0.1, NaN, 'scientific'), ...
+                '0.10000000000000001', 'no spacing: in full, whatever the notation');
+            test_case.verifyEqual(format_coordinate(0.1, 0.01, 'fixed'), '0.100');
+        end
+
+        function scientific_neighbouring_pixels_differ(test_case)
+            % near zero at a deep zoom, where the fixed-point text is long (B3.11)
+            for spacing = [1e-25 / 59, 1e-25 / 1099, 1e-35]  % above eps(3e-21)
+                values = 3e-21 + (-10:10) * spacing;
+                texts = arrayfun(@(v) format_coordinate(v, spacing, 'scientific'), ...
+                    values, 'UniformOutput', false);
+                label = sprintf('spacing %g', spacing);
+                test_case.verifyEqual(numel(unique(texts)), numel(values), label);
+                test_case.verifyEqual(str2double(texts), values, 'AbsTol', spacing / 2, label);
+                fixed = format_coordinate(values(1), spacing);
+                test_case.verifyLessThan(numel(texts{1}), numel(fixed), ...
+                    [label, ': shorter than "', fixed, '"']);
+            end
+        end
+
+        function mp_follows_the_spacing(test_case)
+            % with a stand-in mp, whose num2str writes as many digits as asked: the
+            % significant digits follow the spacing, past double's 17
+            use_stand_in_mp(test_case);
+            value = mp(-0.743643887037151);
+            % a spacing of 1.7e-32 takes 32 decimals, so 32 significant digits here
+            shown = format_coordinate(value, 1e-30 / 59);
+            test_case.verifyEqual(shown, num2str(value, 32));
+            test_case.verifyGreaterThan(numel(shown), 30, shown);
+            test_case.verifyEqual(str2double(shown), double(value), 'AbsTol', 1e-16, shown);
+            test_case.verifyEqual(format_coordinate(value, 1e-30 / 59, 'scientific'), ...
+                shown, 'num2str chooses the notation');
+            test_case.verifyEqual(format_coordinate(value), num2str(value, 17));
         end
     end
 end

@@ -46,12 +46,15 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
         %   use_stand_in_mp(test_case)
         %
         %   Advanpix is commercial and not installed here, so the code's mp path is
-        %   exercised with a stand-in: a class mp, a subclass of double, whose plus and
-        %   minus return mp, as Advanpix arithmetic does, and whose static Digits
-        %   remembers the precision last set and returns it, as mp.Digits() does (empty
-        %   until one is set). Its arithmetic is double, so it shows which class each
-        %   value has, which branch the code takes and what precision it asks for, not
-        %   anything about Advanpix's precision itself. The
+        %   exercised with a stand-in: a class mp, a subclass of double, whose plus,
+        %   minus, real and imag return mp, as Advanpix's do (a subclass of double
+        %   would otherwise get double back), and whose static Digits remembers the
+        %   precision last set and returns it, as mp.Digits() does (empty until one is
+        %   set). Its arithmetic is double, so it shows which class each value has,
+        %   which branch the code takes and what precision it asks for, not anything
+        %   about Advanpix's precision itself; num2str gives it as many significant
+        %   digits as it is asked for, from the double's exact binary value, which is
+        %   enough to stand for a long mp text. The
         %   class is written to a temporary folder put on the path; both are removed,
         %   and the class cleared, when the test ends. Call it before making any figure
         %   or EXPLORER_STATE that may come to hold an mp value, so that the figure is
@@ -82,6 +85,12 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
                 '        end'
                 '        function c = minus(a, b)'
                 '            c = mp(double(a) - double(b));'
+                '        end'
+                '        function part = real(a)'
+                '            part = mp(real(double(a)));'
+                '        end'
+                '        function part = imag(a)'
+                '            part = mp(imag(double(a)));'
                 '        end'
                 '    end'
                 '    methods (Static)'

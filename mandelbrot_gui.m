@@ -26,7 +26,9 @@ function mandelbrot_gui(options)
 %
 %   The controls, and what their nested callbacks below do as written:
 %     Explore / Movie    set_app_mode switches app_mode. Explore turns the two centre
-%                        boxes back into readouts, hides every control Movie shows, so
+%                        boxes back into readouts (a readout too long for its box at a
+%                        deep zoom is cut to fit and given in full in the box's tooltip,
+%                        EXPLORE_MOUSE_MOVE, B3.11), hides every control Movie shows, so
 %                        the controls are as they were at launch (B2.23), and redraws
 %                        the current view, at the width and centre it had, so the zoom
 %                        rectangle follows the pointer and clicks zoom again from where
@@ -377,7 +379,9 @@ function mandelbrot_gui(options)
 
     % the two centre boxes are wide enough for the longest text FORMAT_COORDINATE writes
     % at 17 significant digits, such as '-0.00012345678901234567' or
-    % '-1.2345678901234568e-05', 137 pixels in the default font (B2.26)
+    % '-1.2345678901234568e-05', 137 pixels in the default font (B2.26), and any '%.17g'
+    % text, 141 pixels with a three-digit exponent; a deeper readout that does not fit
+    % is cut to fit by explore_mouse_move, in full in the box's tooltip (B3.11)
     show_x_center = uicontrol(fig, ...
         'Visible', 'on', 'Style', 'text', ...
         'Position', [289, 8, 145, 20]);

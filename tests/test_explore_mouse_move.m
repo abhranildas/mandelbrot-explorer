@@ -13,9 +13,13 @@ classdef test_explore_mouse_move < mandelbrot_test_case
 %   in its direction, with a last digit that steps by less than a pixel but by no less
 %   than a tenth of one (B2.11), at a shallow and at a deep zoom. location must equal
 %   COMPLEX_AT_PIXEL at the pointer's pixel, CurrentPoint(1, 1:2), in both its real and
-%   its imaginary part, so the imaginary part follows the pointer's y (B2.22). The state
-%   belongs to the test's own figure, which is closed when each test ends, so nothing is
-%   left to restore.
+%   its imaginary part, so the imaginary part follows the pointer's y (B2.22). Live boxes
+%   are the GUI's, 145 pixels wide, since a readout is fitted to its box. Below a width
+%   of about 1e-17 every readout must fit its box: in double, a part near zero in
+%   scientific notation, with no tooltip, and with a stand-in mp, whose text follows
+%   the spacing alone, cut to the longest start that fits, ending in an ellipsis, with
+%   the full text in the tooltip (B3.11). The state belongs to the test's own figure,
+%   which is closed when each test ends, so nothing is left to restore.
 %
 % See also EXPLORE_MOUSE_MOVE, SHOW_FRAME, EXPLORER_STATE, COMPLEX_AT_PIXEL,
 %          FORMAT_COORDINATE, MANDELBROT_TEST_CASE
@@ -36,7 +40,82 @@ classdef test_explore_mouse_move < mandelbrot_test_case
                 check_move(test_case, fig, state, figure_point{1}, readout);
             end
         end
+
+        function deep_readout_fits_its_box(test_case)
+            % Below a frame width of about 1e-17 a readout can outgrow its box (B3.11).
+            % In double, a real part near zero is shown in scientific notation, which
+            % fits, and one at 1e-19, whose fixed-point text fits, stays in fixed
+            % point; neither has a tooltip, and the imaginary part, near 1, fits as is.
+            test_case.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
+                'use_multiprecision:no_advanpix'));
+            % {center, width, real part's notation}
+            frames = {3e-21 + 1i, 1e-25, 'scientific'; 3e-21 + 1i, 1e-19, 'fixed'};
+            for k = 1:size(frames, 1)
+                [fig, state] = start_explorer(test_case, 'live', frames(k, 1:2));
+                for figure_point = {[15, 30], [45, 10]}
+                    [location, spacing, label] = move_to(fig, state, figure_point{1});
+                    verify_fits(test_case, state.show_x_center, label);
+                    verify_fits(test_case, state.show_y_center, label);
+                    test_case.verifyEqual(state.show_x_center.String, format_coordinate( ...
+                        real(location), spacing(1), frames{k, 3}), [label, ', real part']);
+                    test_case.verifyEqual(state.show_y_center.String, format_coordinate( ...
+                        imag(location), spacing(2)), [label, ', imaginary part']);
+                    test_case.verifyEqual({state.show_x_center.TooltipString, ...
+                        state.show_y_center.TooltipString}, {'', ''}, [label, ', tooltips']);
+                end
+            end
+        end
+
+        function deep_mp_readout_is_cut_to_fit(test_case)
+            % In mp the text follows the spacing alone, past what any box holds: it is
+            % cut to fit, ending in an ellipsis, and the tooltip carries it in full
+            % (B3.11). The stand-in mp writes as many digits as asked for.
+            use_stand_in_mp(test_case);
+            deep_frame = {-0.743643887037151 + 0.131825904205330i, 1e-30};
+            [fig, state] = start_explorer(test_case, 'live', deep_frame);
+            for figure_point = {[15, 30], [45, 10]}
+                [location, spacing, label] = move_to(fig, state, figure_point{1});
+                test_case.assertClass(location, 'mp', label);
+                parts = {real(location), imag(location)};
+                boxes = [state.show_x_center, state.show_y_center];
+                for p = 1:2
+                    box = boxes(p);
+                    full_text = format_coordinate(parts{p}, spacing(p));
+                    box_label = sprintf('%s, box %d, "%s"', label, p, box.String);
+                    verify_fits(test_case, box, box_label);
+                    test_case.verifyEqual(box.TooltipString, full_text, box_label);
+                    shown = box.String;
+                    test_case.verifyEqual(shown(end), char(8230), box_label);
+                    kept = shown(1:end - 1);
+                    test_case.verifyTrue(startsWith(full_text, kept), box_label);
+                    test_case.verifyGreaterThan(numel(kept), 15, box_label);
+                    % the longest start that fits: one character more would not
+                    probe = uicontrol(fig, 'Style', 'text', 'Position', box.Position, ...
+                        'String', [full_text(1:numel(kept) + 1), char(8230)]);
+                    test_case.verifyGreaterThan(probe.Extent(3), probe.Position(3), ...
+                        [box_label, ': one more character would not fit']);
+                    delete(probe);
+                end
+            end
+        end
     end
+end
+
+function [location, spacing, label] = move_to(fig, state, figure_point)
+% MOVE_TO  Move the pointer to figure_point (pixels) and run the mouse-move callback.
+    fig.CurrentPoint = figure_point;
+    callback = fig.WindowButtonMotionFcn;
+    callback(fig, []);
+    location = state.location;
+    resolution = state.resolution;
+    spacing = [state.width, state.width * resolution(2) / resolution(1)] ./ (resolution - 1);
+    label = sprintf('width %g, pointer at figure point [%g %g]', state.width, figure_point);
+end
+
+function verify_fits(test_case, box, label)
+% VERIFY_FITS  The box's text must be no wider than the box.
+    test_case.verifyLessThanOrEqual(box.Extent(3), box.Position(3), ...
+        sprintf('%s: "%s" fits its box', label, box.String));
 end
 
 function [fig, state] = start_explorer(test_case, readout, frame)
@@ -66,9 +145,11 @@ function [fig, state] = start_explorer(test_case, readout, frame)
             state.show_x_center = uicontrol(fig, 'Style', 'text');
             state.show_y_center = uicontrol(fig, 'Style', 'text');
             delete([state.show_x_center, state.show_y_center]);
-        case 'live'
-            state.show_x_center = uicontrol(fig, 'Style', 'text');
-            state.show_y_center = uicontrol(fig, 'Style', 'text');
+        case 'live'  % the GUI's boxes, at its size, since a readout is fitted to its box
+            state.show_x_center = uicontrol(fig, 'Style', 'text', ...
+                'Position', [289, 8, 145, 20]);
+            state.show_y_center = uicontrol(fig, 'Style', 'text', ...
+                'Position', [464, 8, 145, 20]);
     end
     show_frame(state, generate_frame(state.width, state.center, state.resolution, ...
         state.depth_levels, state.log_colour, 'cpu'));

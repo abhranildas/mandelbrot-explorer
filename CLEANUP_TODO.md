@@ -62,6 +62,7 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 | Launch inputs (O2.4) | GO!'s zoom and length are inputs too, the launch mode and frame rate are not; any resolution, one not on the menu added as an entry in size order; one too big for the screen fitted as a menu entry is, with the warning; `'gpu'` without a GPU warns and launches on the CPU; the compute helpers get no `arguments` block | menu resolutions only; an error for `'gpu'` without a GPU; `arguments` blocks on the helpers too |
 | GPU and multiprecision (B3.4) | a frame computed in `mp` (below 1e-11 with Advanpix, or an `mp` centre or width passed in) is computed on the CPU in gpu mode, with one warning per session; the GPU checkbox stays ticked | refuse gpu mode below 1e-11 (stops deep zooms on the GPU setting), or turn an `mp` centre above 1e-11 back to `double` for the GPU (drops digits the caller passed) |
 | Multiprecision digits (B3.9) | `max(34, ceil(log10(scale / spacing)) + 3)`, `spacing` the smaller pixel spacing, `scale` the largest `abs(c)` in the frame but at least 4; set by `generate_frame` and by `complex_at_pixel` | width only, `ceil(-log10(width / (resolution(1) - 1)))` plus guard digits (the item's suggestion, about 0.6 of a digit less); more or fewer guard digits |
+| Deep readouts (B3.11) | fixed point to the pixel while it fits the box (measured by `Extent`); else scientific notation to the same digit, if shorter; else the longest start that fits, ending in `…`, with the full text in the box's tooltip; no tooltip when it fits; Movie mode boxes unchanged | right alignment so the last digits stay in view (hides sign and magnitude); the offset from the view centre in scientific notation; a smaller font or a second line |
 
 ---
 
@@ -208,7 +209,7 @@ Tick one box per decision (change `[ ]` to `[x]`); add a note after "Other:" if 
 - [ ] 🟡 **B3.8.** `mandelbrot_gui`'s movie colours every frame with the global `cmap`, the map `show_frame` installed for the frame that was on screen when Movie was chosen (the Movie case of `set_app_mode` redraws it), not with a map sized from each movie frame, as explore mode and, since B2.8, `mandelbrot.m`'s movie do. `depth_to_rgb` still stretches each frame over its own range, so the only difference is the number of rows, and the two agree whenever the view frame and the movie frame have the same number of distinct escape depths. Latent: at the app's 1100 by 600, the view frame had all 50 (`depth_levels`) at every width tried from 5 down to 5e-4, and so did every frame of B2.8's runs at 500 by 500; a smaller frame can have fewer (the 60-by-40 harness frame at width 3 has 38), and would then be coloured with the view's row count. Fix: colour each movie frame as `mandelbrot.m` now does. That would put the expression `hot(max(numel(unique(frame(~isnan(frame)))), 1))` in three places (`show_frame` and both movie loops), which argues for one small helper. Found in B2.8, by reading and running it. Since B2.25 that helper exists: the length is `colour_scale(frame)`, which `show_frame` and `mandelbrot.m` use, so the fix is `depth_to_rgb(frame, escape_colormap(cmap_name, colour_scale(frame)))` per frame. In log colour the length now depends on the frame's shallowest escape (195 rows at the launch view, falling towards `depth_levels` as the zoom deepens), so the view's map and a movie frame's differ in length more often than before. A longer map still gives each depth a row of its own but colours the frame a little differently from explore mode; a shorter one can merge depths. **Note from O2.2:** the global `cmap` is now the window's `explorer_state` property `cmap`, still written by `show_frame` and read by GO!; nothing else about this item changed. **Note from O2.1:** `mandelbrot.m` is deleted, so GO! is the only movie and this item stands for it alone; the per-frame form the script used, `depth_to_rgb(frame, escape_colormap('hot', colour_scale(frame)))`, is the model for the fix, and the expression would now sit in two places, `show_frame` and GO!'s `render_frame`.
 - [x] 🟡 **B3.9.** `generate_frame`'s multiprecision is too coarse for the pixels below a width of about 1e-31. It sets `mp.Digits(34)` above 1e-33 and `mp.Digits(ceil(abs(log10(width))) + 3)` below. But neighbouring pixel centres at 1100 columns are `width / 1099` apart, and telling them apart near `|c|` of 1 takes about `-log10(width) + 3` significant digits, before allowing for rounding in the iteration. So from about 1e-31 down the frame is one or two digits short: 35 or 36 needed against 34 just above 1e-33, and one more than the formula gives below it. Neighbouring pixels can then share a value, and the image pixelates. Latent: unreachable while `mp` isn't installed. Size `Digits` from the pixel spacing, `ceil(-log10(width / (resolution(1) - 1)))` plus a few guard digits, and keep 34 as a floor. Found in B2.11, by reading. **Fixed** (work log 3.4): a new function, `multiprecision_digits(center, width, resolution)`, gives `max(34, ceil(log10(scale / spacing)) + 3)`, `spacing` the smaller pixel spacing and `scale` the largest `abs(c)` in the frame but at least 4, the size `z^2 + c` is rounded at, so one rounding unit is a thousandth of a pixel. Both `generate_frame` and `complex_at_pixel` now set `mp.Digits` from it, the second from the frame it is given. Counted in exact decimal arithmetic at 1100 by 600, the old rule merged neighbouring columns at the iteration's rounding unit from 1e-30 down, only 101 of the 1100 distinct from 1e-31, and the new one keeps all 1100 and 600 rows at every width tried; it passes 34 below about 4.4e-28. Five new tests, two failing on HEAD; golden replay unchanged.
 - [ ] 🟡 **B3.10.** `mandelbrot_gui`'s resolution menu fits the window to the primary screen only. `screen_work_area` takes Java's maximum window bounds, which describe the primary screen, and cuts them to `groot`'s `ScreenSize`, also the primary screen. So a window on a second monitor is moved onto the primary one, and sized for it, when an entry is chosen. Also, at a display scale above 100% I could not check that Java's bounds are in the same units as MATLAB's figure pixels, since this screen is at 96 dpi. If they are not, the cut to `ScreenSize` makes the work area the whole screen, taskbar included, and the bottom of a full-height window, where the controls are, could sit behind the taskbar. Latent on this single screen at 96 dpi. Use the `groot` `MonitorPositions` row that holds the window, and check the scaled case on a scaled display. Found in B2.14, from reading.
-- [ ] 🟡 **B3.11.** The centre readouts can still outgrow their boxes below a width of about 1e-17. Since B2.26 the boxes hold 23 characters, 137 pixels in the default font. That is every `'%.17g'` text with a two-digit exponent, which the Movie mode boxes show, and every fixed-point readout with up to 20 decimals, which `format_coordinate` writes for a pixel spacing above 1e-20, a frame more than about 1.1e-17 across (6e-18 for the imaginary part, over 600 rows). Below that, a coordinate within about 1e-4 of zero gets one more decimal for each tenfold zoom, and a typed movie centre under 1e-99 gets a three-digit exponent, 24 characters. Without Advanpix such frames are far past the pixelation width of 1e-11, so the frame itself shows nothing worth reading. With it, `format_coordinate`'s `mp` path follows the spacing alone, so the text grows by a digit for each tenfold zoom with no cap. Latent: the `mp` path is unreachable while Advanpix is not installed. A tooltip with the full text, or right alignment so that the last digits stay in view, are options. Found in B2.26, by reading `format_coordinate`.
+- [x] 🟡 **B3.11.** The centre readouts can still outgrow their boxes below a width of about 1e-17. Since B2.26 the boxes hold 23 characters, 137 pixels in the default font. That is every `'%.17g'` text with a two-digit exponent, which the Movie mode boxes show, and every fixed-point readout with up to 20 decimals, which `format_coordinate` writes for a pixel spacing above 1e-20, a frame more than about 1.1e-17 across (6e-18 for the imaginary part, over 600 rows). Below that, a coordinate within about 1e-4 of zero gets one more decimal for each tenfold zoom, and a typed movie centre under 1e-99 gets a three-digit exponent, 24 characters. Without Advanpix such frames are far past the pixelation width of 1e-11, so the frame itself shows nothing worth reading. With it, `format_coordinate`'s `mp` path follows the spacing alone, so the text grows by a digit for each tenfold zoom with no cap. Latent: the `mp` path is unreachable while Advanpix is not installed. A tooltip with the full text, or right alignment so that the last digits stay in view, are options. Found in B2.26, by reading `format_coordinate`. **Fixed** (work log 3.4): `explore_mouse_move` keeps B2.11's fixed point to the pixel wherever it fits, measured by the box's `Extent`; a text that does not fit is written in scientific notation with the same last digit if that is shorter (`format_coordinate`'s new optional `notation` input), and one that still does not, in practice only on the `mp` path, shows its longest start that fits, ending in an ellipsis, with the full text in the box's tooltip; a readout that fits has no tooltip. In the GUI at 1e-25, near a zero real part, HEAD wrote a 181-pixel text into the 145-pixel box and the fix writes `2.9999697e-21`, 77 pixels; with a stand-in `mp` at 1e-30, a 35-character text that would take 209 pixels is cut to 142 pixels, the tooltip holding it whole. The Movie mode boxes need nothing: any `'%.17g'` text, three-digit exponent included, takes at most 141 pixels. Five new tests, all failing on HEAD; golden replay unchanged.
 
 </div>
 
@@ -6231,6 +6232,104 @@ Test Summary:
 That is B3.4's 163 and the five new tests. `checkcode`: 0 messages over all 41 `.m` files in the root, `tests/` and `tools/`; a first run gave 4 in the new test class, a loop variable named `center` like the class's property, renamed `frame_center`. Every harness frame is wider than 1e-11 and Advanpix is not installed, so replay was expected to pass unchanged, and did, verbatim: `golden_harness replay: all 12 entries identical`.
 
 **Plan items.** B3.9 ticked. The 0.4 heading stays ☑️, since no 🔴 item is open. A Q2 row records the rule and its alternatives, added in a plan-only commit after this one.
+
+**New findings.** None: no bug, organizational item or optimization was found.
+
+</div>
+
+</details>
+
+<details style="margin:0.7em 0 0.7em 1.5em">
+<summary><h5 style="display:inline; margin:0; font-size:0.92em">B3.11 — deep readouts and their boxes</h5></summary>
+
+<div style="margin-left:1.5em">
+
+**What was wrong.** I re-located it by name: `explore_mouse_move`'s local `show_readout` writes `format_coordinate(value, spacing)` into each centre box, 145 pixels wide since B2.26, and nothing checks that the text fits. The item still held at HEAD (`f524b3f`). Measured in R2024a, with boxes of the GUI's size in its default font (MS Sans Serif, 8 points): 23 characters such as `-0.00012345678901234567` take 137 pixels, a `'%.17g'` text with a three-digit exponent, `-1.2345678901234568e-100`, 141, and `0.0000000000000000000012346`, 27 characters, 163. In double, `format_coordinate` never shows more than 17 significant digits, so a coordinate of size about 0.1 or more always fits; what overflows is a part within about 1e-5 of zero, whose fixed-point text gains a leading zero for each tenfold zoom. In `mp` the text follows the spacing alone, with no cap.
+
+**Reproduced, in double.** A scratch probe built the explore state as `test_explore_mouse_move` does, at 60 by 40 with boxes at the GUI's positions and size, drew the first frame through `show_frame`, and moved the pointer through the installed `WindowButtonMotionFcn`, at the centre `3e-21 + 1i`, whose real part is near zero, at widths 1e-18, 1e-20 and 1e-25, and at the seahorse-valley centre at 1e-25. On a `git archive` copy of HEAD, verbatim, one line per box, the first pointer position:
+
+```
+width 1e-18  re   class double box "-0.00000000000000000026" extent 137 of 145, tooltip ""
+width 1e-20  re   class double box "0.0000000000000000000004" extent 145 of 145, tooltip ""
+width 1e-25  re   class double box "0.000000000000000000002999974" extent 175 of 145, tooltip ""
+width 1e-25  im   class double box "1.0000000000000000" extent 109 of 145, tooltip ""
+width 1e-25  re   class double box "-0.7436438870371510" extent 113 of 145, tooltip ""
+width 1e-25  im   class double box "0.13182590420533000" extent 115 of 145, tooltip ""
+```
+
+At 1e-25 the real part needs 175 pixels of a 145-pixel box, and only its leading zeros would show. The imaginary part near 1, and both parts at the seahorse centre, are capped at 17 significant digits and fit.
+
+**Reproduced, in `mp`, with a stand-in.** The tests' stand-in `mp` is a subclass of `double`, and two things kept it from reaching `format_coordinate`'s `mp` branch. `real` and `imag` of a subclass of `double` return `double`, where Advanpix's return `mp`; and `format_coordinate` chose its branch with `isa(value, 'double')`, which is true for the stand-in. So on HEAD the stand-in readout at 1e-30 shows the `double` text, `-0.7436438870371510`, 113 pixels. What HEAD writes for a real Advanpix value is its `mp` branch, `num2str(value, significant)` with `significant` from the spacing; on that 60-by-40 frame at 1e-30 the spacing is 1.7e-32, 32 decimals, and the stand-in's `num2str` gives `-0.74364388703715100792379644190078`, 35 characters, measured at 209 pixels in a 145-pixel box. At the GUI's 1100 columns, 34 decimals, it would be 2 characters longer.
+
+**The decision.** I kept B2.11's rule, fixed point to the pixel, wherever it fits, and added two steps only for a text that does not. First, scientific notation with the same last digit, if that is shorter: near zero it drops the run of leading zeros and keeps every digit to the pixel, `2.999974e-21` for the case above. Second, if that does not fit either, which in practice is only the `mp` path, the box shows the longest start of the text that fits, with its last digits replaced by an ellipsis, `…`, keeping any exponent, and the box's tooltip holds the whole text, every digit to the pixel. A text that fits has no tooltip, so the readouts at launch and on return from Movie mode are as before, which `test_mandelbrot_gui` checks. I kept the start of the number, not its end: the sign and the leading digits say where the pointer is, and the start of the shown text is the start of the tooltip's. Right alignment, so that the changing last digits stay in view, was the item's other option; it would hide the sign and the magnitude, which matter more for reading a coordinate off, and leaves no way to see the rest. The offset from the view's centre in scientific notation would read well at any depth but is no longer the coordinate the box is labelled with. Fitting is measured with the box's `Extent`, not counted in characters, since a digit, a point, an `e` and the ellipsis differ in width and the font differs by platform: the cut starts from a guess in proportion to the overflow and then moves a character at a time, so a mouse move costs a few `Extent` reads only when the text overflows. A Q2 row records the choice and the alternatives.
+
+**Movie mode needs nothing.** The Movie mode centre boxes show `format_coordinate(value)`, `'%.17g'`, at most 24 characters, sign, 17 digits, point and a three-digit exponent, which takes 141 of the box's 145 pixels in the edit style too; the item's "24 characters" case fits. With an `mp` movie centre they show `num2str(value, 17)`, the same 17 digits. They are edit boxes, so a text that did overflow would scroll as it is typed into.
+
+**The fix.** `format_coordinate` takes an optional third input, `notation`: `'fixed'`, the default and the text as before, or `'scientific'`, which writes a `double` with `'%.*e'` and the same last digit, worked out from the value as rounded to the pixel, so that 9.9996 at a spacing of 0.01 is `1.0000e+01`, as its fixed-point text is `10.000`; a value that rounds to zero is `0`. An `mp` value is written with `num2str` in either notation, as before. It now tells the branches apart with `isa(value, 'mp')` rather than `isa(value, 'double')`, which is the same test for a `double` and for Advanpix's `mp`, and lets the stand-in, a subclass of `double`, take the `mp` branch. In `explore_mouse_move`, `show_readout` writes the fixed-point text with an empty tooltip, then, if its `Extent` is wider than the box, the scientific text if shorter, and if that still overflows, the tooltip and a new local function, `cut_to_fit`, that shows the longest start that fits. Three small local functions measure the fit.
+
+**Evidence, with the fix.** The same probe on the working tree, verbatim, the first pointer position:
+
+```
+width 1e-18  re   class double box "-0.00000000000000000026" extent 137 of 145, tooltip ""
+width 1e-20  re   class double box "0.0000000000000000000004" extent 145 of 145, tooltip ""
+width 1e-25  re   class double box "2.999974e-21" extent  71 of 145, tooltip ""
+width 1e-25  im   class double box "1.0000000000000000" extent 109 of 145, tooltip ""
+width 1e-25  re   class double box "-0.7436438870371510" extent 113 of 145, tooltip ""
+width 1e-25  im   class double box "0.13182590420533000" extent 115 of 145, tooltip ""
+width 1e-30  re   class mp     box "-0.7436438870371510079…" extent 142 of 145, tooltip "-0.74364388703715100792379644190078"
+width 1e-30  im   class mp     box "0.13182590420532999675…" extent 144 of 145, tooltip "0.13182590420532999675451435450668"
+24.1.0.2537033 (R2024a)
+```
+
+The last two lines are the stand-in run, with `real` and `imag` overloaded as below; MATLAB's console dropped the ellipsis from the printed text, so I put it back in these two lines, and a separate check read the box's last character as code 8230, the box measured at 142 pixels with it. The second pointer position gave the same picture: `3.000025e-21` at 1e-25, and the same cut texts in `mp`. In double nothing changed down to 1e-20, where the fixed-point text still fits, at 145 of 145 pixels; below it, the part near zero switches to scientific notation and fits with room to spare, and no tooltip is needed, since every digit is shown.
+
+**In the GUI itself.** A second probe launched `mandelbrot_gui` at 300 by 200, centre `3e-21 + 1i`, at widths 1e-18 and 1e-25, with a search cap of 3000, put the axes' `CurrentPoint` on two pixels through the figure's `CurrentPoint`, in pixels, and ran the window's `WindowButtonMotionFcn`. Verbatim, HEAD's copy and then the working tree, at the first pixel; each `location` line is the pointer's point, the two `box` lines below it the real and imaginary readouts:
+
+```
+--- HEAD
+width 1e-18  pixel [60 50], location -2.9967558528428094e-19+1i
+width 1e-18  box "-0.000000000000000000300" extent 143 of 145, tooltip ""
+width 1e-18  box "1.0000000000000000" extent 109 of 145, tooltip ""
+width 1e-25  pixel [60 50], location 2.9999697324414715e-21+1i
+width 1e-25  box "0.0000000000000000000029999697" extent 181 of 145, tooltip ""
+width 1e-25  box "1.0000000000000000" extent 109 of 145, tooltip ""
+--- fix
+width 1e-18  pixel [60 50], location -2.9967558528428094e-19+1i
+width 1e-18  box "-0.000000000000000000300" extent 143 of 145, tooltip ""
+width 1e-18  box "1.0000000000000000" extent 109 of 145, tooltip ""
+width 1e-25  pixel [60 50], location 2.9999697324414715e-21+1i
+width 1e-25  box "2.9999697e-21" extent  77 of 145, tooltip ""
+width 1e-25  box "1.0000000000000000" extent 109 of 145, tooltip ""
+24.1.0.2537033 (R2024a)
+```
+
+At the second pixel, `[241 150]`, HEAD showed `0.0000000000000000000030000303`, 181 pixels, and the fix `3.0000303e-21`, 77; at 1e-18 both showed `0.000000000000000000306`. A first run of this probe set the `CurrentPoint` in the figure's normalized units, which the GUI leaves it in, and so read points far outside the frame; I discarded it.
+
+**Tests.** `test_format_coordinate` has three new tests. `scientific_keeps_the_last_digit` checks seven cases, among them `1.2345678e-21` at a spacing of 1e-24, `1.2346e-21`, its negative, `-0.84001875175259` at 1e-3, `-8.400e-01`, the carry case, `9.9996` at 0.01, `1.0000e+01`, and a value that rounds to zero, `0`; and that without a spacing the notation is ignored. `scientific_neighbouring_pixels_differ` checks, near 3e-21 at three spacings down to 1e-35, that 21 neighbouring pixels give 21 different texts, each within half a pixel, and shorter than the fixed-point text. `mp_follows_the_spacing`, with the stand-in, checks that the `mp` branch gives `num2str(value, 32)` at a spacing of 1.7e-32, more than 30 characters, in either notation, and `num2str(value, 17)` without a spacing. `test_explore_mouse_move`'s live boxes are now the GUI's, 145 by 20 at its two positions, where they were MATLAB's default 60 pixels wide; the readout is now fitted to its box, and in a 60-pixel box the existing deep case, 14 characters at 1e-9, would have been cut. Its two new tests: `deep_readout_fits_its_box` at `3e-21 + 1i`, at 1e-25 the real part in scientific notation and at 1e-19 in fixed point, both fitting, with no tooltip; and `deep_mp_readout_is_cut_to_fit`, with the stand-in at 1e-30, checks for both parts at two pointer positions that the box fits, that its tooltip is the full text, that it ends in the ellipsis, that what precedes it is a start of the full text of more than 15 characters, and that one more character would not fit, measured on a scratch box of the same size. The tests' stand-in `mp` now overloads `real` and `imag` to return `mp`, as Advanpix does; the B3.1, B3.4 and B3.9 tests that use it still pass. On a HEAD copy with the new test files, all five new tests fail, and the existing ones pass, the 145-pixel boxes included. The headers of both test classes and of `mandelbrot_test_case` say what the new tests and the stand-in do.
+
+**Call sites, and why the list is exhaustive.** `format_coordinate` gained an optional input, so no call site had to change. `git grep -n -I` over every tracked file outside this plan for `format_coordinate(` finds `explore_mouse_move`'s two calls, now in `show_readout`, and `mandelbrot_gui`'s four, the Movie mode boxes, `read_center_part`'s reset and its warning, all with one argument, plus the tests. For `show_x_center`, `show_y_center` and `TooltipString` it finds the boxes' creation and `set_movie_controls` in `mandelbrot_gui`, which sets the movie tooltips and clears them on the way back to Explore before the redraw writes the readouts again, and `explorer_state`'s properties; nothing else writes the boxes' tooltips. The README does not describe the readout. No ancestral or excluded directory remains (O1.1).
+
+**Headers.** `format_coordinate` describes the new input, its rule and its zero, and how the `mp` branch is chosen and tested. `explore_mouse_move` says how a readout that does not fit is shown, and that the boxes' `String` and `TooltipString` are set; `show_readout` and `cut_to_fit` have headers of their own. `mandelbrot_gui`'s comment at the boxes says what any `'%.17g'` text takes and that a deeper readout is cut to fit, and its description of Explore mode says the same. Every touched line is 100 characters or fewer, with LF line endings.
+
+**Checks**, MATLAB R2024a (24.1.0.2537033). `buildtool`, exit status 0, verbatim:
+
+```
+Analysis Summary:
+    Total Files: 37
+         Errors: 0 (Threshold: 0)
+       Warnings: 0 (Threshold: Inf)
+
+Test Summary:
+    Total Tests: 173
+         Passed: 173
+         Failed: 0
+     Incomplete: 0
+       Duration: 206.8568 seconds testing time.
+```
+
+That is B3.9's 168 and the five new tests. `checkcode`: 0 messages over all 41 `.m` files in the root, `tests/` and `tools/`. The harness does not use the readout or `format_coordinate`, so replay was expected to pass unchanged, and did, verbatim: `golden_harness replay: all 12 entries identical`.
+
+**Plan items.** B3.11 ticked. The 0.4 heading stays ☑️, since no 🔴 item is open. A Q2 row records the choice.
 
 **New findings.** None: no bug, organizational item or optimization was found.
 

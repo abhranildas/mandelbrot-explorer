@@ -11,7 +11,11 @@ function explore_mouse_move(state)
 %   FORMAT_COORDINATE to the precision of the frame's pixel spacing in its direction,
 %   width / (resolution(1) - 1) across and height / (resolution(2) - 1) down, the spacing
 %   of FRAME_GRID, so neighbouring pixels show different numbers at any zoom (B2.11); a
-%   frame one pixel wide or tall takes its whole width or height instead. The centre is
+%   frame one pixel wide or tall takes its whole width or height instead. A text wider
+%   than its box, which a deep zoom can give, near zero or in mp, is written in
+%   scientific notation, to the same digit, if that is shorter; if it still does not
+%   fit, the box shows as much of it as fits, ending in an ellipsis, and the box's
+%   tooltip carries it in full; a text that fits has no tooltip (B3.11). The centre is
 %   only read: below a width of 1e-11 COMPLEX_AT_PIXEL converts its own copy to mp, and
 %   state.center keeps its class (B3.1).
 %
@@ -30,10 +34,10 @@ function explore_mouse_move(state)
 %            resolution      read: frame size [width height], pixels
 %            location        written: complex-plane coordinate under the pointer,
 %                            complex scalar
-%            show_x_center   read: handle of the box showing real(location), or empty
-%                            for none
-%            show_y_center   read: handle of the box showing imag(location), or empty
-%                            for none
+%            show_x_center   read: handle of the box showing real(location), whose String
+%                            and TooltipString are set, or empty for none
+%            show_y_center   read: handle of the box showing imag(location), whose String
+%                            and TooltipString are set, or empty for none
 % Output
 %   none
 %
@@ -61,8 +65,15 @@ function explore_mouse_move(state)
 end
 
 function show_readout(box, value, spacing)
-% SHOW_READOUT  Put value in the readout box, if there is one.
+% SHOW_READOUT  Put value in the readout box, if there is one, cut to fit if it must be.
 %   show_readout(box, value, spacing)
+%
+%   Writes FORMAT_COORDINATE's fixed-point text, to the pixel, with no tooltip. If its
+%   Extent is wider than the box, the scientific-notation text with the same last digit
+%   is tried instead, when it is shorter. If that does not fit either, the box shows as
+%   much of the text as fits, its last digits replaced by an ellipsis, and the full
+%   text, every digit to the pixel, goes in the box's tooltip (B3.11). Fitting is
+%   measured, not counted, since the width of a character depends on the font.
 %
 % Inputs
 %   box      handle of a uicontrol, or empty; an empty or deleted handle is skipped
@@ -72,7 +83,74 @@ function show_readout(box, value, spacing)
 % Output
 %   none
 
-    if isscalar(box) && isgraphics(box)
-        set(box, 'String', format_coordinate(value, spacing));
+    if ~(isscalar(box) && isgraphics(box))
+        return
     end
+    full_text = format_coordinate(value, spacing);
+    set(box, 'String', full_text, 'TooltipString', '');
+    if fits(box)
+        return
+    end
+    scientific = format_coordinate(value, spacing, 'scientific');
+    if numel(scientific) < numel(full_text)
+        full_text = scientific;
+        set(box, 'String', full_text);
+        if fits(box)
+            return
+        end
+    end
+    set(box, 'TooltipString', full_text);
+    cut_to_fit(box, full_text);
+end
+
+function cut_to_fit(box, full_text)
+% CUT_TO_FIT  Show the longest start of full_text that fits box, with an ellipsis.
+%   cut_to_fit(box, full_text)
+%
+%   Keeps the sign, the leading digits and any exponent, and replaces the digits after
+%   the ones kept with an ellipsis, char(8230), written ... here: '-0.7436438870371509909...',
+%   or '1.23456789012345...e-25' when full_text has an exponent. At least one character of
+%   the mantissa is kept, even if that does not fit.
+%
+% Inputs
+%   box        handle of a uicontrol whose Extent is wider than its Position with
+%              full_text in it
+%   full_text  the text that does not fit, char row vector
+% Output
+%   none
+
+    exponent = regexp(full_text, '[eE][-+]?\d+$', 'match', 'once');
+    mantissa = full_text(1:end - numel(exponent));
+    shorter = @(n) [mantissa(1:n), char(8230), exponent];
+    % a first guess in proportion to the overflow, then a character at a time
+    position = get(box, 'Position');
+    extent = get(box, 'Extent');
+    guess = floor(numel(full_text) * position(3) / extent(3)) - numel(exponent) - 1;
+    keep = max(min(guess, numel(mantissa) - 1), 1);
+    if fits_text(box, shorter(keep))
+        while keep < numel(mantissa) - 1 && fits_text(box, shorter(keep + 1))
+            keep = keep + 1;
+        end
+    else
+        while keep > 1
+            keep = keep - 1;
+            if fits_text(box, shorter(keep))
+                break
+            end
+        end
+    end
+    set(box, 'String', shorter(keep));
+end
+
+function tf = fits_text(box, text)
+% FITS_TEXT  True if text fits box's width; leaves text in the box.
+    set(box, 'String', text);
+    tf = fits(box);
+end
+
+function tf = fits(box)
+% FITS  True if the box's text is no wider than the box, both in the box's units.
+    extent = get(box, 'Extent');
+    position = get(box, 'Position');
+    tf = extent(3) <= position(3);
 end
