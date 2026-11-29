@@ -257,12 +257,14 @@ function mandelbrot_gui(options)
 %                        usable GPU at launch the checkbox is disabled, greyed out, with a
 %                        tooltip saying why, and a computation_mode input of 'gpu' gives
 %                        the same warning and launches on the CPU, the checkbox cleared.
-%                        With a usable GPU its label names it, 'GPU: ' and its short
-%                        name (GPU_SHORT_NAME of gpuDevice().Name, read once at launch),
-%                        such as 'GPU: RTX 4080', its full name in the tooltip; if
-%                        gpuDevice errors, the label is plain 'GPU' (GPU_CHECKBOX_TEXT).
-%                        A label too long for 108 pixels, wider than 'GPU: RX 9070 XT',
-%                        is cut short with an ellipsis (SHORTEN_TO_FIT).
+%                        Its caption is 'GPU', and with a usable GPU its label names
+%                        it, its short name (GPU_SHORT_NAME of gpuDevice().Name, read
+%                        once at launch), such as 'RTX 4080', its full name in the
+%                        tooltip; without one the label is 'None', and if gpuDevice
+%                        errors, 'Use' (GPU_CHECKBOX_TEXT). A label too long for 96
+%                        pixels, wider than 'RX 9070 XT', is cut short with an ellipsis
+%                        (SHORTEN_TO_FIT). The label was 'GPU: ' and the name, with no
+%                        caption.
 %     scale bar          not a control: a light line with a tick at each end, in a small
 %                        axes of its own at the right end of the row, with the distance
 %                        it stands for above it, 1, 2 or 5 times a power of ten, such as
@@ -322,19 +324,20 @@ function mandelbrot_gui(options)
 %   there is no bar beside it, unless the frame is narrower than the row's widest item
 %   with its margins, the two centre boxes, 264 pixels, and 6 each side, when it is
 %   centred across a figure that wide. lay_out_row places the row's items left to
-%   right, 6 pixels in from either edge, 6 pixels apart within a group and 13 between
-%   groups, and an item that would pass the right margin starts a new line below, so
-%   at 1100x600 and wider the row is one line in both modes, about 1000 pixels in
-%   explore mode and 1090 in movie mode with 'GPU: RTX 4080' and the scale bar, while
-%   858x480 takes two lines and 480x360 and 352x240 three or more. The row has as many
-%   lines as the mode that needs more, so a switch of mode moves controls but not the
-%   frame; a frame scaled down to fit the screen is laid out for its width on screen.
+%   right, 6 pixels in from either edge, 6 pixels apart within a group and 21 between
+%   groups (13 until the icons shrank and the GPU checkbox took a caption), and an item
+%   that would pass the right margin starts a new line below, so at 1100x600 and wider
+%   the row is one line in both modes, its items reaching 873 pixels in explore mode and
+%   965 in movie mode with 'RTX 4080', left of the scale bar at 991, while 858x480 takes
+%   two lines and 480x360 and 352x240 three or more. The row has as many lines as the
+%   mode that needs more, so a switch of mode moves controls but not the frame; a frame
+%   scaled down to fit the screen is laid out for its width on screen.
 %   The groups, left to right: the view, the home button, the two centre boxes, 120
 %   pixels each, sized for the readouts rather than for full precision, with '+ i'
 %   between them, and in explore mode the zoom menu; the colours, the colormap menu,
 %   the colour-mode menu and the colour-levels box; the computation, the max-depth
 %   box, the resolution menu and the GPU checkbox, as wide as its label needs, up to
-%   108; the output, the screenshot and Zoom Movie buttons and, in movie mode, the
+%   96; the output, the screenshot and Zoom Movie buttons and, in movie mode, the
 %   movie controls just right of Zoom Movie, Make Movie and then the movie-time box;
 %   and the scale bar's axes, 104 by 38, at the right margin on the last line, or on a
 %   line of its own if that line has no room. A thin rule, 1 pixel wide, stands in the
@@ -344,10 +347,10 @@ function mandelbrot_gui(options)
 %   three icon buttons 24 square, from 6 up, each a thin-stroke icon (BUTTON_ICON). Each
 %   box and menu has a caption above it, 19 pixels tall, from 30 up, as wide as its text
 %   (ROW_CAPTION): 'Position' or 'Center', 'Zoom x' (with a multiplication sign),
-%   'Colormap', 'Colours', 'Levels', 'Max depth', 'Resolution' and 'Seconds'; each menu
-%   is as wide as its widest entry with its arrow (MENU_WIDTH), and the colour-levels
-%   and max-depth boxes as their captions, at least 44. The scale bar's line is level
-%   with the controls' middle, and its distance written above it.
+%   'Colormap', 'Colours', 'Levels', 'Max depth', 'Resolution', 'GPU' and 'Seconds';
+%   each menu is as wide as its widest entry with its arrow (MENU_WIDTH), and the
+%   colour-levels and max-depth boxes as their captions, at least 44. The scale bar's
+%   line is level with the controls' middle, and its distance written above it.
 %   The look (PANEL_THEME): the panel and the figure are charcoal, #1b1b1f, rather than
 %   black; every control is in one font, Segoe UI 9 where the system has it, else
 %   MATLAB's default (UI_FONT), at a normal weight, and each caption in it at 8 points,
@@ -805,16 +808,18 @@ function mandelbrot_gui(options)
     resolution_menu.Position(3) = menu_width(resolution_menu);
     resolution_label = row_caption(fig, 'Resolution');
 
-    % 'GPU', or, with a usable GPU, 'GPU: ' and its short name (GPU_SHORT_NAME), with its
-    % full name in the tooltip (GPU_CHECKBOX_TEXT); as wide as its text with 18 pixels for
-    % the glyph, at least 44 and at most 108, a name too long for that cut short with an
-    % ellipsis (SHORTEN_TO_FIT), 'GPU: RX 9070 XT' still whole
+    % The GPU checkbox, captioned 'GPU' as the boxes and menus are: its label the GPU's
+    % short name (GPU_SHORT_NAME), with its full name in the tooltip, or 'None' without
+    % one (GPU_CHECKBOX_TEXT); as wide as its text with 18 pixels for the glyph, at least
+    % 44 and at most 96, a name too long for that cut short with an ellipsis
+    % (SHORTEN_TO_FIT), 'RX 9070 XT' still whole
+    gpu_caption = row_caption(fig, 'GPU');
     [gpu_label, gpu_tip] = gpu_checkbox_text();
     gpu_mode = uicontrol(fig, ...
         'Style', 'checkbox', 'Position', [1, 6, 44, 24], 'String', gpu_label, ...
         'Value', double(strcmp(state.computation_mode, 'gpu')), ...
         'TooltipString', gpu_tip, 'Visible', 'on', 'Callback', @set_gpu_mode);
-    gpu_mode.Position(3) = max(44, shorten_to_fit(gpu_mode, 18, 108));
+    gpu_mode.Position(3) = max(44, shorten_to_fit(gpu_mode, 18, 96));
     if ~canUseGPU()
         set(gpu_mode, 'Enable', 'off', ...
             'TooltipString', 'No usable GPU (canUseGPU() is false)');
@@ -871,7 +876,7 @@ function mandelbrot_gui(options)
         row_item([levels_box, levels_label], [0, 6; 0, 30], both), ...
         row_item([depth_box, depth_label], [0, 6; 0, 30], both, group_rules(2)), ...
         row_item([resolution_menu, resolution_label], [0, 6; 0, 30], both), ...
-        row_item(gpu_mode, [0, 6], both), ...
+        row_item([gpu_mode, gpu_caption], [0, 6; 0, 30], both), ...
         row_item([camera_holder, zoom_movie_holder, make_movie_holder, movie_time, ...
         movie_time_label], [0, 6; 24 + 6, 6; make_movie_across, 6; time_across, 6; ...
         time_across, 30], {both, both, {'movie'}, {'movie'}, {'movie'}}, ...
@@ -1667,8 +1672,8 @@ function mandelbrot_gui(options)
     % its margins if that is wider. The items go left to right, from 6 pixels in from
     % the left edge, in the order of row_items, each showing the controls of the mode
     % (the movie controls in movie mode, the zoom menu in explore mode): 6 pixels apart
-    % within a group, and 13 apart between one group and the next, with the group's
-    % rule in the middle of those 13. An item that would come nearer than 6 pixels to
+    % within a group, and 21 apart between one group and the next, with the group's
+    % rule in the middle of those 21. An item that would come nearer than 6 pixels to
     % the figure's right edge starts a new line below, so the row wraps rather than
     % widen the figure, and a rule at the start of a line is hidden. The scale bar goes
     % 6 pixels in from the right edge, on the last line, or on a line of its own if the
@@ -1685,7 +1690,7 @@ function mandelbrot_gui(options)
         end
         margin = 6;
         gap = 6;
-        group_gap = 13;
+        group_gap = 21;
         line_height = 50;
         modes = {'explore', 'movie'};
         n_items = numel(row_items);
@@ -2329,11 +2334,12 @@ function [label, tip] = gpu_checkbox_text()
 % GPU_CHECKBOX_TEXT  The GPU checkbox's label and tooltip, naming the GPU if there is one.
 %   [label, tip] = gpu_checkbox_text()
 %
-%   With a usable GPU (canUseGPU()), the label is 'GPU: ' and its short name
-%   (GPU_SHORT_NAME of gpuDevice().Name), such as 'GPU: RTX 4080', and the tooltip
-%   gives the full name. Without one, or if gpuDevice errors, the label is plain 'GPU';
-%   the tooltip is then empty, or says what ticking it does, and MANDELBROT_GUI gives a
-%   disabled checkbox a tooltip of its own.
+%   The checkbox's caption, 'GPU', says what it is, so its label names the device: with
+%   a usable GPU (canUseGPU()), its short name (GPU_SHORT_NAME of gpuDevice().Name),
+%   such as 'RTX 4080', and the tooltip gives the full name. Without one the label is
+%   'None', with an empty tooltip, which MANDELBROT_GUI replaces with one saying why the
+%   checkbox is disabled; if gpuDevice errors, it is 'Use', and the tooltip says what
+%   ticking it does.
 %
 % Inputs
 %   none
@@ -2341,16 +2347,17 @@ function [label, tip] = gpu_checkbox_text()
 %   label  the checkbox's String, char
 %   tip    its TooltipString, char
 
-    label = 'GPU';
+    label = 'None';
     tip = '';
     if ~canUseGPU()
         return
     end
+    label = 'Use';
     tip = 'Compute on the GPU when ticked, on the CPU when cleared';
     try
         device = gpuDevice();
         name = char(device.Name);
-        label = ['GPU: ', gpu_short_name(name)];
+        label = gpu_short_name(name);
         tip = sprintf('%s: compute on it when ticked, on the CPU when cleared', name);
     catch
         % keep the plain label: the checkbox works without the name

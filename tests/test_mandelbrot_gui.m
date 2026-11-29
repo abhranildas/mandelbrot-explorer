@@ -207,8 +207,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 captions = controls(strcmp(get(controls, 'Style'), 'text') & ...
                     cell2mat(get(controls, 'FontSize')) == 8);
                 test_case.verifyGreaterThanOrEqual(numel(captions), 6, [label, ': captions']);
+                named = [fields; controls(strcmp(get(controls, 'Style'), 'checkbox'))];
                 tops = cell2mat(arrayfun(@(h) h.Position(1:2) + [0, h.Position(4)], ...
-                    fields, 'UniformOutput', false));
+                    named, 'UniformOutput', false));
                 for caption = captions'
                     name = control_name(caption);
                     test_case.verifyEqual(caption.ForegroundColor, theme.caption, ...
@@ -247,10 +248,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                     level = boxes(:, 2) < box(2) + box(4) & boxes(:, 2) + boxes(:, 4) > box(2);
                     before = box(1) - (boxes(level, 1) + boxes(level, 3) - 1);
                     after = boxes(level, 1) - box(1);
-                    test_case.verifyEqual(min(before(before > 0)), 7, ...
-                        sprintf('%s: a group ends 7 left of the rule at %g', label, box(1)));
-                    test_case.verifyEqual(min(after(after > 0)), 7, ...
-                        sprintf('%s: a group starts 7 right of the rule at %g', label, box(1)));
+                    test_case.verifyEqual(min(before(before > 0)), 11, ...
+                        sprintf('%s: a group ends 11 left of the rule at %g', label, box(1)));
+                    test_case.verifyEqual(min(after(after > 0)), 11, ...
+                        sprintf('%s: a group starts 11 right of the rule at %g', label, box(1)));
                 end
             end
             switch_mode(fig, 'Explore');
@@ -1238,7 +1239,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(state.computation_mode, 'cpu', 'the default is the CPU');
             box = find_control(fig, 'set_gpu_mode');
             test_case.verifyEqual(box.Value, 0, 'cleared at launch');
-            test_case.verifyEqual(box.String, 'GPU', 'no GPU to name');
+            test_case.verifyEqual(box.String, 'None', 'no GPU to name');
             test_case.verifyEqual(char(box.Enable), 'off', 'disabled');
             test_case.verifyNotEmpty(box.TooltipString, 'the tooltip says why');
             box.Value = 1;
@@ -1284,7 +1285,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         function labels_name_their_settings_without_set(test_case)
             % Each caption names what its control sets, without a 'Set ' in front of it,
             % in both modes: 'Colormap', 'Colours', 'Levels', 'Max depth', 'Resolution',
-            % and 'Position' in explore mode or 'Center' in movie mode.
+            % 'GPU', and 'Position' in explore mode or 'Center' in movie mode.
             fig = start_gui(test_case);
             texts = findall(fig, 'Type', 'uicontrol', 'Style', 'text');
             for text = cellstr(get(texts, 'String'))'
@@ -1298,7 +1299,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 switch_mode(fig, app_mode);
                 drawnow
                 for text = {'Colormap', 'Colours', 'Levels', 'Max depth', 'Resolution', ...
-                        centre_label}
+                        'GPU', centre_label}
                     label = findall(fig, 'Type', 'uicontrol', 'Style', 'text', ...
                         'String', text{1});
                     test_case.assertSize(label, [1, 1], sprintf('one "%s" label', text{1}));
@@ -1943,13 +1944,14 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function gpu_checkbox_names_the_gpu(test_case)
-            % With a usable GPU the checkbox reads 'GPU: ' and the GPU's short name, its
-            % full name in the tooltip, and is wide enough for it (verify_row_layout).
+            % With a usable GPU the checkbox reads the GPU's short name, under the caption
+            % 'GPU', its full name in the tooltip, and is wide enough for it
+            % (verify_row_layout).
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
             fig = start_gui(test_case);
             device = gpuDevice();
             box = find_control(fig, 'set_gpu_mode');
-            full_label = ['GPU: ', gpu_short_name(device.Name)];
+            full_label = gpu_short_name(device.Name);
             shown = box.String;
             if endsWith(shown, char(8230))  % a long name, cut short to fit
                 test_case.verifyTrue(startsWith(full_label, shown(1:end - 1)), ...
@@ -1957,14 +1959,18 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             else
                 test_case.verifyEqual(shown, full_label, 'the label names the GPU');
             end
-            test_case.verifyLessThanOrEqual(box.Position(3), 108, 'at most 108 wide');
+            test_case.verifyLessThanOrEqual(box.Position(3), 96, 'at most 96 wide');
+            caption = findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', 'GPU');
+            test_case.assertSize(caption, [1, 1], 'one caption, ''GPU''');
+            test_case.verifyEqual(caption.Position(1), box.Position(1), 'over the checkbox');
+            test_case.verifyEqual(caption.Position(2), box.Position(2) + 24, 'just above it');
             test_case.verifySubstring(char(box.TooltipString), char(device.Name), ...
                 'the tooltip gives its full name');
             verify_row_layout(test_case, fig, 'the GPU named');
         end
 
         function long_gpu_name_is_cut_to_fit(test_case)
-            % A GPU name too long for the checkbox's 108 pixels is cut short with an
+            % A GPU name too long for the checkbox's 96 pixels is cut short with an
             % ellipsis, its full name still in the tooltip, played by a temporary
             % gpuDevice first on the path that names a long one.
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
@@ -1979,9 +1985,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             box = find_control(fig, 'set_gpu_mode');
             shown = box.String;
             test_case.verifyEqual(shown(end), char(8230), 'cut short, with an ellipsis');
-            test_case.verifyTrue(startsWith(['GPU: ', gpu_short_name(name)], ...
+            test_case.verifyTrue(startsWith(gpu_short_name(name), ...
                 shown(1:end - 1)), 'the start of the label');
-            test_case.verifyLessThanOrEqual(box.Position(3), 108, 'at most 108 wide');
+            test_case.verifyLessThanOrEqual(box.Position(3), 96, 'at most 96 wide');
             test_case.verifySubstring(char(box.TooltipString), name, 'the full name');
             verify_row_layout(test_case, fig, 'a long GPU name');
         end
