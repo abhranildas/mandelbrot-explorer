@@ -42,10 +42,11 @@ classdef test_mandelbrot < mandelbrot_test_case
 %   rendered, and checks that only the first block is written, to a closed file, and the
 %   waitbar closed (O2.7); and one puts a temporary WRITE_MOVIE first on the path, which
 %   records the frame renderer Make Movie hands it and writes nothing, and checks that
-%   each frame it renders is the frame SHOW_FRAME draws for it, read back from the
-%   screen, coloured from that frame's own COLOUR_SCALE and not with the colormap of the
-%   frame on screen (B3.8), and that the renderer holds only plain values, no handle
-%   object such as the window's state, to send to the parfor workers (B2.29, O2.2).
+%   each frame it renders, cut from keyframes, is coloured as SHOW_FRAME colours that
+%   frame, from its own COLOUR_SCALE and not with the colormap of the frame on screen
+%   (B3.8), at least as closely as the frame supersampled directly, and that the
+%   renderer holds only plain values, no handle object such as the window's state
+%   (B2.29, O2.2).
 %   Their parfor loops open a parallel pool if there is none, and the tests close that
 %   pool again. A fifth puts the stand-in WRITE_MOVIE first on the path and checks that
 %   the movie runs from the whole set, width 5, to the view, for the automatic length, 1
@@ -827,13 +828,14 @@ classdef test_mandelbrot < mandelbrot_test_case
         function make_movie_colours_each_frame_as_explore_would(test_case)
             % Each movie frame is coloured as SHOW_FRAME draws that frame, from its own
             % colour scale, not with the colormap of the frame on screen when Make Movie is
-            % pressed (B3.8): the frame computed at MOVIE_SUPERSAMPLING's samples a pixel,
-            % on SUPERSAMPLED_FRAME's finer frame, drawn by SHOW_FRAME, and each pixel's
-            % samples averaged (FRAME_RGB), to within one 8-bit level, since the movie
-            % rounds the mean and the screen each sample. The view and the movie are
-            % chosen so that their colour limits differ. WRITE_MOVIE is a temporary one
-            % first on the path, which records the renderer Make Movie hands it and writes
-            % nothing.
+            % pressed (B3.8). The frames are cut from keyframes (KEYFRAME_FRAME), so they
+            % are not the frame computed directly at MOVIE_SUPERSAMPLING's samples a pixel
+            % and each pixel's samples averaged (FRAME_RGB) to the bit; each must be at
+            % least as close as that frame is, within half an 8-bit level, to the frame
+            % computed directly at 8-by-8 samples a pixel, which both approach. The view
+            % and the movie are chosen so that their colour limits differ. WRITE_MOVIE is
+            % a temporary one first on the path, which records the renderer Make Movie
+            % hands it and writes nothing.
             [~, movie_warning] = temporary_movie_folder(test_case, 'zoom');
             shadow = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             file = fopen(fullfile(shadow.Folder, 'write_movie.m'), 'w');
@@ -866,20 +868,15 @@ classdef test_mandelbrot < mandelbrot_test_case
                 factor = movie_supersampling(state.computation_mode);
                 limits = zeros(n_frames, 2);
                 for k = 1:n_frames
-                    [sub_width, sub_resolution] = supersampled_frame(widths(k), ...
-                        state.resolution, factor);
-                    frame = frame_values(sub_width, movie_center, sub_resolution, ...
-                        state.depth_levels, state.colour_mode, state.computation_mode, [], ...
-                        state.max_search_depth);
-                    [~, limits(k, :)] = colour_scale(frame);
-                    samples = double(shown_frame(frame, state.cmap_name));
-                    samples = reshape(samples, factor, state.resolution(2), factor, ...
-                        state.resolution(1), 3);
-                    shown = reshape(mean(mean(samples, 1), 3), state.resolution(2), ...
-                        state.resolution(1), 3);
+                    [shown, limits(k, :)] = shown_supersampled(widths(k), movie_center, ...
+                        state, factor);
+                    dense = shown_supersampled(widths(k), movie_center, state, 8);
                     movie_frame = im2frame(render_frame(k));
-                    test_case.verifyEqual(double(movie_frame.cdata), shown, 'AbsTol', 1, ...
-                        sprintf('%s, frame %d: as show_frame draws it, averaged', label, k));
+                    movie_error = mean(abs(double(movie_frame.cdata) - dense), 'all');
+                    shown_error = mean(abs(shown - dense), 'all');
+                    test_case.verifyLessThan(movie_error, shown_error + 0.5, ...
+                        sprintf(['%s, frame %d: as close to the 8-by-8 frame as the ', ...
+                        '%d-by-%d one is'], label, k, factor, factor));
                 end
                 test_case.verifyTrue(any(any(abs(limits - view_limits) > 1e-6)), ...
                     sprintf('%s: a frame whose colour scale is not the view''s', label));
@@ -941,13 +938,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             % block, Make Movie says it stopped, and the waitbar is closed (O2.7). Cancel is
             % pressed by a timer as soon as the waitbar's button exists.
             [movie_name, movie_warning] = temporary_movie_folder(test_case, 'zoom');
-            block = 4;  % WRITE_MOVIE's block: 4 frames per pool worker, or 4 with no pool
-            if ~isempty(ver('parallel')) && license('test', 'Distrib_Computing_Toolbox')
-                pool = gcp();
-                if ~isempty(pool)
-                    block = 4 * pool.NumWorkers;
-                end
-            end
+            block = 8;  % WRITE_MOVIE's block when it renders in the client, as Make Movie has it
             n_frames = block + 2;  % two blocks, the second of 2 frames
             [fig, state] = start_gui(test_case, 'resolution', [200, 120], 'movie_file', ...
                 'zoom', 'movie_seconds', n_frames / 30, 'width', 0.5);
@@ -3196,6 +3187,20 @@ function [movie_name, movie_warning] = temporary_movie_folder(test_case, name)
     end
 end
 
+function [rgb, limits] = shown_supersampled(width, center, state, factor)
+% SHOWN_SUPERSAMPLED  The frame of width at center, in 8-bit levels, computed at factor
+%   samples a pixel across and down on SUPERSAMPLED_FRAME's finer frame, coloured as
+%   SHOW_FRAME colours it (DEPTH_TO_RGB with COLOUR_SCALE's rows, as TEST_FRAME_RGB
+%   checks), and each pixel's samples averaged; and the finer frame's colour limits.
+    [sub_width, sub_resolution] = supersampled_frame(width, state.resolution, factor);
+    frame = frame_values(sub_width, center, sub_resolution, state.depth_levels, ...
+        state.colour_mode, state.computation_mode, [], state.max_search_depth);
+    [n_colours, limits] = colour_scale(frame);
+    samples = 255 * depth_to_rgb(frame, escape_colormap(state.cmap_name, n_colours));
+    samples = reshape(samples, factor, state.resolution(2), factor, state.resolution(1), 3);
+    rgb = reshape(mean(mean(samples, 1), 3), state.resolution(2), state.resolution(1), 3);
+end
+
 function rgb = shown_frame(frame, cmap_name)
 % SHOWN_FRAME  frame as SHOW_FRAME draws it with the colormap cmap_name, read back from
 %   the screen, one sample per frame pixel, as TEST_COLOUR_SCALE reads it: drawn in a
@@ -3217,29 +3222,36 @@ function rgb = shown_frame(frame, cmap_name)
     clear closer
 end
 
-function verify_plain_values(test_case, handle, label)
+function verify_plain_values(test_case, handle, label, seen)
 % VERIFY_PLAIN_VALUES  Every value the function handle holds, and every value held by a
 %   function handle among them, must be a number, a logical, a char or a string, or a
 %   struct of such values, as the movie's reference orbit is: no handle object, such as
 %   the window's EXPLORER_STATE or a graphics object, nor a Java object, to go to the
 %   parfor workers with it (B2.29, O2.2).
-    info = functions(handle);
-    if ~isfield(info, 'workspace')
-        return  % a named function holds no values
+%   A nested function's handle holds its parent's workspace, which can hold the handle
+%   itself, as KEYFRAME_RENDERER's does; seen, the functions already looked into, a
+%   cell array, keeps such a handle from being looked into again.
+    if nargin < 4
+        seen = {};
     end
+    info = functions(handle);
+    if ~isfield(info, 'workspace') || any(strcmp(seen, info.function))
+        return  % a named function holds no values; a seen one was checked
+    end
+    seen{end + 1} = info.function;
     for workspace = reshape(info.workspace, 1, [])
-        verify_plain_struct(test_case, workspace{1}, label);
+        verify_plain_struct(test_case, workspace{1}, label, seen);
     end
 end
 
-function verify_plain_struct(test_case, values, label)
+function verify_plain_struct(test_case, values, label, seen)
 % VERIFY_PLAIN_STRUCT  VERIFY_PLAIN_VALUES for each field of a scalar struct.
     for name = reshape(fieldnames(values), 1, [])
         value = values.(name{1});
         if isa(value, 'function_handle')
-            verify_plain_values(test_case, value, [label, ', ', name{1}]);
+            verify_plain_values(test_case, value, [label, ', ', name{1}], seen);
         elseif isstruct(value) && isscalar(value)
-            verify_plain_struct(test_case, value, [label, ', ', name{1}]);
+            verify_plain_struct(test_case, value, [label, ', ', name{1}], seen);
         else
             test_case.verifyTrue(isnumeric(value) || islogical(value) || ...
                 ischar(value) || isstring(value), ...

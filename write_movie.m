@@ -1,5 +1,5 @@
 function [file_path, frames_written] = write_movie(file_name, frame_rate, n_frames, ...
-    render_frame, chunk_size, profile, progress)
+    render_frame, chunk_size, profile, progress, in_client)
 % WRITE_MOVIE  Render a movie's frames in parallel and encode them to a video file in blocks.
 %   file_path = write_movie(file_name, frame_rate, n_frames, render_frame)
 %   file_path = write_movie(file_name, frame_rate, n_frames, render_frame, chunk_size)
@@ -7,6 +7,7 @@ function [file_path, frames_written] = write_movie(file_name, frame_rate, n_fram
 %       profile)
 %   [file_path, frames_written] = write_movie(file_name, frame_rate, n_frames, ...
 %       render_frame, chunk_size, profile, progress)
+%   [file_path, frames_written] = write_movie(..., progress, in_client)
 %
 %   Renders frames 1 to n_frames, render_frame(k) for frame k, and encodes them, in that
 %   order, at frame_rate frames per second, with the profile MOVIE_PROFILE chooses:
@@ -20,12 +21,12 @@ function [file_path, frames_written] = write_movie(file_name, frame_rate, n_fram
 %   and with the index at the front of the file (+faststart) so it plays as it
 %   downloads. Its colour matrix is the one decoders assume for the frame's size, so
 %   the colours come back as they were: BT.709, tagged as such, for a frame more than
-%   576 pixels tall, and ffmpeg's default, BT.601, untagged, for a smaller one. Windows' own decoder,
-%   which VideoReader uses, decodes a 601 tag wrongly, and ignores a 709 tag on a small
-%   frame. Its messages go to a temporary log file,
-%   so its error stream can never fill and stall it, and are given in the error if it
-%   fails. yuv420p needs an even width and height, so a frame of odd size is padded,
-%   not scaled, by one black row or column at the bottom or right. Streaming keeps the
+%   576 pixels tall, and ffmpeg's default, BT.601, untagged, for a smaller one.
+%   Windows' own decoder, which VideoReader uses, decodes a 601 tag wrongly, and ignores
+%   a 709 tag on a small frame. Its messages go to a temporary log file, so its error
+%   stream can never fill and stall it, and are given in the error if it fails. yuv420p
+%   needs an even width and height, so a frame of odd size is padded, not scaled, by
+%   one black row or column at the bottom or right. Streaming keeps the
 %   frames exact, with no lossy or temporary file between MATLAB and the encoder. On a
 %   deep zoom at 1100x600 its luma is about 12 dB closer to the frames than
 %   VideoWriter's own MPEG-4, whose encoder caps the bit rate (MOVIE_PROFILE); yuv420p
@@ -57,6 +58,11 @@ function [file_path, frames_written] = write_movie(file_name, frame_rate, n_fram
 %   no pool, or without the Parallel Computing Toolbox, the parfor loops run one frame
 %   after another in the client, and the default is 4 frames.
 %
+%   With in_client true, each block is rendered in the client instead, frame by frame,
+%   in order, which a render_frame that keeps state from one frame to the next needs,
+%   such as KEYFRAME_RENDERER's, which holds the keyframes the frames are cut from;
+%   the default chunk_size is then 8 frames, and no pool is started.
+%
 % Inputs
 %   file_name     movie file name without an extension, char; the profile's extension
 %                 is added: 'movie' writes movie.mp4 in the current folder, or movie.avi
@@ -72,16 +78,25 @@ function [file_path, frames_written] = write_movie(file_name, frame_rate, n_fram
 %   progress      optional: function handle, (frames_written, n_frames) -> stop, a
 %                 logical scalar, true to stop after the block just written; empty or
 %                 omitted for none (MOVIE_WAITBAR makes one that shows a waitbar)
+%   in_client     optional, default false: true to render the frames in the client, in
+%                 order, not in parfor loops
 % Output
 %   file_path       full path of the file written, char, extension included
 %   frames_written  number of frames in the file: n_frames, or fewer if progress
 %                   stopped the movie
 %
 % See also MOVIE_PROFILE, FIND_FFMPEG, MOVIE_CHUNKS, MOVIE_WAITBAR, MOVIE_WIDTHS,
-%          MANDELBROT, VIDEOWRITER
+%          KEYFRAME_RENDERER, MANDELBROT, VIDEOWRITER
 
+    if nargin < 8 || isempty(in_client)
+        in_client = false;
+    end
     if nargin < 5 || isempty(chunk_size)
-        chunk_size = 4 * pool_workers();
+        if in_client
+            chunk_size = 8;
+        else
+            chunk_size = 4 * pool_workers();
+        end
     end
     bounds = movie_chunks(n_frames, chunk_size);
 
@@ -106,7 +121,8 @@ function [file_path, frames_written] = write_movie(file_name, frame_rate, n_fram
     end
     frames_written = 0;
     for block = 1:size(bounds, 1)
-        writer.write(render_block(render_frame, bounds(block, 1), bounds(block, 2)));
+        writer.write(render_block(render_frame, bounds(block, 1), bounds(block, 2), ...
+            in_client));
         frames_written = bounds(block, 2);
         if ~isempty(progress) && progress(frames_written, n_frames)
             break  % stopped by the caller: the file keeps the blocks written (O2.7)
@@ -242,19 +258,28 @@ function file_path = full_path(file_path)
     end
 end
 
-function frames = render_block(render_frame, first, last)
-% RENDER_BLOCK  Render frames first to last in a parfor loop, as a struct array of frames.
-%   frames = render_block(render_frame, first, last)
+function frames = render_block(render_frame, first, last, in_client)
+% RENDER_BLOCK  Render frames first to last, in a parfor loop or in the client, as frames.
+%   frames = render_block(render_frame, first, last, in_client)
 %
 %   frames is new on every call, so a short block never carries frames over from a
-%   longer one before it.
+%   longer one before it. With in_client, the frames are rendered in the client, one
+%   after another, in order.
 %
 % Inputs
 %   render_frame  function handle, k -> the image of frame k (see WRITE_MOVIE)
 %   first, last   frame numbers of the block's first and last frame
+%   in_client     logical: render in the client, in order, rather than in parfor
 % Output
 %   frames        1-by-(last - first + 1) struct array from IM2FRAME, frame first first
 
+    if in_client
+        frames = repmat(struct('cdata', [], 'colormap', []), 1, last - first + 1);
+        for offset = 1:last - first + 1
+            frames(offset) = im2frame(render_frame(first + offset - 1));
+        end
+        return
+    end
     parfor offset = 1:last - first + 1
         frames(offset) = im2frame(render_frame(first + offset - 1));  %#ok<PFBNS> one handle
     end

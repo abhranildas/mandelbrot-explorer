@@ -110,10 +110,18 @@ function mandelbrot(options)
 %                        width and the frame on screen as they were, so the view is
 %                        unchanged (B2.28): round(seconds * 30) frames, each one after
 %                        the first the same fraction of the one before (MOVIE_WIDTHS).
-%                        Where its last frame is deep (USE_PERTURBATION), the centre's
-%                        orbit is computed once, at that frame's precision and search
-%                        cap (REFERENCE_ORBIT), and every deep frame uses it, so the
-%                        frames share one orbit rather than each computing its own. A
+%                        The frames are not computed one by one: keyframes are, one
+%                        each time the width halves, at 4 times the frame's pixels
+%                        across and down on the GPU, 2 on the CPU, and every frame is
+%                        cut from them, sampled at least as densely as MOVIE_SUPERSAMPLING's
+%                        supersampling of a frame computed directly, and
+%                        coloured as that frame (KEYFRAME_PLAN, KEYFRAME_FRAME,
+%                        KEYFRAME_RENDERER); a 90 s movie then computes about as many
+%                        keyframes as it zooms by factors of 2, not 2700 frames. Where
+%                        its last keyframe is deep (USE_PERTURBATION), the centre's
+%                        orbit is computed once, at that keyframe's precision and
+%                        search cap (REFERENCE_ORBIT), and every deep keyframe uses it,
+%                        rather than each computing its own. A
 %                        view no narrower than movie_start_width gives no zoom: Make
 %                        Movie then warns (mandelbrot:no_zoom) and writes nothing.
 %                        Before the whole-set start, the movie zoomed from the view's
@@ -126,8 +134,9 @@ function mandelbrot(options)
 %                        current folder, and writes nothing if it is cancelled; launched
 %                        with a movie_file, it writes there instead, without asking
 %                        (O2.7). The extension is always the profile's: one typed is
-%                        replaced. WRITE_MOVIE renders the frames in parfor loops and
-%                        writes them at 30 frames per second, a block of frames at a
+%                        replaced. WRITE_MOVIE renders the frames in the client, in order,
+%                        keyframes on the GPU there too, and on the CPU in parfor
+%                        loops, and writes them at 30 frames per second, a block at a
 %                        time, so a long movie never has to fit in memory whole (B2.29).
 %                        It encodes them as H.264 with ffmpeg, where an ffmpeg with
 %                        libx264 is found (FIND_FFMPEG), for crisp frames; without one,
@@ -141,7 +150,7 @@ function mandelbrot(options)
 %                        ends, finished, stopped or failed. Make Movie prints the full
 %                        path of the file it wrote, and says so if the movie was stopped
 %                        short. Without the Parallel Computing Toolbox the parfor loops
-%                        still run, one frame after another in the client.
+%                        still run, one keyframe after another in the client.
 %     centre boxes       the two boxes under the 'Position' caption, the real and the
 %     (explore mode)     imaginary part, edit boxes. As readouts (EXPLORE_MOUSE_MOVE) they show
 %                        the coordinate under the pointer while it is over the frame,
@@ -1455,12 +1464,13 @@ function mandelbrot(options)
         widths = movie_widths(state.movie_start_width, zoom_exponent, movie_seconds, ...
             movie_frame_rate);
 
-        supersample = movie_supersampling(state.computation_mode);  % samples per pixel
-        render_frame = movie_frame_renderer(widths, movie_center, state.resolution, ...
-            state.depth_levels, state.colour_mode, state.computation_mode, ...
-            state.max_search_depth, state.cmap_name, movie_reference(widths(end), ...
-            movie_center, state.resolution, state.depth_levels, state.max_search_depth, ...
-            supersample), supersample);
+        % keyframes, every frame cut from them at MOVIE_SUPERSAMPLING's samples a pixel
+        % or more (KEYFRAME_PLAN)
+        plan = keyframe_plan(widths, state.resolution, ...
+            movie_supersampling(state.computation_mode));
+        render_frame = movie_frame_renderer(plan, movie_center, state.depth_levels, ...
+            state.colour_mode, state.computation_mode, state.max_search_depth, ...
+            state.cmap_name);
 
         % H.264 by ffmpeg, or Motion JPEG AVI with a notice (MOVIE_PROFILE)
         [profile, extension] = movie_profile();
@@ -1477,7 +1487,7 @@ function mandelbrot(options)
 
         tic
         [movie_file, frames_written] = write_movie(file_name, movie_frame_rate, ...
-            n_frames, render_frame, [], profile, progress);
+            n_frames, render_frame, [], profile, progress, true);  % in order, in the client
         toc;
         if frames_written < n_frames
             fprintf('Movie stopped after %d of %d frames, written to %s\n', ...
@@ -2148,86 +2158,90 @@ function width = shorten_to_fit(control, glyph, widest)
     width = ceil(control.Extent(3)) + glyph;
 end
 
-function render_frame = movie_frame_renderer(widths, movie_center, resolution, ...
-    depth_levels, colour_mode, computation_mode, search_cap, cmap_name, reference, ...
-    supersample)
-% MOVIE_FRAME_RENDERER  Make Movie's frame k, as a function of k, for WRITE_MOVIE's parfor loops.
-%   render_frame = movie_frame_renderer(widths, movie_center, resolution, depth_levels, ...
-%       colour_mode, computation_mode, search_cap, cmap_name, reference, supersample)
+function render_frame = movie_frame_renderer(plan, movie_center, depth_levels, ...
+    colour_mode, computation_mode, search_cap, cmap_name)
+% MOVIE_FRAME_RENDERER  Make Movie's frame k, cut from keyframes, as a function of k.
+%   render_frame = movie_frame_renderer(plan, movie_center, depth_levels, colour_mode, ...
+%       computation_mode, search_cap, cmap_name)
 %
-%   Frame k is FRAME_RGB's frame of width widths(k) at movie_center: its log depths in
-%   colour_mode (FRAME_VALUES) at supersample-by-supersample samples a pixel, each coloured as
-%   SHOW_FRAME would show it, by DEPTH_TO_RGB with ESCAPE_COLORMAP(cmap_name, n), n from
-%   COLOUR_SCALE of that frame, whatever frame was on screen when Make Movie was pressed
-%   (B2.25, B3.8), and the samples of each pixel averaged, which keeps fine detail from
-%   flickering. With supersample 1 it is pixel for pixel the frame explore mode draws.
-%   The handle is made here, in a local function rather than in Make Movie's nested
-%   callback, so that it holds only these values, copied when it is made, plain numbers
-%   and a char, and not the GUI's workspace or its EXPLORER_STATE, which would otherwise
-%   go to every parfor worker with it (B2.29, O2.2). The deep frames share reference, the movie
-%   centre's orbit, which goes to each worker with the handle, as plain arrays, so no
-%   worker computes an orbit of its own.
+%   Frame k is KEYFRAME_FRAME's frame k of plan at movie_center, cut from the plan's
+%   keyframes, coloured in colour_mode as SHOW_FRAME would show that frame, by
+%   ESCAPE_COLORMAP(cmap_name, n) with n from COLOUR_SCALE of the frame, whatever frame
+%   was on screen when Make Movie was pressed (B2.25, B3.8). KEYFRAME_RENDERER computes
+%   the keyframes as the frames need them and holds them, so the handle is called in
+%   the client, frame after frame (WRITE_MOVIE's in_client). It is made here, in a local
+%   function rather than in Make Movie's nested callback, so that it holds only these
+%   values, copied when it is made, and not the GUI's workspace or its EXPLORER_STATE
+%   (O2.2). On the GPU the keyframes are computed in the client one at a time, since
+%   one keyframe keeps the GPU busy and parfor workers sharing it only queue for it; on
+%   the CPU they are computed a pool's worth at a time, in a parfor loop, one keyframe
+%   a worker, with only plain values sent (B2.29). The deep keyframes share one orbit
+%   of the centre (MOVIE_REFERENCE), so none computes its own.
 %
 % Inputs
-%   widths            1-by-n_frames frame widths, complex-plane units (MOVIE_WIDTHS)
+%   plan              struct from KEYFRAME_PLAN, for the movie's frame widths
 %   movie_center      the movie's centre, complex-plane units, a complex scalar or
 %                     decimal text (CENTER_PARTS)
-%   resolution        frame size [width height], pixels
 %   depth_levels      how far past the shallowest escape to keep iterating, iterations
 %   colour_mode       'smooth' or 'layered' (FRAME_VALUES)
 %   computation_mode  'cpu' or 'gpu'
 %   search_cap        hard cap on the search for the shallowest escape, step index, or
-%                     empty for GENERATE_FRAME's default
+%                     empty for the default
 %   cmap_name         name of the escapes' colormap function, char (ESCAPE_COLORMAP)
-%   reference         the centre's orbit for the deep frames, a struct from
-%                     REFERENCE_ORBIT (MOVIE_REFERENCE), or empty if none is deep
-%   supersample       samples per pixel across and down (MOVIE_SUPERSAMPLING)
 % Output
 %   render_frame      function handle, k -> the RGB image of frame k, resolution(2) by
 %                     resolution(1) by 3
 
-    render_frame = @(k) frame_rgb(widths(k), movie_center, resolution, depth_levels, ...
-        colour_mode, computation_mode, search_cap, reference, cmap_name, supersample);
+    batch = 1;  % keyframes computed at once
+    if ~strcmp(computation_mode, 'gpu') && ~isempty(ver('parallel')) && ...
+            license('test', 'Distrib_Computing_Toolbox')
+        pool = gcp();
+        if ~isempty(pool)
+            batch = pool.NumWorkers;
+        end
+    end
+    render_frame = keyframe_renderer(plan, movie_center, depth_levels, colour_mode, ...
+        computation_mode, search_cap, cmap_name, movie_reference(plan, movie_center, ...
+        depth_levels, search_cap), batch);
 end
 
-function reference = movie_reference(last_width, movie_center, resolution, ...
-    depth_levels, search_cap, supersample)
-% MOVIE_REFERENCE  One orbit of the movie centre for all of Make Movie's deep frames.
-%   reference = movie_reference(last_width, movie_center, resolution, depth_levels, ...
-%       search_cap, supersample)
+function reference = movie_reference(plan, movie_center, depth_levels, search_cap)
+% MOVIE_REFERENCE  One orbit of the movie centre for all of Make Movie's deep keyframes.
+%   reference = movie_reference(plan, movie_center, depth_levels, search_cap)
 %
-%   The movie's frames all share its centre, so their deep frames can share its orbit.
-%   It is computed here, once, in the client, for the movie's last, narrowest frame:
-%   with the most bits any frame needs, and for the most steps, since the default
+%   The movie's keyframes all share its centre, so their deep ones can share its orbit.
+%   It is computed here, once, in the client, for the movie's last, narrowest keyframe:
+%   with the most bits any keyframe needs, and for the most steps, since the default
 %   search cap only grows as the width shrinks (DEFAULT_SEARCH_DEPTH). GENERATE_FRAME
-%   then uses it for every deep frame, each of which needs no more (its FITS_FRAME).
-%   Empty if the last frame is not deep, since then no frame is. The frames are
-%   computed supersampled, on the finer frames SUPERSAMPLED_FRAME lays out, and for
-%   their continuous depths, two levels past depth_levels (GENERATE_FRAME), so the
-%   orbit is that of the finer last frame, for two steps more.
+%   then uses it for every deep keyframe, each of which needs no more (its FITS_FRAME).
+%   Empty if the last keyframe is not deep, since then none is. A keyframe is computed
+%   for its continuous depths, two levels past the levels it asks for (GENERATE_FRAME),
+%   and asks for depth_levels and some more (RENDER_KEYFRAME), as many as its frames'
+%   shallowest escapes lie past its own; the orbit runs 4 * depth_levels further, which
+%   is far more than a keyframe has needed, and a keyframe needing more still computes
+%   its own.
 %
 % Inputs
-%   last_width    width of the movie's last frame, complex-plane units
+%   plan          struct from KEYFRAME_PLAN
 %   movie_center  the movie's centre, complex-plane units, a complex scalar or decimal
 %                 text (CENTER_PARTS)
-%   resolution    frame size [width height], pixels
 %   depth_levels  how far past the shallowest escape to keep iterating, iterations
 %   search_cap    hard cap on the search for the shallowest escape, step index, or
-%                 empty for GENERATE_FRAME's default
-%   supersample   samples per pixel across and down (MOVIE_SUPERSAMPLING)
+%                 empty for the default
 % Output
 %   reference     struct from REFERENCE_ORBIT, or empty
 
-    [last_width, resolution] = supersampled_frame(last_width, resolution, supersample);
+    last_width = plan.key_extent * plan.key_widths(end);
+    resolution = plan.key_resolution;
     reference = [];
     if ~use_perturbation(movie_center, last_width, resolution)
         return
     end
     if isempty(search_cap)
-        search_cap = default_search_depth(last_width);
+        search_cap = default_search_depth(plan.key_widths(end));
     end
     reference = reference_orbit(movie_center, frame_spacing(last_width, resolution), ...
-        search_cap + depth_levels + 3);
+        search_cap + 5 * depth_levels + 3);
 end
 
 function file_name = movie_file_name(movie_file, profile, extension)
