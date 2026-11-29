@@ -3,7 +3,7 @@ function show_scale_bar(state)
 %   show_scale_bar(state)
 %
 %   The scale bar is a white line with a tick at each end, in a small axes of its own in
-%   the control row (MANDELBROT_GUI), the axes' data units its pixels, with the
+%   the control row (MANDELBROT), the axes' data units its pixels, with the
 %   distance it stands for written above it. Its length is SCALE_BAR_LENGTH's round
 %   distance, 1, 2 or 5 times a power of ten, for the frame as it is shown on screen: a
 %   frame pixel is width / (resolution(1) - 1) across, the spacing of FRAME_GRID, and
@@ -27,7 +27,7 @@ function show_scale_bar(state)
 % Output
 %   none; the line, the text and the axes' UserData are set
 %
-% See also SCALE_BAR_LENGTH, SHOW_FRAME, MANDELBROT_GUI, EXPLORER_STATE
+% See also SCALE_BAR_LENGTH, SHOW_FRAME, MANDELBROT, EXPLORER_STATE
 
     bar_axes = state.scale_bar;
     if isempty(bar_axes) || ~isgraphics(bar_axes)

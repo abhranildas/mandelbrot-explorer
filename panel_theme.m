@@ -2,7 +2,7 @@ function theme = panel_theme()
 % PANEL_THEME  The control panel's colours: a dark charcoal panel with flat dark fields.
 %   theme = panel_theme()
 %
-%   One place for the colours MANDELBROT_GUI draws its control panel in. Every text
+%   One place for the colours MANDELBROT draws its control panel in. Every text
 %   colour keeps a WCAG contrast of at least 4.5:1 with the background it is drawn on
 %   (B2.24): text on a field 11:1, a caption on the panel 5.6:1, white on the accent
 %   5:1. The grey of the max-depth box's automatic cap went with the box.
@@ -21,7 +21,7 @@ function theme = panel_theme()
 %            accent     a pressed toggle button's background, and Make Movie's, blue
 %            rule       the thin lines between groups and along the panel's top edge
 %
-% See also MANDELBROT_GUI, BUTTON_ICON
+% See also MANDELBROT, BUTTON_ICON
 
     theme = struct( ...
         'panel', [27, 27, 31] / 255, ...

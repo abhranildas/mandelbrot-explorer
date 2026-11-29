@@ -2,7 +2,7 @@ classdef test_explore_mouse_move < mandelbrot_test_case
 % TEST_EXPLORE_MOUSE_MOVE  Tests for EXPLORE_MOUSE_MOVE, the mouse-move callback.
 %   results = runtests('tests/test_explore_mouse_move.m')
 %
-%   Each test builds the explore state at a small frame size, the way MANDELBROT_GUI
+%   Each test builds the explore state at a small frame size, the way MANDELBROT
 %   does, with or without coordinate boxes: an EXPLORER_STATE, a hidden figure whose
 %   axes fill it, the boxes or none, and a first frame drawn with SHOW_FRAME in
 %   'explore' mode, which itself calls explore_mouse_move once. It then sets the

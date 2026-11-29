@@ -33,7 +33,7 @@ function center = zoom_about_pixel(pixel_coords, center, width, resolution, fact
 %   center        the new frame's centre, complex-plane units: a complex double, or for
 %                 a deep new frame a 1-by-2 string, its parts as decimal text
 %
-% See also COMPLEX_AT_PIXEL, EXPLORE_CLICK, MANDELBROT_GUI, USE_PERTURBATION,
+% See also COMPLEX_AT_PIXEL, EXPLORE_CLICK, MANDELBROT, USE_PERTURBATION,
 %          CENTER_PARTS, FRAME_SPACING
 
     columns = resolution(1);

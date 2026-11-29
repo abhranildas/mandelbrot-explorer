@@ -19,7 +19,7 @@ function [n_colours, colour_limits] = colour_scale(depth_map)
 %   ignored. A frame with fewer than two distinct escape values gets one row.
 %
 %   n_colours is at most 4096. A continuous map (GENERATE_FRAME's smooth_map, which
-%   MANDELBROT_GUI draws) has nearly as many distinct values as pixels, and gets 4096
+%   MANDELBROT draws) has nearly as many distinct values as pixels, and gets 4096
 %   rows, so its colours are the colormap read at 4096 points: a row is 1/4095 of the
 %   escape range, finer than one 8-bit step of any of the app's colormaps, which have
 %   at most 1528 distinct 8-bit colours from end to end (hsv; hot has 765), so the

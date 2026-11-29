@@ -9,7 +9,7 @@ An interactive Mandelbrot set explorer for MATLAB: click to zoom, down to 10⁻�
 ## Getting started
 
 1. Get the code: `git clone https://github.com/abhranildas/mandelbrot-explorer.git` (or **Code → Download ZIP** and unzip).
-2. In MATLAB (R2019b or later), open the folder and run `mandelbrot_gui`.
+2. In MATLAB (R2019b or later), open the folder and run `mandelbrot`.
 
 Optional: Parallel Computing Toolbox for GPU speed. [ffmpeg](https://ffmpeg.org) (for crisp movies) is downloaded automatically on first launch; or install it yourself with `winget install Gyan.FFmpeg`, `brew install ffmpeg` or `sudo apt install ffmpeg`.
 

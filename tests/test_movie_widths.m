@@ -6,7 +6,7 @@ classdef test_movie_widths < mandelbrot_test_case
 %   wide, each the same fraction of the one before, and the last 10^zoom_exponent times
 %   narrower than the first (B2.16); fewer than 2 frames is an error.
 %
-% See also MOVIE_WIDTHS, TEST_MANDELBROT_GUI, MANDELBROT_TEST_CASE
+% See also MOVIE_WIDTHS, TEST_MANDELBROT, MANDELBROT_TEST_CASE
 
     methods (Test)
         function frame_count_is_seconds_times_rate(test_case)

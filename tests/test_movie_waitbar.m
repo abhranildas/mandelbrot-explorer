@@ -9,13 +9,13 @@ classdef test_movie_waitbar < mandelbrot_test_case
 %   'Stopping' and leave the window open, since the movie stops only once the block
 %   being rendered is written; a press of Cancel before the first progress call must
 %   be kept (one made while WAITBAR first draws the window, which runs it at once, is
-%   tested through Make Movie by TEST_MANDELBROT_GUI); and a progress call after the waitbar
+%   tested through Make Movie by TEST_MANDELBROT); and a progress call after the waitbar
 %   has been deleted must ask to stop, not error. Cancel and the close request are
 %   pressed by calling their callbacks, as MATLAB would. How far the bar is filled is
 %   not checked: WAITBAR draws it with a Java component. Every waitbar a test opens is
 %   deleted when it ends.
 %
-% See also MOVIE_WAITBAR, WRITE_MOVIE, TEST_WRITE_MOVIE, TEST_MANDELBROT_GUI,
+% See also MOVIE_WAITBAR, WRITE_MOVIE, TEST_WRITE_MOVIE, TEST_MANDELBROT,
 %          MANDELBROT_TEST_CASE
 
     methods (Test)

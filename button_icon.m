@@ -29,7 +29,7 @@ function cdata = button_icon(name, colour, background, plate)
 % Output
 %   cdata       24-by-24-by-3 RGB in [0, 1], a uicontrol's CData
 %
-% See also MANDELBROT_GUI, FLAT_BUTTON, PANEL_THEME
+% See also MANDELBROT, FLAT_BUTTON, PANEL_THEME
 
     pixels = 24;  % the image's width and height
     samples = 8;  % per pixel, across and down

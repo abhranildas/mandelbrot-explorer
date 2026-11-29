@@ -17,7 +17,7 @@ function cmap = palette_colormap(name, n_colours)
 %
 %   None starts or ends at black, the interior's colour (ESCAPE_COLORMAP): every row
 %   has a channel of 40/255 or more, so the shallowest escapes stay apart from the
-%   interior. With no inputs it returns the palettes' names, as MANDELBROT_GUI's
+%   interior. With no inputs it returns the palettes' names, as MANDELBROT's
 %   colormap menu shows them; ESCAPE_COLORMAP takes any of them, in any case.
 %
 %   The palettes:
@@ -34,7 +34,7 @@ function cmap = palette_colormap(name, n_colours)
 %   cmap   n_colours-by-3 colormap, RGB in [0, 1]
 %   names  with no inputs: the palettes' names, an n-by-1 cell array of char
 %
-% See also ESCAPE_COLORMAP, MANDELBROT_GUI, INTERP1
+% See also ESCAPE_COLORMAP, MANDELBROT, INTERP1
 
     palettes = palette_stops();
     if nargin == 0

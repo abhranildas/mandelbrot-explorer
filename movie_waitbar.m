@@ -12,7 +12,7 @@ function [progress, progress_bar] = movie_waitbar(n_frames, window_title)
 %   rendered: it greys itself out and reads 'Stopping', and the movie stops once that
 %   block is written, which keeps the frames before it in the file (O2.7). The caller
 %   deletes the waitbar when the movie is done, stopped or not, and also when it fails,
-%   as MANDELBROT_GUI's Make Movie does with an onCleanup.
+%   as MANDELBROT's Make Movie does with an onCleanup.
 %
 % Inputs
 %   n_frames      number of frames in the movie, positive integer
@@ -24,7 +24,7 @@ function [progress, progress_bar] = movie_waitbar(n_frames, window_title)
 %                 'canceling' is set, to true, once Cancel has been pressed or the
 %                 window closed, and is not set before
 %
-% See also WRITE_MOVIE, MANDELBROT_GUI, WAITBAR
+% See also WRITE_MOVIE, MANDELBROT, WAITBAR
 
     progress_bar = waitbar(0, sprintf('0 of %d frames written', n_frames), ...
         'Name', window_title, 'CreateCancelBtn', @cancel_movie);

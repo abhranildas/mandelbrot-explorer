@@ -46,7 +46,7 @@ function started = install_ffmpeg(on_done, options)
 %               there is nothing to start (on_done has then been told why, unless one
 %               was running)
 %
-% See also FFMPEG_FOLDER, FIND_FFMPEG, MOVIE_PROFILE, MANDELBROT_GUI
+% See also FFMPEG_FOLDER, FIND_FFMPEG, MOVIE_PROFILE, MANDELBROT
 
     arguments
         on_done (1, 1) function_handle

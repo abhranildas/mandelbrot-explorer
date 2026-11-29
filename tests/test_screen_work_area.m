@@ -8,9 +8,9 @@ classdef test_screen_work_area < mandelbrot_test_case
 %   screen, SCREEN_MONITORS gives a row per MonitorPositions row, each work area inside
 %   its monitor, and, with one monitor, the work area the primary-only rule gave before
 %   B3.10: Java's maximum window bounds cut to ScreenSize, so a single screen is fitted
-%   exactly as before. MANDELBROT_GUI's use of it is tested by TEST_MANDELBROT_GUI.
+%   exactly as before. MANDELBROT's use of it is tested by TEST_MANDELBROT.
 %
-% See also SCREEN_WORK_AREA, SCREEN_MONITORS, TEST_MANDELBROT_GUI, MANDELBROT_TEST_CASE
+% See also SCREEN_WORK_AREA, SCREEN_MONITORS, TEST_MANDELBROT, MANDELBROT_TEST_CASE
 
     properties (Constant)
         % a 1920x1080 primary with a 48-pixel taskbar, a 1280x1024 monitor to its right
@@ -90,7 +90,7 @@ classdef test_screen_work_area < mandelbrot_test_case
 end
 
 function area = primary_work_area()
-% PRIMARY_WORK_AREA  The work area MANDELBROT_GUI used before B3.10: Java's maximum window
+% PRIMARY_WORK_AREA  The work area MANDELBROT used before B3.10: Java's maximum window
 %   bounds, converted to the root's coordinates and cut to ScreenSize, or the whole of
 %   ScreenSize where Java cannot be asked.
     area = get(groot, 'ScreenSize');

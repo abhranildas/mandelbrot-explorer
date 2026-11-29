@@ -1,8 +1,8 @@
-function mandelbrot_gui(options)
-% MANDELBROT_GUI  Mandelbrot set explorer in a figure with a control panel.
-%   mandelbrot_gui
-%   mandelbrot_gui(name, value, ...)
-%   mandelbrot_gui(name = value, ...)
+function mandelbrot(options)
+% MANDELBROT  Mandelbrot set explorer in a figure with a control panel.
+%   mandelbrot
+%   mandelbrot(name, value, ...)
+%   mandelbrot(name = value, ...)
 %
 %   Sets the window's state, a new EXPLORER_STATE (below), from the inputs, each of
 %   which defaults to the launch value it had before it was an input (O2.4), except
@@ -19,7 +19,7 @@ function mandelbrot_gui(options)
 %   with a state of its own, so two windows can be open at once, and neither a click
 %   nor a setting in one changes the other.
 %
-%   A user needs no inputs: mandelbrot_gui alone opens the whole set, and everything
+%   A user needs no inputs: mandelbrot alone opens the whole set, and everything
 %   the inputs set can be set, or reached, from the window's controls (the zoom menu,
 %   the centre boxes and the home button take the place of the zoom_rect_frac, center
 %   and width inputs). The inputs are kept for the tests and for scripts, and the README
@@ -84,7 +84,7 @@ function mandelbrot_gui(options)
 %                        digit kept, by enter_x_callback or enter_y_callback if it is
 %                        one finite decimal number, such as -0.74364388703715 or
 %                        1.5e-30; anything else is refused with a warning
-%                        (mandelbrot_gui:invalid_center), and the box goes back to the
+%                        (mandelbrot:invalid_center), and the box goes back to the
 %                        stored value. Released again, it switches back to explore mode:
 %                        it turns the centre boxes back into readouts that go where a
 %                        coordinate typed in them says (centre boxes, below), makes
@@ -115,7 +115,7 @@ function mandelbrot_gui(options)
 %                        cap (REFERENCE_ORBIT), and every deep frame uses it, so the
 %                        frames share one orbit rather than each computing its own. A
 %                        view no narrower than movie_start_width gives no zoom: Make
-%                        Movie then warns (mandelbrot_gui:no_zoom) and writes nothing.
+%                        Movie then warns (mandelbrot:no_zoom) and writes nothing.
 %                        Before the whole-set start, the movie zoomed from the view's
 %                        width by a zoom-level box, 10^zoom_exponent, so a movie made at
 %                        a deep view was only its last short stretch. Each frame is
@@ -155,7 +155,7 @@ function mandelbrot_gui(options)
 %                        as text while the new frame is deep (USE_PERTURBATION), as a
 %                        click keeps its point, and rounded to double otherwise (B3.1);
 %                        anything else is refused with the warning
-%                        mandelbrot_gui:invalid_center, the view unchanged and the box
+%                        mandelbrot:invalid_center, the view unchanged and the box
 %                        showing the readout again. Typing is never overwritten: a key
 %                        pressed in a box sets its readout_paused flag (pause_readout),
 %                        and EXPLORE_MOUSE_MOVE leaves a paused box alone until the
@@ -171,7 +171,7 @@ function mandelbrot_gui(options)
 %                        explore mode redraws the zoom rectangle at its new size at once
 %                        (EXPLORE_MOUSE_MOVE); nothing is recomputed. An entry outside
 %                        the list, which only code can make, is refused with the
-%                        warning mandelbrot_gui:invalid_zoom.
+%                        warning mandelbrot:invalid_zoom.
 %     colour-mode menu   set_color_mode sets colour_mode from the chosen entry
 %                        (COLOUR_MODES), 'smooth', continuous depths, coloured without
 %                        contours, or 'layered', integer depths, a band of one colour
@@ -179,7 +179,7 @@ function mandelbrot_gui(options)
 %                        (FRAME_VALUES), and redraws the current frame; its caption is
 %                        'Colours'. The entry of the colour_mode input is selected at
 %                        launch. An entry outside the list, which only code can make,
-%                        is refused with the warning mandelbrot_gui:invalid_colour_mode.
+%                        is refused with the warning mandelbrot:invalid_colour_mode.
 %                        It replaced a menu of a log scale (Bright) and a linear one
 %                        (Smooth), and before that a bordered group of two radio
 %                        buttons.
@@ -207,10 +207,10 @@ function mandelbrot_gui(options)
 %                        1920x1080 screen, is still computed at full size, which Make
 %                        Movie renders the movie at, but is shown scaled down to fit,
 %                        its aspect ratio kept, with the warning
-%                        mandelbrot_gui:frame_exceeds_screen; a launch resolution too
+%                        mandelbrot:frame_exceeds_screen; a launch resolution too
 %                        big for the screen is shown the same way. An entry outside the
 %                        list, which only code can make, is refused with the warning
-%                        mandelbrot_gui:invalid_resolution. The menu always shows the
+%                        mandelbrot:invalid_resolution. The menu always shows the
 %                        frame's size: after a resize by hand (below) its entry if it
 %                        is one, or else one custom entry, such as 1234x567, in order,
 %                        which replaces the custom entry before it, the launch
@@ -262,7 +262,7 @@ function mandelbrot_gui(options)
 %                        the GPU, which by default it does whenever canUseGPU() is true;
 %                        a computation_mode input of 'cpu' launches it cleared. Ticked
 %                        while canUseGPU() is false, it clears itself, warns
-%                        (mandelbrot_gui:no_gpu) and stays on the CPU. When there is no
+%                        (mandelbrot:no_gpu) and stays on the CPU. When there is no
 %                        usable GPU at launch the checkbox is disabled, greyed out, with a
 %                        tooltip saying why, and a computation_mode input of 'gpu' gives
 %                        the same warning and launches on the CPU, the checkbox cleared.
@@ -331,8 +331,8 @@ function mandelbrot_gui(options)
 %   A number typed in the colour-levels or movie-time box that breaks the box's rule is
 %   refused, as a bad movie centre is: the setting keeps its previous value, the box is
 %   reset to show it, and a warning says what was ignored, with the identifier
-%   mandelbrot_gui:invalid_color_levels or :invalid_movie_time. The colourmap menu
-%   likewise refuses an entry outside its list (mandelbrot_gui:invalid_colormap), which
+%   mandelbrot:invalid_color_levels or :invalid_movie_time. The colourmap menu
+%   likewise refuses an entry outside its list (mandelbrot:invalid_colormap), which
 %   only code can make.
 %
 %   Each control that recomputes the frame (the home button, the centre boxes in explore
@@ -421,7 +421,7 @@ function mandelbrot_gui(options)
 %   written, the resolution menu set to the new size, the window laid out as by the
 %   resolution menu, and the frame and scale bar drawn. Until then the old frame is
 %   stretched with the window. A compute that fails leaves every setting as it was, puts
-%   the window back to its frame's size and warns (mandelbrot_gui:resize_failed). Movie
+%   the window back to its frame's size and warns (mandelbrot:resize_failed). Movie
 %   mode, the screenshot button and Make Movie all use the new resolution. Full screen
 %   takes the same path: entering it resizes the window, and its frame is the
 %   screen's width, and its height less the row's, the work area's taskbar not
@@ -462,7 +462,7 @@ function mandelbrot_gui(options)
 %                     default 'hot'
 %   computation_mode  'cpu' or 'gpu', in any case; default 'gpu' if canUseGPU() is
 %                     true, else 'cpu'. 'gpu' without a usable GPU warns
-%                     (mandelbrot_gui:no_gpu) and launches on the CPU
+%                     (mandelbrot:no_gpu) and launches on the CPU
 %   max_search_depth  hard cap on the search for the frame's shallowest escape, step
 %                     index: a positive integer, or empty for GENERATE_FRAME's default,
 %                     DEFAULT_SEARCH_DEPTH; default empty. No control shows or sets it
@@ -598,7 +598,7 @@ function mandelbrot_gui(options)
     state.computation_mode = lower(char(options.computation_mode));  % 'cpu' or 'gpu'
     if strcmp(state.computation_mode, 'gpu') && ~canUseGPU()
         % as the GPU checkbox does when ticked without a usable GPU
-        warning('mandelbrot_gui:no_gpu', ...
+        warning('mandelbrot:no_gpu', ...
             'No usable GPU (canUseGPU() is false); staying on the CPU.');
         state.computation_mode = 'cpu';
     end
@@ -618,7 +618,7 @@ function mandelbrot_gui(options)
     % laid_out_size is the window's inside, pixels, as the layout last set it, so a
     % size the code set itself is not taken for a resize by hand.
     resize_timer = timer('StartDelay', 0.3, 'ExecutionMode', 'singleShot', ...
-        'Tag', 'mandelbrot_gui_resize', 'TimerFcn', @(~, ~) settle_window_size());
+        'Tag', 'mandelbrot_resize', 'TimerFcn', @(~, ~) settle_window_size());
     laid_out_size = [];
     smallest_frame = [320, 180];  % the smallest frame a resize by hand gives, pixels
     % The scroll wheel: each notch over the frame (scroll_wheel) adds to scroll_notches,
@@ -627,7 +627,7 @@ function mandelbrot_gui(options)
     % under the pointer, scroll_pixel, of the frame scroll_resolution in size
     % (zoom_by_scroll).
     scroll_timer = timer('StartDelay', 0.15, 'ExecutionMode', 'singleShot', ...
-        'Tag', 'mandelbrot_gui_scroll', 'TimerFcn', @(~, ~) zoom_by_scroll());
+        'Tag', 'mandelbrot_scroll', 'TimerFcn', @(~, ~) zoom_by_scroll());
     scroll_notches = 0;
     scroll_pixel = [];
     scroll_resolution = [];
@@ -1040,7 +1040,7 @@ function mandelbrot_gui(options)
         launch_hint = [box, words];
         hint_listener = addlistener(fig, 'WindowMousePress', @(~, ~) hide_launch_hint());
         hint_timer = timer('StartDelay', 5, 'ExecutionMode', 'singleShot', ...
-            'Tag', 'mandelbrot_gui_hint', 'TimerFcn', @(~, ~) hide_launch_hint());
+            'Tag', 'mandelbrot_hint', 'TimerFcn', @(~, ~) hide_launch_hint());
         start(hint_timer)
     end
 
@@ -1066,7 +1066,7 @@ function mandelbrot_gui(options)
     % The resize timer: if the window's inside is not the size the layout last gave
     % it, it was resized by hand, or put in full screen, and the frame takes the new
     % size (fit_frame_to_window). A compute that fails is reported with the warning
-    % mandelbrot_gui:resize_failed, since a timer callback has no caller to raise it to.
+    % mandelbrot:resize_failed, since a timer callback has no caller to raise it to.
     function settle_window_size()
         if ~isgraphics(fig) || isempty(state.depth_map) || isempty(laid_out_size)
             return
@@ -1079,7 +1079,7 @@ function mandelbrot_gui(options)
         try
             fit_frame_to_window(window(3:4))
         catch failure
-            warning('mandelbrot_gui:resize_failed', ...
+            warning('mandelbrot:resize_failed', ...
                 'The view was not redrawn at the new window size, which is undone: %s', ...
                 failure.message);
         end
@@ -1249,7 +1249,7 @@ function mandelbrot_gui(options)
         status_timer = [];
         if seconds > 0
             status_timer = timer('StartDelay', seconds, 'ExecutionMode', 'singleShot', ...
-                'Tag', 'mandelbrot_gui_status', 'TimerFcn', @(~, ~) show_name());
+                'Tag', 'mandelbrot_status', 'TimerFcn', @(~, ~) show_name());
             start(status_timer)
         end
     end
@@ -1297,7 +1297,7 @@ function mandelbrot_gui(options)
     % every digit, while the new frame is deep. The new view is written only once its
     % frame is computed, and drawn with the zoom rectangle and readouts at the pointer
     % (B2.39); a compute that fails leaves the window as it was, with the warning
-    % mandelbrot_gui:zoom_failed, since a timer callback has no caller to raise it to.
+    % mandelbrot:zoom_failed, since a timer callback has no caller to raise it to.
     function zoom_by_scroll()
         notches = scroll_notches;
         scroll_notches = 0;
@@ -1319,7 +1319,7 @@ function mandelbrot_gui(options)
                 state.resolution, width / state.width);
             draw_with_settings(struct('center', {center}, 'width', width), @show_readouts)
         catch failure
-            warning('mandelbrot_gui:zoom_failed', 'The view was not zoomed: %s', ...
+            warning('mandelbrot:zoom_failed', 'The view was not zoomed: %s', ...
                 failure.message);
         end
     end
@@ -1439,7 +1439,7 @@ function mandelbrot_gui(options)
         % from the whole set down to the view's width, over the movie time
         zoom_exponent = log10(state.movie_start_width / state.width);
         if ~(zoom_exponent > 0)
-            warning('mandelbrot_gui:no_zoom', ['The view is %g wide, no narrower than ', ...
+            warning('mandelbrot:no_zoom', ['The view is %g wide, no narrower than ', ...
                 'the movie''s first frame, %g wide, the whole set: zoom in first. No ', ...
                 'movie written.'], state.width, state.movie_start_width);
             return
@@ -1514,14 +1514,14 @@ function mandelbrot_gui(options)
     % its point, and rounded to double otherwise (B3.1). The new centre is written only
     % once its frame is computed, and if the compute fails, the boxes show the readout
     % again (B2.39). Anything else is refused with the warning
-    % mandelbrot_gui:invalid_center, and the box shows the readout again.
+    % mandelbrot:invalid_center, and the box shows the readout again.
     function go_to_part(box, part)
         state.readout_paused(part) = false;
         typed = strtrim(char(get(box, 'String')));
         if ~is_center_part(typed)
             show_readouts()
             names = {'real', 'imaginary'};
-            warning('mandelbrot_gui:invalid_center', ['Ignored "%s": the %s part of a ', ...
+            warning('mandelbrot:invalid_center', ['Ignored "%s": the %s part of a ', ...
                 'place to go must be a finite decimal number; the view is unchanged.'], ...
                 typed, names{part});
             return
@@ -1567,7 +1567,7 @@ function mandelbrot_gui(options)
         if ~(is_positive_integer(choice) && choice <= numel(zoom_list))
             previous = find(zoom_list == state.zoom_rect_frac);
             set(src, 'Value', previous);
-            warning('mandelbrot_gui:invalid_zoom', ...
+            warning('mandelbrot:invalid_zoom', ...
                 'Ignored menu entry %s: there are %d zoom factors; kept %s.', ...
                 mat2str(choice), numel(zoom_list), src.String{previous});
             return
@@ -1585,7 +1585,7 @@ function mandelbrot_gui(options)
         shown = @() find(strcmpi(colour_list, state.colour_mode));
         if ~(is_positive_integer(choice) && choice <= numel(colour_list))
             set(src, 'Value', shown());
-            warning('mandelbrot_gui:invalid_colour_mode', ...
+            warning('mandelbrot:invalid_colour_mode', ...
                 'Ignored menu entry %s: there are %d colour modes; kept %s.', ...
                 mat2str(choice), numel(colour_list), colour_list{src.Value});
             return
@@ -1599,7 +1599,7 @@ function mandelbrot_gui(options)
     function set_movie_time(src, ~)
         state.movie_seconds = read_setting(src, state.movie_seconds, ...
             @(value) is_positive_number(value) && round(value * movie_frame_rate) >= 2, ...
-            true, 'mandelbrot_gui:invalid_movie_time', ...
+            true, 'mandelbrot:invalid_movie_time', ...
             sprintf(['the movie time, in seconds, must be a finite number giving at ', ...
             'least 2 frames at %d per second, %g s or more, or empty for automatic'], ...
             movie_frame_rate, 1.5 / movie_frame_rate));
@@ -1648,7 +1648,7 @@ function mandelbrot_gui(options)
         if ~(is_positive_integer(choice) && choice <= numel(cmap_list))
             previous = find(strcmpi(cmap_list, state.cmap_name));
             set(src, 'Value', previous);
-            warning('mandelbrot_gui:invalid_colormap', ...
+            warning('mandelbrot:invalid_colormap', ...
                 'Ignored menu entry %s: there are %d colourmaps; kept %s.', ...
                 mat2str(choice), numel(cmap_list), cmap_list{previous});
             return
@@ -1663,7 +1663,7 @@ function mandelbrot_gui(options)
     % Colour-levels box: set depth_levels to the typed value, if valid, and redraw.
     function enter_color_levels(src, ~)
         [depth_levels, accepted] = read_setting(src, state.depth_levels, ...
-            @is_positive_integer, false, 'mandelbrot_gui:invalid_color_levels', ...
+            @is_positive_integer, false, 'mandelbrot:invalid_color_levels', ...
             'the colour levels must be a positive integer, iterations');
         if accepted
             draw_with_setting('depth_levels', depth_levels, ...
@@ -1675,7 +1675,7 @@ function mandelbrot_gui(options)
     function set_gpu_mode(src, ~)
         if get(src, 'Value') && ~canUseGPU()
             set(src, 'Value', 0);
-            warning('mandelbrot_gui:no_gpu', ...
+            warning('mandelbrot:no_gpu', ...
                 'No usable GPU (canUseGPU() is false); staying on the CPU.');
         end
         if get(src, 'Value')
@@ -1746,7 +1746,7 @@ function mandelbrot_gui(options)
             if ~isempty(previous)
                 set(src, 'Value', previous);
             end
-            warning('mandelbrot_gui:invalid_resolution', ...
+            warning('mandelbrot:invalid_resolution', ...
                 'Ignored menu entry %s: there are %d resolutions; kept %dx%d.', ...
                 mat2str(choice), size(resolution_list, 1), state.resolution(1), ...
                 state.resolution(2));
@@ -1825,7 +1825,7 @@ function mandelbrot_gui(options)
             ./ [figure_size, figure_size];
         fig.Units = 'normalized';
         if any(shown < state.resolution)
-            warning('mandelbrot_gui:frame_exceeds_screen', ...
+            warning('mandelbrot:frame_exceeds_screen', ...
                 ['The %dx%d frame does not fit on the screen: it is computed at %dx%d ', ...
                 'and shown scaled down to %dx%d.'], state.resolution(1), state.resolution(2), ...
                 state.resolution(1), state.resolution(2), shown(1), shown(2));
@@ -1987,7 +1987,7 @@ function width = item_width(item, mode)
 end
 
 function item = row_item(controls, offsets, modes, rule)
-% ROW_ITEM  One item of the control row: controls MANDELBROT_GUI's lay_out_row places together.
+% ROW_ITEM  One item of the control row: controls MANDELBROT's lay_out_row places together.
 %   item = row_item(controls, offsets, modes)
 %   item = row_item(controls, offsets, modes, rule)
 %
@@ -2022,7 +2022,7 @@ function label = row_caption(fig, text)
 %
 %   In the figure's font at 8 points, in PANEL_THEME's caption grey on the panel, left
 %   aligned, and as wide and as tall as its Extent (B2.32), 19 pixels;
-%   MANDELBROT_GUI's lay_out_row places it, above the control it names.
+%   MANDELBROT's lay_out_row places it, above the control it names.
 %
 % Inputs
 %   fig    the figure
@@ -2030,7 +2030,7 @@ function label = row_caption(fig, text)
 % Output
 %   label  handle of the text uicontrol
 %
-% See also MANDELBROT_GUI, PANEL_THEME
+% See also MANDELBROT, PANEL_THEME
 
     theme = panel_theme();
     label = uicontrol(fig, ...
@@ -2060,7 +2060,7 @@ function [button, holder] = flat_button(fig, holder_size, varargin)
 %   button       handle of the uicontrol
 %   holder       handle of its uipanel
 %
-% See also MANDELBROT_GUI, PANEL_THEME
+% See also MANDELBROT, PANEL_THEME
 
     theme = panel_theme();
     holder = uipanel(fig, 'Units', 'pixels', 'Position', [1, 1, holder_size], ...
@@ -2082,7 +2082,7 @@ function name = ui_font()
 % Output
 %   name  the font's name, char
 %
-% See also MANDELBROT_GUI
+% See also MANDELBROT
 
     persistent font
     if isempty(font)
@@ -2108,7 +2108,7 @@ function width = menu_width(menu)
 % Output
 %   width  pixels
 %
-% See also MANDELBROT_GUI
+% See also MANDELBROT
 
     probe = uicontrol(menu.Parent, 'Style', 'text', 'Visible', 'off', 'Units', 'pixels', ...
         'FontName', menu.FontName, 'FontUnits', menu.FontUnits, ...
@@ -2138,7 +2138,7 @@ function width = shorten_to_fit(control, glyph, widest)
 % Output
 %   width    the width the control's text needs now, its Extent and glyph, pixels
 %
-% See also MANDELBROT_GUI
+% See also MANDELBROT
 
     text = char(control.String);
     while control.Extent(3) + glyph > widest && numel(text) > 1
@@ -2340,7 +2340,7 @@ function value = read_center_part(box, previous, part_name)
 %   1.5e-30, spaces around it allowed, is returned as the text typed, trimmed, so every
 %   digit is kept, however many a deep zoom needs (CENTER_PARTS). Anything else (other
 %   text, an empty box, Inf, NaN, a complex number) is refused: the box is reset to
-%   previous, a warning with the identifier mandelbrot_gui:invalid_center says what
+%   previous, a warning with the identifier mandelbrot:invalid_center says what
 %   was ignored, and previous is returned.
 %
 % Inputs
@@ -2355,7 +2355,7 @@ function value = read_center_part(box, previous, part_name)
     if ~is_center_part(value)
         value = previous;
         set(box, 'String', value);
-        warning('mandelbrot_gui:invalid_center', ...
+        warning('mandelbrot:invalid_center', ...
             'Ignored "%s": the centre''s %s part must be a finite decimal number; kept %s.', ...
             typed, part_name, value);
     end
@@ -2491,7 +2491,7 @@ function center = whole_set_center()
 % Output
 %   center  -0.840018751752590 + 0.224304941677271i, complex double
 %
-% See also MANDELBROT_GUI
+% See also MANDELBROT
 
     center = -0.840018751752590 + 0.224304941677271i;
 end
@@ -2505,7 +2505,7 @@ function width = whole_set_width()
 % Output
 %   width  5, complex-plane units
 %
-% See also MANDELBROT_GUI
+% See also MANDELBROT
 
     width = 5;
 end
@@ -2517,7 +2517,7 @@ function [label, tip] = gpu_checkbox_text()
 %   The checkbox's caption, 'GPU', says what it is, so its label names the device: with
 %   a usable GPU (canUseGPU()), its short name (GPU_SHORT_NAME of gpuDevice().Name),
 %   such as 'RTX 4080', and the tooltip gives the full name. Without one the label is
-%   'None', with an empty tooltip, which MANDELBROT_GUI replaces with one saying why the
+%   'None', with an empty tooltip, which MANDELBROT replaces with one saying why the
 %   checkbox is disabled; if gpuDevice errors, it is 'Use', and the tooltip says what
 %   ticking it does.
 %
@@ -2564,7 +2564,7 @@ function must_be_center(value)
 %   must_be_center(value)
 %
 %   A finite number, real or complex, or decimal text in any form CENTER_PARTS takes.
-%   A validator for the arguments block of MANDELBROT_GUI, which prefixes its message
+%   A validator for the arguments block of MANDELBROT, which prefixes its message
 %   with the argument's name.
 %
 % Inputs
@@ -2579,17 +2579,17 @@ function must_be_colour_mode(value)
 % MUST_BE_COLOUR_MODE  Error unless value can be the colour_mode input: smooth or layered.
 %   must_be_colour_mode(value)
 %
-%   A validator for the arguments block of MANDELBROT_GUI, which prefixes its message
+%   A validator for the arguments block of MANDELBROT, which prefixes its message
 %   with the argument's name.
 %
 % Inputs
 %   value  anything; 'smooth' or 'layered', char or a string scalar, in any case, to pass
 % Output
-%   none; errors with the identifier mandelbrot_gui:invalid_colour_mode, which the
+%   none; errors with the identifier mandelbrot:invalid_colour_mode, which the
 %   colour-mode menu also warns with when it refuses an entry
 
     if ~(is_text(value) && any(strcmpi(colour_modes(), value)))
-        error('mandelbrot_gui:invalid_colour_mode', ['Value must be ''smooth'', for ', ...
+        error('mandelbrot:invalid_colour_mode', ['Value must be ''smooth'', for ', ...
             'continuous colours, or ''layered'', for a band per escape step.']);
     end
 end
@@ -2598,18 +2598,18 @@ function must_be_colormap_name(value)
 % MUST_BE_COLORMAP_NAME  Error unless value names an entry of the colourmap menu, in any case.
 %   must_be_colormap_name(value)
 %
-%   A validator for the arguments block of MANDELBROT_GUI, which prefixes its message
+%   A validator for the arguments block of MANDELBROT, which prefixes its message
 %   with the argument's name.
 %
 % Inputs
 %   value  anything; char or a string scalar to pass
 % Output
-%   none; errors with the identifier mandelbrot_gui:invalid_colormap, which the colormap
+%   none; errors with the identifier mandelbrot:invalid_colormap, which the colormap
 %   menu also warns with when it refuses an entry
 
     names = colormap_names();
     if ~(is_text(value) && any(strcmpi(names, value)))
-        error('mandelbrot_gui:invalid_colormap', ...
+        error('mandelbrot:invalid_colormap', ...
             'Value must be one of the colourmap menu''s names, in any case: %s.', ...
             strjoin(names, ', '));
     end
@@ -2619,17 +2619,17 @@ function must_be_computation_mode(value)
 % MUST_BE_COMPUTATION_MODE  Error unless value is 'cpu' or 'gpu', in any case.
 %   must_be_computation_mode(value)
 %
-%   A validator for the arguments block of MANDELBROT_GUI, which prefixes its message
+%   A validator for the arguments block of MANDELBROT, which prefixes its message
 %   with the argument's name. Whether a GPU is usable is not checked here: the GUI
 %   warns and launches on the CPU if not.
 %
 % Inputs
 %   value  anything; char or a string scalar to pass
 % Output
-%   none; errors with the identifier mandelbrot_gui:invalid_computation_mode
+%   none; errors with the identifier mandelbrot:invalid_computation_mode
 
     if ~(is_text(value) && any(strcmpi({'cpu', 'gpu'}, value)))
-        error('mandelbrot_gui:invalid_computation_mode', 'Value must be ''cpu'' or ''gpu''.');
+        error('mandelbrot:invalid_computation_mode', 'Value must be ''cpu'' or ''gpu''.');
     end
 end
 
@@ -2657,17 +2657,17 @@ function must_be_search_cap(value)
 %   must_be_search_cap(value)
 %
 %   A positive integer, or empty for GENERATE_FRAME's default. A validator for the
-%   arguments block of MANDELBROT_GUI, which prefixes its message with the argument's
+%   arguments block of MANDELBROT, which prefixes its message with the argument's
 %   name.
 %
 % Inputs
 %   value  anything
 % Output
-%   none; errors with the identifier mandelbrot_gui:invalid_max_depth, which the
+%   none; errors with the identifier mandelbrot:invalid_max_depth, which the
 %   max-depth box, now gone, warned with when it refused an entry
 
     if ~((isnumeric(value) && isempty(value)) || is_positive_integer(value))
-        error('mandelbrot_gui:invalid_max_depth', ['Value must be a positive integer, ', ...
+        error('mandelbrot:invalid_max_depth', ['Value must be a positive integer, ', ...
             'step index, or empty for the default.']);
     end
 end
@@ -2678,18 +2678,18 @@ function must_be_movie_time(value)
 %
 %   The movie-time box's rule: a finite number of seconds giving Make Movie at least 2
 %   frames, or empty for automatic. A validator for the arguments block of
-%   MANDELBROT_GUI, which prefixes its message with the argument's name.
+%   MANDELBROT, which prefixes its message with the argument's name.
 %
 % Inputs
 %   value  anything
 % Output
-%   none; errors with the identifier mandelbrot_gui:invalid_movie_time, which the
+%   none; errors with the identifier mandelbrot:invalid_movie_time, which the
 %   movie-time box also warns with when it refuses an entry
 
     rate = frames_per_second();
     if ~((isnumeric(value) && isempty(value)) || ...
             (is_positive_number(value) && round(value * rate) >= 2))
-        error('mandelbrot_gui:invalid_movie_time', ['Value must be a finite number of ', ...
+        error('mandelbrot:invalid_movie_time', ['Value must be a finite number of ', ...
             'seconds giving at least 2 frames at %d per second, %g or more, or empty ', ...
             'for automatic.'], rate, 1.5 / rate);
     end

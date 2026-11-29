@@ -6,9 +6,9 @@ classdef test_center_parts < mandelbrot_test_case
 %   it; text must come back digit for digit, in every form CENTER_PARTS takes: a 1-by-2
 %   string or cell array, or one text 'a + bi' with or without either part, spaces or
 %   an exponent; anything else must be refused with center_parts:invalid. The launch
-%   input center takes the same forms (MANDELBROT_GUI), and a deep start keeps them.
+%   input center takes the same forms (MANDELBROT), and a deep start keeps them.
 %
-% See also CENTER_PARTS, MANDELBROT_GUI, MANDELBROT_TEST_CASE
+% See also CENTER_PARTS, MANDELBROT, MANDELBROT_TEST_CASE
 
     methods (Test)
         function number_comes_back_unchanged(test_case)
@@ -63,7 +63,7 @@ classdef test_center_parts < mandelbrot_test_case
             text = "-0.743643887037158704752191506114774 + 0.131825904205311970493132056385139i";
             launches = {1e-25, 'string'; 1e-3, 'double'};
             for k = 1:size(launches, 1)
-                mandelbrot_gui(center = text, width = launches{k, 1}, ...
+                mandelbrot(center = text, width = launches{k, 1}, ...
                     resolution = [40, 30], computation_mode = 'cpu', ...
                     max_search_depth = 2000);
                 fig = gcf;
@@ -78,7 +78,7 @@ classdef test_center_parts < mandelbrot_test_case
                 [~, value] = center_parts(state.center);
                 test_case.verifyEqual(value, expected, label);
             end
-            test_case.verifyError(@() mandelbrot_gui(center = '1 + 2'), ...
+            test_case.verifyError(@() mandelbrot(center = '1 + 2'), ...
                 'center_parts:invalid', 'a bad text centre is refused');
         end
     end

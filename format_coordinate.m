@@ -43,7 +43,7 @@ function coordinate_text = format_coordinate(value, spacing, notation)
 % Output
 %   coordinate_text  char row vector
 %
-% See also EXPLORE_MOUSE_MOVE, MANDELBROT_GUI, COMPLEX_AT_PIXEL
+% See also EXPLORE_MOUSE_MOVE, MANDELBROT, COMPLEX_AT_PIXEL
 
     is_text = ischar(value) || isstring(value);
     if nargin < 2 || ~(spacing > 0 && isfinite(spacing))

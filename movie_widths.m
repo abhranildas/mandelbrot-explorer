@@ -19,7 +19,7 @@ function widths = movie_widths(start_width, zoom_exponent, movie_seconds, frame_
 %   widths         1-by-n_frames row vector of frame widths, complex-plane units, first
 %                  frame first
 %
-% See also MANDELBROT_GUI, GENERATE_FRAME
+% See also MANDELBROT, GENERATE_FRAME
 
     n_frames = round(movie_seconds * frame_rate);
     if ~(n_frames >= 2)

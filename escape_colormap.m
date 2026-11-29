@@ -15,7 +15,7 @@ function cmap = escape_colormap(cmap_name, n_colours)
 %   image's colormap on screen, and IM2FRAME for a movie frame, give a channel v the
 %   level floor(255 * v) (checked in R2024a). So a row darker than 1/255 in every
 %   channel is drawn black too, though it is not black in double precision (B2.31).
-%   Long maps have such rows at their dark end: of the maps MANDELBROT_GUI's colormap
+%   Long maps have such rows at their dark end: of the maps MANDELBROT's colormap
 %   menu offers, bone from 86 rows, gray from 256, copper from 319 and hot from 683,
 %   lengths COLOUR_SCALE asks for in log colour. Each such row is raised, in proportion,
 %   until its brightest channel is 1/255, one 8-bit step: the darkest colour 8 bits can
@@ -38,7 +38,7 @@ function cmap = escape_colormap(cmap_name, n_colours)
 %   cmap  n_colours-by-3 colormap, RGB in [0, 1], in which no row is [0 0 0], nor
 %         drawn [0 0 0] in 8 bits
 %
-% See also SHOW_FRAME, DEPTH_TO_RGB, COLOUR_SCALE, MANDELBROT_GUI, PALETTE_COLORMAP,
+% See also SHOW_FRAME, DEPTH_TO_RGB, COLOUR_SCALE, MANDELBROT, PALETTE_COLORMAP,
 %          COLORMAP, IM2FRAME
 
     if any(strcmpi(palette_colormap(), cmap_name))

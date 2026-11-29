@@ -21,7 +21,7 @@ function [value, pixels, label] = scale_bar_length(units_per_pixel, max_pixels)
 %                    (max_pixels / 2.5, max_pixels]
 %   label            value as TeX text, char
 %
-% See also SHOW_SCALE_BAR, MANDELBROT_GUI
+% See also SHOW_SCALE_BAR, MANDELBROT
 
     longest = units_per_pixel * max_pixels;  % the longest bar, complex-plane units
     exponent = floor(log10(longest));

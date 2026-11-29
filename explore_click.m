@@ -8,7 +8,7 @@ function explore_click(state)
 %   zoom_rect_frac on an alt (right) click (zoom out), the click type being the
 %   SelectionType of the figure that holds the axes. Any other click type recentres
 %   without changing the width. The frame is then regenerated in the window's colour
-%   mode (FRAME_VALUES), as MANDELBROT_GUI draws every frame, and drawn with show_frame.
+%   mode (FRAME_VALUES), as MANDELBROT draws every frame, and drawn with show_frame.
 %   The new centre and width are written to state only once that frame is computed, so a
 %   compute that fails or is stopped with Ctrl+C leaves center, width, depth_map and the
 %   frame on screen as they were, still in step, and the next click zooms from the frame
@@ -23,7 +23,7 @@ function explore_click(state)
 %   of another size, B2.10), there is no guess: min_depth stays empty, which
 %   generate_frame takes as omitted. In cpu mode min_depth stays empty too; the CPU path
 %   does not use it (B2.2). The frame's hard search cap is state.max_search_depth, which
-%   MANDELBROT_GUI's max_search_depth input sets; where it is empty, the default, generate_frame's
+%   MANDELBROT's max_search_depth input sets; where it is empty, the default, generate_frame's
 %   own default applies. A click on a deep frame, one USE_PERTURBATION sends to the
 %   perturbation path, gives the clicked point as decimal text (COMPLEX_AT_PIXEL), every
 %   digit to a ten-thousandth of a pixel, and center keeps it as text while the new

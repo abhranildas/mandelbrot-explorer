@@ -14,7 +14,7 @@ function cap = default_search_depth(width)
 % Output
 %   cap  step index, a positive integer
 %
-% See also GENERATE_FRAME, MANDELBROT_GUI
+% See also GENERATE_FRAME, MANDELBROT
 
     cap = max(1e4, ceil(-1e3 * log10(width)));
 end

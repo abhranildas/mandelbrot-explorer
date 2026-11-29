@@ -7,9 +7,9 @@ classdef test_scale_bar_length < mandelbrot_test_case
 %   than 2 / 5 of the room and no more than all of it, its length the distance over the
 %   pixel; at an exact power of ten the bar takes all the room; and the label must be a
 %   plain decimal from 0.001 to 1000 and TeX's m\times10^{k} or 10^{k} beyond.
-%   MANDELBROT_GUI's own scale bar is tested by TEST_MANDELBROT_GUI.
+%   MANDELBROT's own scale bar is tested by TEST_MANDELBROT.
 %
-% See also SCALE_BAR_LENGTH, SHOW_SCALE_BAR, MANDELBROT_GUI, MANDELBROT_TEST_CASE
+% See also SCALE_BAR_LENGTH, SHOW_SCALE_BAR, MANDELBROT, MANDELBROT_TEST_CASE
 
     methods (Test)
         function distance_is_round_and_fits(test_case)

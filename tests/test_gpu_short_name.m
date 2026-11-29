@@ -5,9 +5,9 @@ classdef test_gpu_short_name < mandelbrot_test_case
 %   Vendor and brand words at the front (NVIDIA, GeForce, AMD, Radeon, Intel) and the
 %   marks (R) and (TM) must go; a line name that tells cards apart (Quadro, Tesla, RTX,
 %   RX, Arc) must stay; a name that is nothing but those words must come back whole,
-%   trimmed. MANDELBROT_GUI's own label is tested by TEST_MANDELBROT_GUI.
+%   trimmed. MANDELBROT's own label is tested by TEST_MANDELBROT.
 %
-% See also GPU_SHORT_NAME, MANDELBROT_GUI, MANDELBROT_TEST_CASE
+% See also GPU_SHORT_NAME, MANDELBROT, MANDELBROT_TEST_CASE
 
     methods (Test)
         function drops_vendor_and_brand_prefixes(test_case)

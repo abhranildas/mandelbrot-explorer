@@ -32,7 +32,7 @@ classdef test_write_movie < mandelbrot_test_case
 %   when it ends.
 %
 % See also WRITE_MOVIE, MOVIE_CHUNKS, MOVIE_PROFILE, FIND_FFMPEG, TEST_MOVIE_WAITBAR,
-%          TEST_MANDELBROT_GUI, MANDELBROT_TEST_CASE
+%          TEST_MANDELBROT, MANDELBROT_TEST_CASE
 
     properties (TestParameter)
         % '' leaves the choice to WRITE_MOVIE (MOVIE_PROFILE); the other names it

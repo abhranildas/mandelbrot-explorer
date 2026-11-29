@@ -1,8 +1,8 @@
-classdef test_mandelbrot_gui < mandelbrot_test_case
-% TEST_MANDELBROT_GUI  Tests for MANDELBROT_GUI's controls, driven through their callbacks.
-%   results = runtests('tests/test_mandelbrot_gui.m')
+classdef test_mandelbrot < mandelbrot_test_case
+% TEST_MANDELBROT  Tests for MANDELBROT's controls, driven through their callbacks.
+%   results = runtests('tests/test_mandelbrot.m')
 %
-%   Each test launches mandelbrot_gui itself, since its callbacks are nested functions
+%   Each test launches mandelbrot itself, since its callbacks are nested functions
 %   that only the GUI can reach, and hides its figure straight away, except those that
 %   show it again: one needs a SizeChangedFcn called (B2.33), one measures the button
 %   groups once the window is drawn (B2.36), one resizes it from the resolution menu,
@@ -57,7 +57,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   canUseGPU that returns false first on the path. Whether the screen can hold a
 %   resolution menu entry's frame one pixel per pixel depends on the screen, so for each
 %   entry the test accepts either a 1:1 frame with no warning or a scaled-down one with
-%   mandelbrot_gui:frame_exceeds_screen, and checks the layout either way. A window on a
+%   mandelbrot:frame_exceeds_screen, and checks the layout either way. A window on a
 %   second monitor, played by a temporary SCREEN_MONITORS first on the path, must be
 %   fitted to that monitor and stay on it (B3.10). The launch inputs (O2.4) are tested
 %   by launching with them: with none, the GUI launches with the values it had before
@@ -70,7 +70,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   home button must sit at the left end of the row, the screenshot and Zoom Movie
 %   buttons in the output group after the GPU checkbox, each a flat button whose border
 %   its holder clips (FLAT_BUTTON), and Zoom Movie must look different pressed. The
-%   panel must look as the header of MANDELBROT_GUI says: one font at a normal weight,
+%   panel must look as the header of MANDELBROT says: one font at a normal weight,
 %   dark flat fields with light text, grey captions above the controls, 24-pixel
 %   controls, and thin rules between the groups and along its top edge. The home button
 %   must go back to the whole set, from a deep text centre too, and be inactive, its
@@ -111,7 +111,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   button, at widths down to 1e-290, and with the frame shown at half size;
 %   SCALE_BAR_LENGTH itself is tested by TEST_SCALE_BAR_LENGTH.
 %
-% See also MANDELBROT_GUI, EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, SHOW_SCALE_BAR,
+% See also MANDELBROT, EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, SHOW_SCALE_BAR,
 %          TEST_SCALE_BAR_LENGTH, TEST_MOVIE_WIDTHS,
 %          TEST_WRITE_MOVIE, TEST_MOVIE_WAITBAR, TEST_SCREEN_WORK_AREA, MANDELBROT_TEST_CASE
 
@@ -142,7 +142,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(layers, round(layers), 'AbsTol', 1e-9, ...
                 'layered: whole escape steps');
             menu.Value = 3;
-            fire(test_case, fig, menu, 'mandelbrot_gui:invalid_colour_mode');
+            fire(test_case, fig, menu, 'mandelbrot:invalid_colour_mode');
             test_case.verifyEqual(menu.Value, 2, 'the menu reverted to Layered');
             test_case.verifyEqual(state.colour_mode, 'layered', 'colour_mode kept');
         end
@@ -164,13 +164,13 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
             for typed = {'abc', '', 'Inf', 'NaN', '1+2i'}
                 enter_text(test_case, state.show_x_center, typed{1}, ...
-                    'mandelbrot_gui:invalid_center');
+                    'mandelbrot:invalid_center');
                 test_case.verifyEqual(str2double(state.x_center), real(view_center), ...
                     sprintf('x_center kept after "%s"', typed{1}));
                 test_case.verifyEqual(str2double(state.show_x_center.String), ...
                     real(view_center), sprintf('real-part box reverted after "%s"', typed{1}));
             end
-            enter_text(test_case, state.show_y_center, 'oops', 'mandelbrot_gui:invalid_center');
+            enter_text(test_case, state.show_y_center, 'oops', 'mandelbrot:invalid_center');
             test_case.verifyEqual(str2double(state.y_center), imag(view_center), ...
                 'y_center kept after "oops"');
             test_case.verifyEqual(str2double(state.show_y_center.String), imag(view_center), ...
@@ -187,7 +187,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function panel_is_dark_flat_and_in_one_font(test_case)
-            % The panel's look (MANDELBROT_GUI's header, Layout and look), in both modes:
+            % The panel's look (MANDELBROT's header, Layout and look), in both modes:
             % the figure the panel's charcoal; every control in one font at a normal
             % weight; every edit box and menu a dark field, 24 pixels tall, with light
             % text; each caption small and grey, on the panel,
@@ -306,7 +306,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 end
             end
             menu.Value = 99;
-            fire(test_case, fig, menu, 'mandelbrot_gui:invalid_colormap');
+            fire(test_case, fig, menu, 'mandelbrot:invalid_colormap');
             test_case.verifyEqual(names{menu.Value}, names{end}, 'the menu reverted');
             test_case.verifyEqual(state.cmap_name, lower(names{end}));
         end
@@ -317,7 +317,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             box = find_control(fig, 'enter_color_levels');
             test_case.verifyEqual(box.String, '50', 'the box at launch');
             for typed = {'abc', '0', '-3', '2.5', 'Inf', '', '1+2i'}
-                enter_text(test_case, box, typed{1}, 'mandelbrot_gui:invalid_color_levels');
+                enter_text(test_case, box, typed{1}, 'mandelbrot:invalid_color_levels');
                 test_case.verifyEqual(state.depth_levels, 50, ...
                     sprintf('kept after "%s"', typed{1}));
                 test_case.verifyEqual(box.String, '50', sprintf('reverted after "%s"', typed{1}));
@@ -356,7 +356,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             check_click_zooms(test_case, fig, 'the hint');
             test_case.verifyEmpty(findall(fig, 'Tag', 'launch_hint'), 'gone on a click');
             close(fig)
-            test_case.verifyEmpty(timerfindall('Tag', 'mandelbrot_gui_hint'), ...
+            test_case.verifyEmpty(timerfindall('Tag', 'mandelbrot_hint'), ...
                 'its timer gone with the window');
 
             fig = start_gui(test_case, 'launch_hint', true, 'resolution', [300, 200]);
@@ -377,7 +377,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyGreaterThan(toc(started), 3, 'after about 5 s');
             test_case.verifyLessThan(toc(started), 8, 'after about 5 s');
             close(fig)
-            test_case.verifyEmpty(timerfindall('Tag', 'mandelbrot_gui_hint'), ...
+            test_case.verifyEmpty(timerfindall('Tag', 'mandelbrot_hint'), ...
                 'its timer gone with the window');
         end
 
@@ -393,12 +393,12 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
             stand_ins = {'find_ffmpeg', {
                 'function ffmpeg = find_ffmpeg()'
-                '% Stand-in written by TEST_MANDELBROT_GUI: the ffmpeg the test sets.'
+                '% Stand-in written by TEST_MANDELBROT: the ffmpeg the test sets.'
                 '    ffmpeg = getappdata(groot, ''stand_in_ffmpeg'');'
                 'end'}
                 'install_ffmpeg', {
                 'function started = install_ffmpeg(on_done, varargin)'
-                '% Stand-in written by TEST_MANDELBROT_GUI: count, and end at once.'
+                '% Stand-in written by TEST_MANDELBROT: count, and end at once.'
                 '    setappdata(groot, ''installs'', getappdata(groot, ''installs'') + 1);'
                 '    started = true;'
                 '    on_done(getappdata(groot, ''installed''), ''Stand-in: offline.'');'
@@ -452,7 +452,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(char(box.Visible), 'on', 'the box is shown');
             test_case.verifyEqual(box.String, '5', 'the automatic length, 5 decades');
             for typed = {'abc', '0', '-2', 'Inf', 'NaN', '0.04', '0.01'}
-                enter_text(test_case, box, typed{1}, 'mandelbrot_gui:invalid_movie_time');
+                enter_text(test_case, box, typed{1}, 'mandelbrot:invalid_movie_time');
                 test_case.verifyEmpty(state.movie_seconds, ...
                     sprintf('kept automatic after "%s"', typed{1}));
                 test_case.verifyEqual(box.String, '5', ...
@@ -555,7 +555,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 state.width = view_width;
             end
             menu.Value = 99;
-            fire(test_case, fig, menu, 'mandelbrot_gui:invalid_resolution');
+            fire(test_case, fig, menu, 'mandelbrot:invalid_resolution');
             test_case.verifyEqual(menu.Value, launch_entry, 'the menu reverted');
             test_case.verifyEqual(state.resolution, sscanf(labels{launch_entry}, '%dx%d')', ...
                 'resolution kept');
@@ -587,7 +587,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             fig.Units = 'normalized';
             % {entry, warning}: 858x480 fits the second monitor, below the corner; 1100x600
             % is too tall for it, though a 1080-pixel primary could hold it
-            for entry = {'858x480', ''; '1100x600', 'mandelbrot_gui:frame_exceeds_screen'}'
+            for entry = {'858x480', ''; '1100x600', 'mandelbrot:frame_exceeds_screen'}'
                 menu.Value = find(strcmp(menu.String, entry{1}));
                 warning_id = fire_capturing_warning(fig, menu);
                 test_case.verifyEqual(warning_id, entry{2}, [entry{1}, ': warning']);
@@ -1183,13 +1183,13 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(char(box.Enable), 'off', 'disabled');
             test_case.verifyNotEmpty(box.TooltipString, 'the tooltip says why');
             box.Value = 1;
-            fire(test_case, fig, box, 'mandelbrot_gui:no_gpu');
+            fire(test_case, fig, box, 'mandelbrot:no_gpu');
             test_case.verifyEqual(box.Value, 0, 'cleared again');
             test_case.verifyEqual(state.computation_mode, 'cpu', 'still on the CPU');
 
             % launched with computation_mode 'gpu': the same warning, on the CPU (O2.4)
             [fig, state, launch_warning] = start_gui(test_case, 'computation_mode', 'gpu');
-            test_case.verifyEqual(launch_warning, 'mandelbrot_gui:no_gpu', 'GPU launch');
+            test_case.verifyEqual(launch_warning, 'mandelbrot:no_gpu', 'GPU launch');
             test_case.verifyEqual(state.computation_mode, 'cpu', 'GPU launch: on the CPU');
             box = find_control(fig, 'set_gpu_mode');
             test_case.verifyEqual(box.Value, 0, 'GPU launch: cleared');
@@ -1313,7 +1313,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                     [label, ': Make Movie hidden']);
                 test_case.verifyEqual({func2str(state.show_x_center.Callback), ...
                     func2str(state.show_y_center.Callback)}, ...
-                    {'mandelbrot_gui/go_to_x', 'mandelbrot_gui/go_to_y'}, ...
+                    {'mandelbrot/go_to_x', 'mandelbrot/go_to_y'}, ...
                     [label, ': the centre boxes are readouts that go where typed']);
                 test_case.verifyNotEmpty(fig.WindowButtonDownFcn, [label, ': click zoom']);
                 test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
@@ -1370,7 +1370,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             switch_mode(fig, 'Movie');
             rmappdata_if_set(groot, {'test_write_movie_inputs'});
             fire_capturing_output(test_case, fig, find_control(fig, 'make_movie_callback'), ...
-                'mandelbrot_gui:no_zoom');
+                'mandelbrot:no_zoom');
             test_case.verifyFalse(isappdata(groot, 'test_write_movie_inputs'), ...
                 'no movie at the launch view');
             test_case.verifyEqual(state.width, 5, 'the view is left alone');
@@ -1630,7 +1630,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             resolution = screen(3:4) + [100, 100];
             [fig, state, launch_warning] = start_gui(test_case, 'resolution', resolution);
             label = sprintf('launched at %dx%d', resolution);
-            test_case.verifyEqual(launch_warning, 'mandelbrot_gui:frame_exceeds_screen', label);
+            test_case.verifyEqual(launch_warning, 'mandelbrot:frame_exceeds_screen', label);
             test_case.verifyEqual(state.resolution, resolution, label);
             test_case.verifySize(drawn_frame(test_case, fig), flip(resolution), ...
                 [label, ': computed at full size']);
@@ -1663,21 +1663,21 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'depth_levels', Inf, 'MATLAB:validators:mustBeInteger'
                 'zoom_rect_frac', 0, 'MATLAB:validators:mustBeGreaterThan'
                 'zoom_rect_frac', 1, 'MATLAB:validators:mustBeLessThan'
-                'colour_mode', 'bright', 'mandelbrot_gui:invalid_colour_mode'
-                'colour_mode', 1, 'mandelbrot_gui:invalid_colour_mode'
-                'colour_mode', {'smooth'}, 'mandelbrot_gui:invalid_colour_mode'
-                'cmap_name', 'parula', 'mandelbrot_gui:invalid_colormap'
-                'cmap_name', 3, 'mandelbrot_gui:invalid_colormap'
-                'computation_mode', 'tpu', 'mandelbrot_gui:invalid_computation_mode'
-                'computation_mode', {'cpu'}, 'mandelbrot_gui:invalid_computation_mode'
-                'max_search_depth', 0, 'mandelbrot_gui:invalid_max_depth'
-                'max_search_depth', 1.5, 'mandelbrot_gui:invalid_max_depth'
-                'max_search_depth', Inf, 'mandelbrot_gui:invalid_max_depth'
-                'max_search_depth', 'abc', 'mandelbrot_gui:invalid_max_depth'
-                'movie_seconds', 0.04, 'mandelbrot_gui:invalid_movie_time'
-                'movie_seconds', 'abc', 'mandelbrot_gui:invalid_movie_time'
-                'movie_seconds', [1, 2], 'mandelbrot_gui:invalid_movie_time'
-                'movie_seconds', -1, 'mandelbrot_gui:invalid_movie_time'
+                'colour_mode', 'bright', 'mandelbrot:invalid_colour_mode'
+                'colour_mode', 1, 'mandelbrot:invalid_colour_mode'
+                'colour_mode', {'smooth'}, 'mandelbrot:invalid_colour_mode'
+                'cmap_name', 'parula', 'mandelbrot:invalid_colormap'
+                'cmap_name', 3, 'mandelbrot:invalid_colormap'
+                'computation_mode', 'tpu', 'mandelbrot:invalid_computation_mode'
+                'computation_mode', {'cpu'}, 'mandelbrot:invalid_computation_mode'
+                'max_search_depth', 0, 'mandelbrot:invalid_max_depth'
+                'max_search_depth', 1.5, 'mandelbrot:invalid_max_depth'
+                'max_search_depth', Inf, 'mandelbrot:invalid_max_depth'
+                'max_search_depth', 'abc', 'mandelbrot:invalid_max_depth'
+                'movie_seconds', 0.04, 'mandelbrot:invalid_movie_time'
+                'movie_seconds', 'abc', 'mandelbrot:invalid_movie_time'
+                'movie_seconds', [1, 2], 'mandelbrot:invalid_movie_time'
+                'movie_seconds', -1, 'mandelbrot:invalid_movie_time'
                 'movie_file', 3, 'MATLAB:validators:mustBeTextScalar'
                 'movie_file', ["a", "b"], 'MATLAB:validators:mustBeTextScalar'
                 'screenshot_folder', 3, 'MATLAB:validators:mustBeTextScalar'};
@@ -1736,7 +1736,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             end
             check_click_zooms(test_case, fig, 'zoom factor 2');
             menu.Value = 9;  % only code can choose this
-            fire(test_case, fig, menu, 'mandelbrot_gui:invalid_zoom');
+            fire(test_case, fig, menu, 'mandelbrot:invalid_zoom');
             test_case.verifyEqual(state.zoom_rect_frac, 0.5, 'kept after a bad entry');
             test_case.verifyEqual(menu.String{menu.Value}, '2', 'the menu back on 2');
 
@@ -1788,7 +1788,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
             for typed = {'abc', '', 'Inf', 'NaN', '1+2i', '0.5i'}
                 before = whole_window(test_case, fig);
-                enter_text(test_case, boxes(1), typed{1}, 'mandelbrot_gui:invalid_center');
+                enter_text(test_case, boxes(1), typed{1}, 'mandelbrot:invalid_center');
                 test_case.verifyEqual(whole_window(test_case, fig), before, ...
                     sprintf('"%s" refused: the window as it was, the box restored', typed{1}));
             end
@@ -2143,7 +2143,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function failed_resize_by_hand_leaves_the_window_as_it_was(test_case)
-            % A resize by hand whose compute fails warns (mandelbrot_gui:resize_failed)
+            % A resize by hand whose compute fails warns (mandelbrot:resize_failed)
             % and leaves the window as it was: every setting, the frame on screen, the
             % menu and the window's size (B2.39).
             fig = start_gui(test_case);
@@ -2165,7 +2165,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             lastwarn('', '');
             evalc('resize_by_hand(fig, [900, 700])');
             [~, warning_id] = lastwarn;
-            test_case.verifyEqual(warning_id, 'mandelbrot_gui:resize_failed', 'the warning');
+            test_case.verifyEqual(warning_id, 'mandelbrot:resize_failed', 'the warning');
             delete(stand_in_off);  % the real GENERATE_FRAME from here on
             test_case.verifyEqual(whole_window(test_case, fig), before, ...
                 'the window as it was');
@@ -2370,7 +2370,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
         function failed_scroll_leaves_the_window_as_it_was(test_case)
             % A zoom by the scroll wheel whose compute fails warns
-            % (mandelbrot_gui:zoom_failed) and leaves the window as it was: the view,
+            % (mandelbrot:zoom_failed) and leaves the window as it was: the view,
             % every setting, the frame on screen and the readouts (B2.39).
             fig = start_gui(test_case);
             move_pointer(fig, [0.3, 0.4]);
@@ -2387,7 +2387,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             lastwarn('', '');
             evalc('turn_wheel(fig, [], 1); await_scroll(fig)');
             [~, warning_id] = lastwarn;
-            test_case.verifyEqual(warning_id, 'mandelbrot_gui:zoom_failed', 'the warning');
+            test_case.verifyEqual(warning_id, 'mandelbrot:zoom_failed', 'the warning');
             delete(stand_in_off);  % the real GENERATE_FRAME from here on
             test_case.verifyEqual(whole_window(test_case, fig), before, ...
                 'the window as it was');
@@ -2503,7 +2503,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 end
 
 function defaults = launch_defaults()
-% LAUNCH_DEFAULTS  The launch values mandelbrot_gui had before they were inputs (O2.4),
+% LAUNCH_DEFAULTS  The launch values mandelbrot had before they were inputs (O2.4),
 %   one field per input, each named for the input and the state property it sets;
 %   computation_mode's is now 'gpu' when canUseGPU() is true, and 'cpu' as before if not.
     if canUseGPU()
@@ -2519,12 +2519,12 @@ function defaults = launch_defaults()
 end
 
 function [identifier, message] = launch_error(varargin)
-% LAUNCH_ERROR  Launch mandelbrot_gui with varargin, which must fail, and return the
+% LAUNCH_ERROR  Launch mandelbrot with varargin, which must fail, and return the
 %   error's identifier and message; '' for both if it launched.
     identifier = '';
     message = '';
     try
-        evalc('mandelbrot_gui(varargin{:})');
+        evalc('mandelbrot(varargin{:})');
     catch exception
         identifier = exception.identifier;
         message = exception.message;
@@ -2532,13 +2532,13 @@ function [identifier, message] = launch_error(varargin)
 end
 
 function [fig, state, launch_warning] = start_gui(test_case, varargin)
-% START_GUI  Launch mandelbrot_gui, with the name-value inputs varargin if any, and
+% START_GUI  Launch mandelbrot, with the name-value inputs varargin if any, and
 %   without the launch hint unless varargin asks for it (launch_hint), check it
 %   opened one undocked figure, and hide it; return the figure, its state, the
 %   EXPLORER_STATE it keeps as application data, and the identifier of the last warning
 %   the launch gave, '' if none. The launch's output is captured, not printed. The
 %   figure must be resizable by hand. Unless that warning is
-%   mandelbrot_gui:frame_exceeds_screen, the frame must be laid out one pixel per pixel
+%   mandelbrot:frame_exceeds_screen, the frame must be laid out one pixel per pixel
 %   above the control row.
     old_figures = findall(groot, 'Type', 'figure');
     test_case.addTeardown(@close_new_figures, old_figures);
@@ -2549,7 +2549,7 @@ function [fig, state, launch_warning] = start_gui(test_case, varargin)
         end
     end
     lastwarn('', '');
-    evalc('mandelbrot_gui(varargin{:})');
+    evalc('mandelbrot(varargin{:})');
     [~, launch_warning] = lastwarn;
     new_figures = findall(groot, 'Type', 'figure');
     new_figures = new_figures(~ismember(new_figures, old_figures));
@@ -2561,7 +2561,7 @@ function [fig, state, launch_warning] = start_gui(test_case, varargin)
     test_case.assertClass(state, 'explorer_state', 'the figure keeps its state (O2.2)');
     test_case.verifyEqual(fig.WindowStyle, 'normal', 'the GUI figure is undocked (B2.12)');
     test_case.verifyEqual(char(fig.Resize), 'on', 'the GUI figure can be resized by hand');
-    if strcmp(launch_warning, 'mandelbrot_gui:frame_exceeds_screen')
+    if strcmp(launch_warning, 'mandelbrot:frame_exceeds_screen')
         return  % scaled down to fit: the caller checks the layout
     end
     % the frame, one pixel per pixel, above the control row, centred across (B2.27)
@@ -2577,7 +2577,7 @@ function [fig, state, launch_warning] = start_gui(test_case, varargin)
 end
 
 function state = window_state(fig)
-% WINDOW_STATE  The EXPLORER_STATE that mandelbrot_gui keeps as fig's application data.
+% WINDOW_STATE  The EXPLORER_STATE that mandelbrot keeps as fig's application data.
     state = getappdata(fig, 'explorer_state');
 end
 
@@ -2911,7 +2911,7 @@ function verify_frame_fits_figure(test_case, fig, label, warning_id)
         test_case.verifyEqual(shown(3:4), state.resolution, 'AbsTol', 1e-6, ...
             [label, ': axes size, pixels']);
     else
-        test_case.verifyEqual(warning_id, 'mandelbrot_gui:frame_exceeds_screen', label);
+        test_case.verifyEqual(warning_id, 'mandelbrot:frame_exceeds_screen', label);
         test_case.verifyLessThan(shown(3:4), state.resolution, [label, ': scaled down']);
         test_case.verifyEqual(shown(3) / shown(4), state.resolution(1) / state.resolution(2), ...
             'RelTol', 2 / min(shown(3:4)), [label, ': aspect ratio kept']);
@@ -2936,7 +2936,7 @@ function row = control_row(fig)
 % CONTROL_ROW  The control row's size, [width height] in pixels: the right edge of fig's
 %   controls, flat button holders and rules, hidden ones included, in figure pixels,
 %   with the 6-pixel right margin, and the bottom of its top rule, which runs along the
-%   row's top edge (MANDELBROT_GUI's lay_out_row); every one of them must lie below that
+%   row's top edge (MANDELBROT's lay_out_row); every one of them must lie below that
 %   rule, and the row must be whole lines of 50 pixels.
     margin = 6;
     children = allchild(fig);

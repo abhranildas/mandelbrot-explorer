@@ -2,7 +2,7 @@ classdef explorer_state < handle
 % EXPLORER_STATE  The state of one explorer window: its view, its settings, what it shows.
 %   state = explorer_state()
 %
-%   One handle object per window, made by MANDELBROT_GUI when it builds its figure and
+%   One handle object per window, made by MANDELBROT when it builds its figure and
 %   kept there as the figure's application data 'explorer_state', so that
 %   getappdata(fig, 'explorer_state') returns it. The GUI's nested callbacks share it
 %   through the GUI's workspace, and SHOW_FRAME, EXPLORE_CLICK and EXPLORE_MOUSE_MOVE
@@ -10,7 +10,7 @@ classdef explorer_state < handle
 %   a change made through it is seen by all of them at once. Two windows have two
 %   objects, so nothing one window does reaches the other, and nothing outlives the
 %   window or carries over to the next launch. A state made here holds the defaults
-%   below, empty where no default is given; MANDELBROT_GUI sets every property it uses
+%   below, empty where no default is given; MANDELBROT sets every property it uses
 %   at launch, and a test may build a state of its own for a figure the GUI did not
 %   make.
 %
@@ -34,7 +34,7 @@ classdef explorer_state < handle
 %                     index, or empty (default) for GENERATE_FRAME's default
 %   cmap_name         name of the escapes' colormap function, char, 'hot' by default
 %   zoom_rect_frac    zoom rectangle as a fraction of the frame, also the zoom factor;
-%                     MANDELBROT_GUI's zoom menu sets it to 1 / its entry
+%                     MANDELBROT's zoom menu sets it to 1 / its entry
 %   zoom_rect_size    zoom rectangle size [width height], pixels, zoom_rect_frac *
 %                     resolution
 %   app_mode          'explore' (default) or 'movie'
@@ -74,7 +74,7 @@ classdef explorer_state < handle
 %   screenshot_folder where the screenshot button saves its images, char; 'screenshots'
 %                     (default), relative to the current folder when it is pressed
 %
-% See also MANDELBROT_GUI, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE, GENERATE_FRAME
+% See also MANDELBROT, SHOW_FRAME, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE, GENERATE_FRAME
 
     properties
         center

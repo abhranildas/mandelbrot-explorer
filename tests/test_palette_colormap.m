@@ -8,7 +8,7 @@ classdef test_palette_colormap < mandelbrot_test_case
 %   is never black, nor drawn black in 8 bits, its darkest row well clear of the
 %   interior; and passes through ESCAPE_COLORMAP unchanged, in any case. A cycled
 %   palette repeats itself, a cycle apart, its seam continuous. An unknown name errors.
-%   The colormap menu offering them is tested in TEST_MANDELBROT_GUI.
+%   The colormap menu offering them is tested in TEST_MANDELBROT.
 %
 % See also PALETTE_COLORMAP, ESCAPE_COLORMAP, MANDELBROT_TEST_CASE
 

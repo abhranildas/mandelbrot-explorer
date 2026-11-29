@@ -2,7 +2,7 @@ classdef test_explore_click < mandelbrot_test_case
 % TEST_EXPLORE_CLICK  Tests for EXPLORE_CLICK, the click-to-zoom callback, in a hidden figure.
 %   results = runtests('tests/test_explore_click.m')
 %
-%   Each test builds the explore state the way MANDELBROT_GUI does, at a small frame size:
+%   Each test builds the explore state the way MANDELBROT does, at a small frame size:
 %   an EXPLORER_STATE, a hidden figure whose axes fill it, the two coordinate boxes, and
 %   a first frame drawn with SHOW_FRAME in 'explore' mode. It then sets the figure's
 %   CurrentPoint (which moves the axes' CurrentPoint) and SelectionType, and calls the
@@ -239,7 +239,7 @@ function [fig, state] = start_explorer(test_case, device, earlier_map)
     state.frame_axes = axes(fig, 'Position', [0, 0, 1, 1]);
     state.show_x_center = uicontrol(fig, 'Style', 'text');
     state.show_y_center = uicontrol(fig, 'Style', 'text');
-    fig.Units = 'normalized';  % as mandelbrot_gui leaves it; CurrentPoint is then in [0 1]
+    fig.Units = 'normalized';  % as mandelbrot leaves it; CurrentPoint is then in [0 1]
     show_frame(state, frame_values(state.width, state.center, state.resolution, ...
         state.depth_levels, state.colour_mode, device));
 end

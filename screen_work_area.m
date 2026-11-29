@@ -7,7 +7,7 @@ function area = screen_work_area(window, monitors, work_areas)
 %   holds window: the one whose rectangle window overlaps most, as Windows itself
 %   chooses, the first of equals; if window overlaps none, the one nearest its centre;
 %   if window is empty, the primary. Each monitor's rectangle and work area come from
-%   SCREEN_MONITORS unless given. MANDELBROT_GUI fits its window to this area, so a
+%   SCREEN_MONITORS unless given. MANDELBROT fits its window to this area, so a
 %   window on a second monitor is fitted to that monitor and stays on it (B3.10), where
 %   it was once fitted to the primary monitor and moved there.
 %
@@ -22,7 +22,7 @@ function area = screen_work_area(window, monitors, work_areas)
 %   area  [left bottom width height] of the work area, pixels, root coordinates, from
 %         the primary monitor's bottom-left corner, 1-based
 %
-% See also SCREEN_MONITORS, MANDELBROT_GUI
+% See also SCREEN_MONITORS, MANDELBROT
 
     if nargin < 2
         [monitors, work_areas] = screen_monitors();

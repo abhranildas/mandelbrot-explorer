@@ -23,10 +23,10 @@ function explore_mouse_move(state)
 %   The boxes show the pointer's coordinate only while the pointer is on the frame, its
 %   axes' data units within half a pixel of the frame's edge pixels. Off the frame, over
 %   the control row, say, they show the view's centre instead, written the same way, so
-%   a hand on its way to a box to type a coordinate finds the centre there (MANDELBROT_GUI's
+%   a hand on its way to a box to type a coordinate finds the centre there (MANDELBROT's
 %   go-to). location is set from the pointer either way. A box whose readout_paused flag
 %   is set, one being typed in, is not written at all, so typing is never overwritten.
-%   A box's tooltip is its UserData, if that is text, MANDELBROT_GUI's hint, with the full
+%   A box's tooltip is its UserData, if that is text, MANDELBROT's hint, with the full
 %   readout before it when the readout is cut.
 %
 %   The readout is optional. A box that is empty in state, as in a figure the GUI did not

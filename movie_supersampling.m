@@ -17,7 +17,7 @@ function factor = movie_supersampling(computation_mode)
 % Output
 %   factor  samples per pixel across and down, a positive integer
 %
-% See also FRAME_RGB, SUPERSAMPLED_FRAME, MANDELBROT_GUI
+% See also FRAME_RGB, SUPERSAMPLED_FRAME, MANDELBROT
 
     if strcmp(computation_mode, 'gpu')
         factor = 2;

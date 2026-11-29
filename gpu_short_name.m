@@ -8,14 +8,14 @@ function short = gpu_short_name(name)
 %   4080' gives 'RTX 4080', 'NVIDIA RTX A6000' 'RTX A6000' and 'AMD Radeon RX 9070 XT'
 %   'RX 9070 XT'. A line name that tells the cards apart is kept: 'Quadro RTX 5000',
 %   'Tesla V100-SXM2-16GB', 'Arc A770'. If nothing would be left, name is returned
-%   trimmed. MANDELBROT_GUI labels its GPU checkbox 'GPU: ' and this.
+%   trimmed. MANDELBROT labels its GPU checkbox 'GPU: ' and this.
 %
 % Inputs
 %   name   the GPU's name, as gpuDevice().Name gives it, char or a string scalar
 % Output
 %   short  the name without those prefixes, char
 %
-% See also MANDELBROT_GUI
+% See also MANDELBROT
 
     full_name = strtrim(char(name));
     short = strtrim(regexprep(full_name, '\((R|TM)\)', '', 'ignorecase'));

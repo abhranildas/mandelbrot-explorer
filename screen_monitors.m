@@ -28,7 +28,7 @@ function [monitors, work_areas] = screen_monitors()
 %   work_areas  n-by-4 [left bottom width height] of each monitor's work area, pixels,
 %               root coordinates, row k inside monitors(k, :)
 %
-% See also SCREEN_WORK_AREA, MANDELBROT_GUI
+% See also SCREEN_WORK_AREA, MANDELBROT
 
     monitors = get(groot, 'MonitorPositions');
     taskbar = 48;  % pixels, the allowance where Java gives no work area

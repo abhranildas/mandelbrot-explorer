@@ -6,14 +6,14 @@ function value_map = frame_values(width, center, resolution, depth_levels, colou
 %   value_map = frame_values(..., min_depth, max_search_depth, reference)
 %
 %   The frame's escape depths on a log scale, log(depth + 1), as GENERATE_FRAME returns
-%   them with log_colour on, in one of the two colour modes of MANDELBROT_GUI's Colours
+%   them with log_colour on, in one of the two colour modes of MANDELBROT's Colours
 %   menu. 'smooth' gives the continuous depths, GENERATE_FRAME's second output
 %   (SMOOTH_DEPTH), so the colours run without contours; 'layered' gives the integer
 %   depths, its first output, so each escape step is a band of one colour, as the
 %   explorer coloured every frame before the continuous depths. In either mode the
 %   values are coloured through a colormap stretched over the frame's range of them
 %   (SHOW_FRAME, DEPTH_TO_RGB). In 'layered' mode GENERATE_FRAME is called with one
-%   output, so the continuous depths are not computed. MANDELBROT_GUI and EXPLORE_CLICK
+%   output, so the continuous depths are not computed. MANDELBROT and EXPLORE_CLICK
 %   draw it, and Make Movie colours it (FRAME_RGB). It takes GENERATE_FRAME's other
 %   inputs, in the same order and with the same defaults, and the frame is computed
 %   the same way, on the same path; see GENERATE_FRAME for which pixels each map holds

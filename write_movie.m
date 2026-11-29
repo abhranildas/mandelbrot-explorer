@@ -78,7 +78,7 @@ function [file_path, frames_written] = write_movie(file_name, frame_rate, n_fram
 %                   stopped the movie
 %
 % See also MOVIE_PROFILE, FIND_FFMPEG, MOVIE_CHUNKS, MOVIE_WAITBAR, MOVIE_WIDTHS,
-%          MANDELBROT_GUI, VIDEOWRITER
+%          MANDELBROT, VIDEOWRITER
 
     if nargin < 5 || isempty(chunk_size)
         chunk_size = 4 * pool_workers();

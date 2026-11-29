@@ -9,9 +9,9 @@ classdef test_button_icon < mandelbrot_test_case
 %   with a margin of background all round. With a plate colour, the glyph is drawn on
 %   a rounded plate of that colour, the background left only at its corners. The five
 %   glyphs differ, and an unknown name errors. The buttons that show them are tested in
-%   TEST_MANDELBROT_GUI.
+%   TEST_MANDELBROT.
 %
-% See also BUTTON_ICON, MANDELBROT_GUI, PANEL_THEME, MANDELBROT_TEST_CASE
+% See also BUTTON_ICON, MANDELBROT, PANEL_THEME, MANDELBROT_TEST_CASE
 
     properties (TestParameter)
         name = {'home', 'camera', 'movie', 'full_screen', 'exit_full_screen'}
