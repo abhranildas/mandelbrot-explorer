@@ -7,7 +7,8 @@ function explore_click(state)
 %   width by zoom_rect_frac on a normal (left) click (zoom in) or divides it by
 %   zoom_rect_frac on an alt (right) click (zoom out), the click type being the
 %   SelectionType of the figure that holds the axes. Any other click type recentres
-%   without changing the width. The frame is then regenerated and drawn with show_frame.
+%   without changing the width. The frame is then regenerated, as its continuous depths
+%   (SMOOTH_FRAME), as MANDELBROT_GUI draws every frame, and drawn with show_frame.
 %   The new centre and width are written to state only once that frame is computed, so a
 %   compute that fails or is stopped with Ctrl+C leaves center, width, depth_map and the
 %   frame on screen as they were, still in step, and the next click zooms from the frame
@@ -61,7 +62,7 @@ function explore_click(state)
 %   none; the new frame is stored in state and drawn in its axes
 %
 % See also EXPLORER_STATE, EXPLORE_MOUSE_MOVE, GENERATE_FRAME, COMPLEX_AT_PIXEL,
-%          SHOW_FRAME, USE_PERTURBATION, CENTER_PARTS
+%          SHOW_FRAME, USE_PERTURBATION, CENTER_PARTS, SMOOTH_FRAME
 
     frame_axes = state.frame_axes;
     pixel_coords = get(frame_axes, 'CurrentPoint');
@@ -103,7 +104,7 @@ function explore_click(state)
     end
     % the frame first, and the new view written only once it is computed, so a compute
     % that fails or is stopped leaves the view with the frame on screen (B2.39)
-    frame = generate_frame(width, center, resolution, state.depth_levels, ...
+    frame = smooth_frame(width, center, resolution, state.depth_levels, ...
         state.log_colour, state.computation_mode, min_depth, state.max_search_depth);
     state.center = center;
     state.width = width;

@@ -63,7 +63,7 @@ classdef (Abstract) mandelbrot_test_case < matlab.unittest.TestCase
             folder = test_case.applyFixture( ...
                 matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
             lines = {
-                'function depth_map = generate_frame(varargin) %#ok<STOUT>'
+                'function varargout = generate_frame(varargin) %#ok<STOUT>'
                 '% Stand-in written by MANDELBROT_TEST_CASE/VERIFY_FAILS_IN_GENERATE_FRAME.'
                 '    error(''mandelbrot_test_case:generate_frame_failed'', ...'
                 '        ''Stand-in GENERATE_FRAME: the compute failed.'');'

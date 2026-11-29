@@ -925,10 +925,12 @@ function mandelbrot_gui(options)
         widths = movie_widths(state.movie_start_width, zoom_exponent, movie_seconds, ...
             movie_frame_rate);
 
+        supersample = movie_supersampling(state.computation_mode);  % samples per pixel
         render_frame = movie_frame_renderer(widths, movie_center, state.resolution, ...
             state.depth_levels, state.log_colour, state.computation_mode, ...
             state.max_search_depth, state.cmap_name, movie_reference(widths(end), ...
-            movie_center, state.resolution, state.depth_levels, state.max_search_depth));
+            movie_center, state.resolution, state.depth_levels, state.max_search_depth, ...
+            supersample), supersample);
 
         % H.264 by ffmpeg, or Motion JPEG AVI with a notice (MOVIE_PROFILE)
         [profile, extension] = movie_profile();
@@ -1212,7 +1214,8 @@ function mandelbrot_gui(options)
                 settings.(name{1}) = changes.(name{1});
             end
         end
-        frame = generate_frame(settings.width, settings.center, settings.resolution, ...
+        % continuous depths, coloured without contours (SMOOTH_FRAME)
+        frame = smooth_frame(settings.width, settings.center, settings.resolution, ...
             settings.depth_levels, settings.log_colour, settings.computation_mode, [], ...
             settings.max_search_depth);
     end
@@ -1488,20 +1491,22 @@ function width = shorten_to_fit(control, glyph, widest)
 end
 
 function render_frame = movie_frame_renderer(widths, movie_center, resolution, ...
-    depth_levels, log_colour, computation_mode, search_cap, cmap_name, reference)
+    depth_levels, log_colour, computation_mode, search_cap, cmap_name, reference, ...
+    supersample)
 % MOVIE_FRAME_RENDERER  Make Movie's frame k, as a function of k, for WRITE_MOVIE's parfor loops.
 %   render_frame = movie_frame_renderer(widths, movie_center, resolution, depth_levels, ...
-%       log_colour, computation_mode, search_cap, cmap_name, reference)
+%       log_colour, computation_mode, search_cap, cmap_name, reference, supersample)
 %
-%   Frame k is GENERATE_FRAME's frame of width widths(k) at movie_center, coloured as
-%   SHOW_FRAME would show it: by DEPTH_TO_RGB with ESCAPE_COLORMAP(cmap_name, n), n from
-%   COLOUR_SCALE of that frame, so each distinct escape depth of every frame has a row
-%   of its own, and the movie frame is pixel for pixel the frame explore mode draws,
-%   whatever frame was on screen when Make Movie was pressed (B2.25, B3.8). The handle
-%   is made here, in a local function rather than in Make Movie's nested callback, so
-%   that it holds only these values, copied when it is made, plain numbers and a char,
-%   and not the GUI's workspace or its EXPLORER_STATE, which would otherwise go to every
-%   parfor worker with it (B2.29, O2.2). The deep frames share reference, the movie
+%   Frame k is FRAME_RGB's frame of width widths(k) at movie_center: its continuous
+%   depths (SMOOTH_FRAME) at supersample-by-supersample samples a pixel, each coloured as
+%   SHOW_FRAME would show it, by DEPTH_TO_RGB with ESCAPE_COLORMAP(cmap_name, n), n from
+%   COLOUR_SCALE of that frame, whatever frame was on screen when Make Movie was pressed
+%   (B2.25, B3.8), and the samples of each pixel averaged, which keeps fine detail from
+%   flickering. With supersample 1 it is pixel for pixel the frame explore mode draws.
+%   The handle is made here, in a local function rather than in Make Movie's nested
+%   callback, so that it holds only these values, copied when it is made, plain numbers
+%   and a char, and not the GUI's workspace or its EXPLORER_STATE, which would otherwise
+%   go to every parfor worker with it (B2.29, O2.2). The deep frames share reference, the movie
 %   centre's orbit, which goes to each worker with the handle, as plain arrays, so no
 %   worker computes an orbit of its own.
 %
@@ -1518,27 +1523,30 @@ function render_frame = movie_frame_renderer(widths, movie_center, resolution, .
 %   cmap_name         name of the escapes' colormap function, char (ESCAPE_COLORMAP)
 %   reference         the centre's orbit for the deep frames, a struct from
 %                     REFERENCE_ORBIT (MOVIE_REFERENCE), or empty if none is deep
+%   supersample       samples per pixel across and down (MOVIE_SUPERSAMPLING)
 % Output
 %   render_frame      function handle, k -> the RGB image of frame k, resolution(2) by
 %                     resolution(1) by 3
 
-    colour = @(frame) depth_to_rgb(frame, escape_colormap(cmap_name, colour_scale(frame)));
-    render_frame = @(k) colour(generate_frame(widths(k), movie_center, resolution, ...
-        depth_levels, log_colour, computation_mode, [], search_cap, reference));
+    render_frame = @(k) frame_rgb(widths(k), movie_center, resolution, depth_levels, ...
+        log_colour, computation_mode, search_cap, reference, cmap_name, supersample);
 end
 
 function reference = movie_reference(last_width, movie_center, resolution, ...
-    depth_levels, search_cap)
+    depth_levels, search_cap, supersample)
 % MOVIE_REFERENCE  One orbit of the movie centre for all of Make Movie's deep frames.
 %   reference = movie_reference(last_width, movie_center, resolution, depth_levels, ...
-%       search_cap)
+%       search_cap, supersample)
 %
 %   The movie's frames all share its centre, so their deep frames can share its orbit.
 %   It is computed here, once, in the client, for the movie's last, narrowest frame:
 %   with the most bits any frame needs, and for the most steps, since the default
 %   search cap only grows as the width shrinks (DEFAULT_SEARCH_DEPTH). GENERATE_FRAME
 %   then uses it for every deep frame, each of which needs no more (its FITS_FRAME).
-%   Empty if the last frame is not deep, since then no frame is.
+%   Empty if the last frame is not deep, since then no frame is. The frames are
+%   computed supersampled, on the finer frames SUPERSAMPLED_FRAME lays out, and for
+%   their continuous depths, two levels past depth_levels (GENERATE_FRAME), so the
+%   orbit is that of the finer last frame, for two steps more.
 %
 % Inputs
 %   last_width    width of the movie's last frame, complex-plane units
@@ -1548,9 +1556,11 @@ function reference = movie_reference(last_width, movie_center, resolution, ...
 %   depth_levels  how far past the shallowest escape to keep iterating, iterations
 %   search_cap    hard cap on the search for the shallowest escape, step index, or
 %                 empty for GENERATE_FRAME's default
+%   supersample   samples per pixel across and down (MOVIE_SUPERSAMPLING)
 % Output
 %   reference     struct from REFERENCE_ORBIT, or empty
 
+    [last_width, resolution] = supersampled_frame(last_width, resolution, supersample);
     reference = [];
     if ~use_perturbation(movie_center, last_width, resolution)
         return
@@ -1559,7 +1569,7 @@ function reference = movie_reference(last_width, movie_center, resolution, ...
         search_cap = default_search_depth(last_width);
     end
     reference = reference_orbit(movie_center, frame_spacing(last_width, resolution), ...
-        search_cap + depth_levels + 1);
+        search_cap + depth_levels + 3);
 end
 
 function file_name = movie_file_name(movie_file, profile, extension)

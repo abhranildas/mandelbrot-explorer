@@ -7,7 +7,9 @@ function show_frame(state, frame)
 %   with n rows and the axes' CLim both from COLOUR_SCALE, so the escapes (the non-NaN
 %   values) are stretched over the whole colormap, each distinct escape depth has a row
 %   of its own, and every pixel takes the row DEPTH_TO_RGB gives it with the same
-%   colormap, as in a movie frame (B2.25). cmap_name is 'hot' at launch, and
+%   colormap, as in a movie frame (B2.25). The frames MANDELBROT_GUI draws are
+%   continuous depths (SMOOTH_FRAME), which take COLOUR_SCALE's most rows, 4096, so
+%   their colours run without contours. cmap_name is 'hot' at launch, and
 %   MANDELBROT_GUI's colormap menu sets it. The NaN pixels, the interior of the set, are
 %   then painted black by a second, truecolor image laid over the first and opaque only on
 %   them (AlphaData); a frame with no escape is drawn all black. ESCAPE_COLORMAP never

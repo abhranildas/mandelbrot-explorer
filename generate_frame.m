@@ -1,11 +1,12 @@
-function depth_map = generate_frame(width, center, resolution, depth_levels, log_colour, ...
-    computation_mode, min_depth, max_search_depth, reference)
+function [depth_map, smooth_map] = generate_frame(width, center, resolution, depth_levels, ...
+    log_colour, computation_mode, min_depth, max_search_depth, reference)
 % GENERATE_FRAME  Escape-depth map of one rectangular frame of the complex plane.
 %   depth_map = generate_frame(width, center, resolution, depth_levels, log_colour, ...
 %       computation_mode)
 %   depth_map = generate_frame(..., min_depth)
 %   depth_map = generate_frame(..., min_depth, max_search_depth)
 %   depth_map = generate_frame(..., min_depth, max_search_depth, reference)
+%   [depth_map, smooth_map] = generate_frame(...)
 %
 %   Iterates z = z^2 + c for every pixel of the frame and records the iteration at
 %   which |z| first exceeds 2. The iteration cap is adaptive rather than fixed: if the
@@ -46,6 +47,27 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %   frames at one centre, is used instead if it is the orbit of this centre, with at
 %   least the bits this frame needs, and long enough; it never makes a frame deep.
 %
+%   Continuous depths. Coloured by its integer depths, a frame shows a contour at every
+%   step, which no colormap can hide. With a second output, the frame's continuous
+%   escape depths are returned as well, as smooth_map: SMOOTH_DEPTH's normalised
+%   iteration count nu, from each escaped pixel's value at its escape step, iterated on
+%   past it, so continuous across the contours of depth_map. All three paths, CPU, GPU
+%   and perturbation, keep that value, and give the same nu to the bit, since it is
+%   taken on the CPU from escape values that are. Then the frame is iterated two steps further
+%   than depth_levels asks, to step m + depth_levels + 1, and depth_map is cut back to
+%   m + depth_levels - 1, which leaves it what it is with one output, since an escape's
+%   step does not depend on how far the frame runs. smooth_map holds nu for every pixel
+%   with nu at most nu_min + depth_levels, nu_min being the frame's least nu, and NaN
+%   for the rest, the interior and the escapes past that: a cut on nu rather than on
+%   the integer depth, so that, as a zoom moves on, the edge of the coloured region and
+%   the deepest colour move smoothly with nu_min, instead of jumping a whole step
+%   whenever m does, which made a movie's deep colours pulse. Every pixel with nu below
+%   the cut has escaped by the frame's last step, since nu is at least n - 0.45 for |c|
+%   up to 2.5 (SMOOTH_DEPTH); in the rare frame whose nu_min is more than 1.5 above m,
+%   which only pixels creeping out near c = -2 give, the cut is m + depth_levels + 1.5,
+%   to keep it so. With log_colour, smooth_map is log(max(nu, 0) + 1). With one output
+%   none of this is computed, and the frame is computed exactly as before.
+%
 %   The GPU path needs the Parallel Computing Toolbox and a supported GPU. If
 %   computation_mode is 'gpu' but canUseGPU() is false, it warns (identifier
 %   generate_frame:no_gpu) and takes the CPU path instead, which ignores min_depth.
@@ -73,15 +95,18 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 %                     REFERENCE_ORBIT, used if it fits the frame (above); empty or
 %                     omitted to compute it
 % Output
-%   depth_map  resolution(2)-by-resolution(1) array of escape depths, iterations (or
-%              log(depth + 1) if log_colour), row 1 at the top of the frame. Pixels
-%              that never escaped (the interior) are NaN, so that a renderer can tell
-%              them from the shallowest escapes: SHOW_FRAME and DEPTH_TO_RGB draw them
-%              in their own colour, black.
+%   depth_map   resolution(2)-by-resolution(1) array of escape depths, iterations (or
+%               log(depth + 1) if log_colour), row 1 at the top of the frame. Pixels
+%               that never escaped (the interior) are NaN, so that a renderer can tell
+%               them from the shallowest escapes: SHOW_FRAME and DEPTH_TO_RGB draw them
+%               in their own colour, black.
+%   smooth_map  optional: the frame's continuous escape depths (above), iterations,
+%               or log(max(depth, 0) + 1) if log_colour, the size of depth_map; NaN for
+%               the interior and for the escapes past the cut
 %
 % See also FRAME_GRID, ESCAPE_DEPTH_FROM, ESCAPE_DEPTH, COMPLEX_AT_PIXEL, SHOW_FRAME,
 %          USE_PERTURBATION, PERTURBATION_FRAME, REFERENCE_ORBIT, CENTER_PARTS,
-%          DEFAULT_SEARCH_DEPTH
+%          DEFAULT_SEARCH_DEPTH, SMOOTH_DEPTH, SMOOTH_FRAME
 
     if nargin < 7 || isempty(min_depth)
         min_depth = 0;
@@ -98,6 +123,10 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
             'frame the explorer computes: its pixel offsets would underflow double.'], ...
             width);
     end
+    % with continuous depths, two levels more, cut back by CUT_TO_LEVELS
+    smooth = nargout > 1;
+    asked_levels = depth_levels;
+    depth_levels = depth_levels + 2 * smooth;
 
     % without the Parallel Computing Toolbox or a supported GPU, use the CPU path
     if strcmp(computation_mode, 'gpu') && ~canUseGPU()
@@ -114,10 +143,19 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         if ~fits_frame(reference, parts, spacing, steps)
             reference = reference_orbit(parts, spacing, steps);
         end
-        depth_map = perturbation_frame(reference, width, resolution, depth_levels, ...
-            computation_mode, min_depth, max_search_depth);
+        if smooth
+            [depth_map, nu] = perturbation_frame(reference, width, resolution, ...
+                depth_levels, computation_mode, min_depth, max_search_depth);
+            [depth_map, smooth_map] = cut_to_levels(depth_map, nu, asked_levels);
+        else
+            depth_map = perturbation_frame(reference, width, resolution, depth_levels, ...
+                computation_mode, min_depth, max_search_depth);
+        end
         if log_colour
             depth_map = log(depth_map + 1);  % as the direct paths take it
+            if smooth
+                smooth_map = log_depths(smooth_map);
+            end
         end
         return
     end
@@ -134,6 +172,9 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         c = c_grid(:)';  % (flattened) location array
         z = zeros(size(c));  % (flattened) value array
         pixel_idx = 1:numel(z);  % (flattened) index array
+        if smooth
+            z_escape = nan(size(c_grid));  % each pixel's value at its escape step
+        end
 
         % An escaped pixel's value is set to NaN, which stays NaN and never tests as
         % escaped again, and the NaNs are deleted from the arrays only every
@@ -170,6 +211,11 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
             escaped = find(real(z).^2 + imag(z).^2 > 3.99);
             escaped = escaped(abs(z(escaped)) > 2);
             depth_map(pixel_idx(escaped)) = depth;  % set depth of escaped values
+            if smooth
+                % c is c_grid(:)', conjugated, which the set's mirror symmetry leaves
+                % every depth as it is, so z is the mirror image of the pixel's value
+                z_escape(pixel_idx(escaped)) = conj(z(escaped));
+            end
             z(escaped) = nan;  % retire them
             if isnan(shallowest) && ~isempty(escaped)
                 shallowest = depth;
@@ -203,10 +249,8 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
 
             depth = depth + 1;
         end
-
-        if log_colour
-            % logarithmic colour map
-            depth_map = log(depth_map + 1);
+        if smooth
+            nu = smooth_depth(x_grid, y_grid, real(z_escape), imag(z_escape), depth_map);
         end
     elseif strcmp(computation_mode, 'gpu')
         [x, y] = frame_grid(center, width, resolution, 'gpu');
@@ -238,19 +282,50 @@ function depth_map = generate_frame(width, center, resolution, depth_levels, log
         if ~isnan(shallowest)
             last_depth = last_step(shallowest, depth_levels);
             if last_depth > cap
-                depth_map = arrayfun(@escape_depth_from, x_grid, y_grid, z_re, z_im, ...
-                    saved_re, saved_im, depth_map, done + 1, last_depth);
+                [depth_map, z_re, z_im] = arrayfun(@escape_depth_from, x_grid, y_grid, ...
+                    z_re, z_im, saved_re, saved_im, depth_map, done + 1, last_depth);
             else
                 depth_map(depth_map > last_depth) = nan;
             end
         end
+        if smooth  % an escaped pixel's z_re and z_im hold its value at its escape step
+            % on the CPU, as the CPU path takes it, to the bit
+            nu = smooth_depth(gather(x_grid), gather(y_grid), gather(z_re), ...
+                gather(z_im), gather(depth_map));
+        end
         depth_map = gather(depth_map);  % Fetch the data back from the GPU
+    end
+    if smooth
+        [depth_map, smooth_map] = cut_to_levels(depth_map, nu, asked_levels);
+    end
 
-        if log_colour
-            % logarithmic colour map, taken on the CPU, exactly as the CPU path takes it
-            depth_map = log(depth_map + 1);
+    if log_colour
+        % logarithmic colour map, taken on the CPU on both paths
+        depth_map = log(depth_map + 1);
+        if smooth
+            smooth_map = log_depths(smooth_map);
         end
     end
+end
+
+function values = log_depths(nu)
+% LOG_DEPTHS  log(max(nu, 0) + 1), NaN kept NaN (max would make it 0, as it ignores NaN).
+    nu(nu < 0) = 0;
+    values = log(nu + 1);
+end
+
+function [depth_map, smooth_map] = cut_to_levels(depth_map, nu, depth_levels)
+% CUT_TO_LEVELS  A frame's two maps, iterated two levels past depth_levels, cut back.
+%   depth_map is cut to the last step a frame computed for depth_levels records, and nu
+%   to smooth_map at nu_min + depth_levels, or at m + depth_levels + 1.5 if that is
+%   lower, m being the frame's shallowest escape (see GENERATE_FRAME).
+    shallowest = min(depth_map(:));  % min ignores NaN; NaN if nothing escaped
+    smooth_map = nu;
+    if isnan(shallowest)
+        return  % all NaN, as nu is
+    end
+    depth_map(depth_map > last_step(shallowest, depth_levels)) = nan;
+    smooth_map(nu > min(min(nu(:)) + depth_levels, shallowest + depth_levels + 1.5)) = nan;
 end
 
 function last = last_step(shallowest, depth_levels)

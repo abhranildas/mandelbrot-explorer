@@ -224,9 +224,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEmpty(state.max_search_depth, 'the cap at launch');
             state.center = 0.25 + 1e-4;
             state.width = 2e-6;
-            default_view = generate_frame(state.width, state.center, state.resolution, ...
-                state.depth_levels, state.log_colour, 'cpu');
-            s = round(exp(min(default_view(:))) - 1);
+            % the shallowest escape from the integer depths; the window draws the smooth
+            [depths, default_view] = generate_frame(state.width, state.center, ...
+                state.resolution, state.depth_levels, state.log_colour, 'cpu');
+            s = round(exp(min(depths(:))) - 1);
             for typed = {'abc', '0', '1.5', 'Inf'}
                 enter_text(test_case, box, typed{1}, 'mandelbrot_gui:invalid_max_depth');
                 test_case.verifyEmpty(state.max_search_depth, ...
@@ -621,7 +622,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
             % the movie's first frame is centred on the typed centre, not the view's;
             % H.264 and Motion JPEG are lossy, so it is compared by mean difference,
-            % each frame coloured from its own colour scale, as Make Movie colours it (B3.8)
+            % each frame coloured from its own colour scale, as Make Movie colours it (B3.8),
+            % here without its supersampling
             movie = read(VideoReader(movie_file));
             test_case.verifySize(movie, [state.resolution(2), state.resolution(1), 3, 2], ...
                 'the movie: two frames of the view''s size');
@@ -630,7 +632,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             cmap_name = state.cmap_name;
             colour = @(frame) depth_to_rgb(frame, ...
                 escape_colormap(cmap_name, colour_scale(frame)));
-            difference = @(centre) mean(abs(first - colour(generate_frame(5, ...
+            difference = @(centre) mean(abs(first - colour(smooth_frame(5, ...
                 centre, state.resolution, state.depth_levels, state.log_colour, ...
                 state.computation_mode, [], search_cap))), 'all');
             test_case.verifyLessThan(difference(complex(-0.75, 0.1)), ...
@@ -641,10 +643,13 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         function make_movie_colours_each_frame_as_explore_would(test_case)
             % Each movie frame is coloured as SHOW_FRAME draws that frame, from its own
             % colour scale, not with the colormap of the frame on screen when Make Movie is
-            % pressed (B3.8). The view and the movie are chosen so that their lengths
-            % differ: with log colour the view's map has 190 rows and the frames 160, 94
-            % and 80; without, 49 against 50. WRITE_MOVIE is a temporary one first on the
-            % path, which records the renderer Make Movie hands it and writes nothing.
+            % pressed (B3.8): the frame computed at MOVIE_SUPERSAMPLING's samples a pixel,
+            % on SUPERSAMPLED_FRAME's finer frame, drawn by SHOW_FRAME, and each pixel's
+            % samples averaged (FRAME_RGB), to within one 8-bit level, since the movie
+            % rounds the mean and the screen each sample. The view and the movie are
+            % chosen so that their colour limits differ. WRITE_MOVIE is a temporary one
+            % first on the path, which records the renderer Make Movie hands it and writes
+            % nothing.
             [~, movie_warning] = temporary_movie_folder(test_case, 'zoom');
             shadow = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             file = fopen(fullfile(shadow.Folder, 'write_movie.m'), 'w');
@@ -664,7 +669,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 switch_mode(fig, 'Movie');
                 enter_text(test_case, state.show_x_center, num2str(real(movie_center)), '');
                 enter_text(test_case, state.show_y_center, num2str(imag(movie_center)), '');
-                view_rows = size(state.cmap, 1);
+                view_limits = state.frame_axes.CLim;
                 fire_capturing_output(test_case, fig, ...
                     find_control(fig, 'make_movie_callback'), movie_warning);
                 inputs = getappdata(groot, 'test_write_movie_inputs');
@@ -674,18 +679,25 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 verify_plain_values(test_case, render_frame, label);
                 widths = movie_widths(5, log10(5 / state.width), state.movie_seconds, ...
                     frame_rate);  % Make Movie's: from the whole set to the view
-                rows = zeros(1, n_frames);
+                factor = movie_supersampling(state.computation_mode);
+                limits = zeros(n_frames, 2);
                 for k = 1:n_frames
-                    frame = generate_frame(widths(k), movie_center, state.resolution, ...
+                    [sub_width, sub_resolution] = supersampled_frame(widths(k), ...
+                        state.resolution, factor);
+                    frame = smooth_frame(sub_width, movie_center, sub_resolution, ...
                         state.depth_levels, state.log_colour, state.computation_mode, [], ...
                         state.max_search_depth);
-                    rows(k) = colour_scale(frame);
+                    [~, limits(k, :)] = colour_scale(frame);
+                    samples = double(shown_frame(frame, state.cmap_name));
+                    samples = reshape(samples, factor, state.resolution(2), factor, ...
+                        state.resolution(1), 3);
+                    shown = reshape(mean(mean(samples, 1), 3), state.resolution(2), ...
+                        state.resolution(1), 3);
                     movie_frame = im2frame(render_frame(k));
-                    test_case.verifyEqual(movie_frame.cdata, ...
-                        shown_frame(frame, state.cmap_name), ...
-                        sprintf('%s, frame %d: as show_frame draws it', label, k));
+                    test_case.verifyEqual(double(movie_frame.cdata), shown, 'AbsTol', 1, ...
+                        sprintf('%s, frame %d: as show_frame draws it, averaged', label, k));
                 end
-                test_case.verifyTrue(any(rows ~= view_rows), ...
+                test_case.verifyTrue(any(any(abs(limits - view_limits) > 1e-6)), ...
                     sprintf('%s: a frame whose colour scale is not the view''s', label));
             end
         end
@@ -1381,8 +1393,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 test_case.verifyEqual(state.(name{1}), expected.(name{1}), name{1});
             end
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), ...
-                generate_frame(0.5, center, [500, 500], 30, 0, 'cpu', [], 5000)), ...
-                'the first frame is generate_frame''s for the inputs');
+                smooth_frame(0.5, center, [500, 500], 30, 0, 'cpu', [], 5000)), ...
+                'the first frame is smooth_frame''s for the inputs');
             test_case.verifyTrue(isequaln(state.depth_map, drawn_frame(test_case, fig)), ...
                 'depth_map is the frame on screen');
 
@@ -2388,7 +2400,7 @@ function verify_drawn_frame(test_case, fig, label)
 % VERIFY_DRAWN_FRAME  The 2-D image drawn must be the current frame in the current mode,
 %   at the window's search cap.
     state = window_state(fig);
-    expected = generate_frame(state.width, state.center, state.resolution, ...
+    expected = smooth_frame(state.width, state.center, state.resolution, ...
         state.depth_levels, state.log_colour, state.computation_mode, [], ...
         state.max_search_depth);
     test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), expected), ...

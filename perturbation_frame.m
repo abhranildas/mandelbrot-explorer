@@ -1,8 +1,9 @@
-function depth_map = perturbation_frame(reference, width, resolution, depth_levels, ...
+function [depth_map, nu] = perturbation_frame(reference, width, resolution, depth_levels, ...
     computation_mode, min_depth, max_search_depth)
 % PERTURBATION_FRAME  Escape-depth map of a deep frame, by perturbation about a reference orbit.
 %   depth_map = perturbation_frame(reference, width, resolution, depth_levels, ...
 %       computation_mode, min_depth, max_search_depth)
+%   [depth_map, nu] = perturbation_frame(...)
 %
 %   GENERATE_FRAME's deep path (USE_PERTURBATION), for frames whose pixels are too
 %   close together for double. The frame's centre C is iterated once in arbitrary
@@ -40,6 +41,14 @@ function depth_map = perturbation_frame(reference, width, resolution, depth_leve
 %   own, which does not repeat exactly, so a frame with no escape runs every step to
 %   max_search_depth.
 %
+%   With a second output, each escaped pixel's continuous depth nu (SMOOTH_DEPTH) is
+%   returned too, from its value at its escape step, z = Z + d, which perturbation
+%   gives to double's relative precision, iterated on directly in double, with c the
+%   centre rounded to double plus dc: once |z| exceeds 2, c changes the steps after by
+%   no more than its own rounding, far below what nu resolves. The CPU path keeps each
+%   pixel's value as it escapes; the GPU kernel leaves an escaped pixel's d and its
+%   place in the orbit as they were at its escape step, from which z is formed again.
+%
 % Inputs
 %   reference         the centre's orbit, a struct from REFERENCE_ORBIT, with at least
 %                     max_search_depth + depth_levels + 1 steps unless it escaped
@@ -54,8 +63,11 @@ function depth_map = perturbation_frame(reference, width, resolution, depth_leve
 % Output
 %   depth_map  resolution(2)-by-resolution(1) array of escape depths, iterations, row 1
 %              at the top; NaN for pixels that did not escape
+%   nu         optional: continuous escape depths, iterations, the size of depth_map,
+%              NaN where it is
 %
-% See also GENERATE_FRAME, REFERENCE_ORBIT, USE_PERTURBATION, ESCAPE_DEPTH_FROM
+% See also GENERATE_FRAME, REFERENCE_ORBIT, USE_PERTURBATION, ESCAPE_DEPTH_FROM,
+%          SMOOTH_DEPTH
 
     columns = resolution(1);
     rows = resolution(2);
@@ -91,18 +103,30 @@ function depth_map = perturbation_frame(reference, width, resolution, depth_leve
         if ~isnan(shallowest)
             last_depth = last_step(shallowest, depth_levels);
             if last_depth > cap
-                depth_map = arrayfun(@resume, dc_re, dc_im, d_re, d_im, index, ...
-                    depth_map, done + 1, last_depth);
+                [depth_map, d_re, d_im, index] = arrayfun(@resume, dc_re, dc_im, d_re, ...
+                    d_im, index, depth_map, done + 1, last_depth);
             else
                 depth_map(depth_map > last_depth) = nan;
             end
+        end
+        if nargout > 1  % an escaped pixel's value: its orbit value and d, as it escaped
+            % (reshaped, since a vector indexed by a vector, a one-row frame's index,
+            % takes the orientation of the vector, not of the index)
+            % on the CPU, as the CPU path takes it
+            z_re = gather(reshape(orbit_re(index + 1), size(index)) + d_re);
+            z_im = gather(reshape(orbit_im(index + 1), size(index)) + d_im);
+            nu = continuous_depths(reference, gather(dc_re), gather(dc_im), z_re, z_im, ...
+                gather(depth_map));
         end
         depth_map = gather(depth_map);
         return
     end
 
-    depth_map = cpu_depths(orbit_re, orbit_im, dc_re, dc_im, depth_levels, ...
+    [depth_map, z_re, z_im] = cpu_depths(orbit_re, orbit_im, dc_re, dc_im, depth_levels, ...
         max_search_depth);
+    if nargout > 1
+        nu = continuous_depths(reference, dc_re, dc_im, z_re, z_im, depth_map);
+    end
 
     function [depth, d_re, d_im, index] = resume(dc_re, dc_im, d_re, d_im, index, ...
             depth, first, last)
@@ -137,12 +161,23 @@ function depth_map = perturbation_frame(reference, width, resolution, depth_leve
     end
 end
 
-function depth_map = cpu_depths(orbit_re, orbit_im, dc_re, dc_im, depth_levels, ...
-    max_search_depth)
+function nu = continuous_depths(reference, dc_re, dc_im, z_re, z_im, depth_map)
+% CONTINUOUS_DEPTHS  SMOOTH_DEPTH of every pixel, with c the centre in double plus dc.
+%   z_re and z_im are each pixel's value at its escape step; arrays the size of the
+%   frame, on the CPU or the GPU.
+    [~, center] = center_parts(reference.center);
+    nu = smooth_depth(real(center) + dc_re, imag(center) + dc_im, z_re, z_im, depth_map);
+end
+
+function [depth_map, escape_re, escape_im] = cpu_depths(orbit_re, orbit_im, dc_re, ...
+    dc_im, depth_levels, max_search_depth)
 % CPU_DEPTHS  The CPU path: every pixel at once, vectorised over those not yet escaped.
 %   orbit_re and orbit_im are the orbit's parts, from Z_0; dc_re and dc_im the pixels'
-%   offsets from the centre, an array the size of the frame, as is depth_map.
+%   offsets from the centre, an array the size of the frame, as is depth_map, and as are
+%   escape_re and escape_im, each pixel's value at its escape step, NaN if none.
     depth_map = nan(size(dc_re));
+    escape_re = depth_map;
+    escape_im = depth_map;
     orbit_re = orbit_re(:)';  % rows, as the pixels are, so orbit_re(index + 1) is too
     orbit_im = orbit_im(:)';
     orbit_end = numel(orbit_re) - 1;
@@ -174,6 +209,8 @@ function depth_map = cpu_depths(orbit_re, orbit_im, dc_re, dc_im, depth_levels, 
         d_im(rebase) = z_im(rebase);
         index(rebase) = 0;
         depth_map(pixel_idx(escaped)) = depth;
+        escape_re(pixel_idx(escaped)) = z_re(escaped);
+        escape_im(pixel_idx(escaped)) = z_im(escaped);
         d_re(escaped) = nan;  % retired; a NaN stays NaN, and never tests as escaped
         if isnan(shallowest) && ~isempty(escaped)
             shallowest = depth;
