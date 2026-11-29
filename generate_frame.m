@@ -89,7 +89,7 @@ function [depth_map, smooth_map] = generate_frame(width, center, resolution, dep
 %                     10000 down to width 1e-10 and more below: the hard cap on the
 %                     search for the frame's shallowest escape, step index, applied the
 %                     same way on both paths; a positive integer. MANDELBROT_GUI's
-%                     max-depth box sets it. Inf would never stop on a frame wholly
+%                     max_search_depth input sets it. Inf would never stop on a frame wholly
 %                     inside the set (B2.3)
 %   reference         optional, deep frames only: the centre's orbit, a struct from
 %                     REFERENCE_ORBIT, used if it fits the frame (above); empty or

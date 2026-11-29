@@ -23,7 +23,7 @@ function explore_click(state)
 %   of another size, B2.10), there is no guess: min_depth stays empty, which
 %   generate_frame takes as omitted. In cpu mode min_depth stays empty too; the CPU path
 %   does not use it (B2.2). The frame's hard search cap is state.max_search_depth, which
-%   MANDELBROT_GUI's max-depth box sets; where it is empty, the default, generate_frame's
+%   MANDELBROT_GUI's max_search_depth input sets; where it is empty, the default, generate_frame's
 %   own default applies. A click on a deep frame, one USE_PERTURBATION sends to the
 %   perturbation path, gives the clicked point as decimal text (COMPLEX_AT_PIXEL), every
 %   digit to a ten-thousandth of a pixel, and center keeps it as text while the new

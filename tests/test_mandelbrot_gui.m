@@ -85,10 +85,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   on one line, 50 pixels tall, from 1100x600 up in both modes and wrapping onto more
 %   below; pressed, Zoom Movie must show the movie controls just right of it on its
 %   line, Make Movie and then the movie-time box with its 'Seconds' caption, and
-%   released, put every control back where it was. The max-depth box must show the
-%   automatic cap in grey while it is automatic, following each zoom, keep it automatic
-%   when that grey number is entered unchanged, and fix the same number typed, in the
-%   text colour. A launch must start INSTALL_FFMPEG, a stand-in, only when
+%   released, put every control back where it was. There is no max-depth box. A
+%   launch must start INSTALL_FFMPEG, a stand-in, only when
 %   FIND_FFMPEG, another, finds no ffmpeg and install_ffmpeg is true, and say how it
 %   went in the window's title; start_gui launches with install_ffmpeg false. The scale
 %   bar (VERIFY_SCALE_BAR, checked with every layout) must stand for 1, 2 or 5 times a
@@ -175,7 +173,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % The panel's look (MANDELBROT_GUI's header, Layout and look), in both modes:
             % the figure the panel's charcoal; every control in one font at a normal
             % weight; every edit box and menu a dark field, 24 pixels tall, with light
-            % text, or the automatic grey; each caption small and grey, on the panel,
+            % text; each caption small and grey, on the panel,
             % sitting on the control it names; each button flat, inside a borderless
             % holder of the panel's colour 2 pixels smaller on every side, which clips its
             % border away (FLAT_BUTTON); a top rule along the row's top edge, as wide as
@@ -198,8 +196,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                     name = control_name(field);
                     test_case.verifyEqual(field.BackgroundColor, theme.field, ...
                         [label, ': a dark field, the ', name]);
-                    test_case.verifyTrue(isequal(field.ForegroundColor, theme.text) || ...
-                        isequal(field.ForegroundColor, theme.automatic), ...
+                    test_case.verifyEqual(field.ForegroundColor, theme.text, ...
                         [label, ': light text, the ', name]);
                     test_case.verifyEqual(field.Position(4), 24, [label, ': 24 tall, the ', ...
                         name]);
@@ -311,92 +308,6 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             enter_text(test_case, box, '30', '');
             test_case.verifyEqual(state.depth_levels, 30, 'depth_levels after "30"');
             verify_drawn_frame(test_case, fig, 'colour levels 30');
-        end
-
-        function max_depth_box_caps_the_search_and_redraws(test_case)
-            % At this view the shallowest escape is at step s: a cap of s - 1 finds no
-            % escape, s finds it, and empty is generate_frame's default (B2.13), which
-            % the box shows as its automatic value, 10000 here.
-            [fig, state] = start_gui(test_case);
-            box = find_control(fig, 'enter_max_depth');
-            test_case.verifyEqual(box.String, '10000', 'the box at launch: automatic');
-            test_case.verifyEmpty(state.max_search_depth, 'the cap at launch');
-            state.center = 0.25 + 1e-4;
-            state.width = 2e-6;
-            % the shallowest escape from the integer depths; the window draws the smooth
-            [depths, default_view] = generate_frame(state.width, state.center, ...
-                state.resolution, state.depth_levels, true, 'cpu');
-            s = round(exp(min(depths(:))) - 1);
-            for typed = {'abc', '0', '1.5', 'Inf'}
-                enter_text(test_case, box, typed{1}, 'mandelbrot_gui:invalid_max_depth');
-                test_case.verifyEmpty(state.max_search_depth, ...
-                    sprintf('kept after "%s"', typed{1}));
-                test_case.verifyEqual(box.String, '10000', ...
-                    sprintf('reverted after "%s"', typed{1}));
-            end
-            enter_text(test_case, box, sprintf('%d', s - 1), '');
-            test_case.verifyEqual(state.max_search_depth, s - 1);
-            test_case.verifyTrue(all(isnan(drawn_frame(test_case, fig)), 'all'), ...
-                'a cap below the shallowest escape');
-            enter_text(test_case, box, sprintf('%d', s), '');
-            test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), default_view), ...
-                'a cap at the shallowest escape');
-            enter_text(test_case, box, '', '');
-            test_case.verifyEmpty(state.max_search_depth, 'empty is the default');
-            test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), default_view), ...
-                'the default cap');
-        end
-
-        function max_depth_box_shows_the_automatic_cap(test_case)
-            % Automatic, the box shows the cap the view uses, DEFAULT_SEARCH_DEPTH of its
-            % width, in grey, with a tooltip saying it is automatic, and follows each
-            % zoom; the grey number entered unchanged keeps it automatic, without a
-            % redraw, and the same number typed fixes it, in the text colour; a cleared
-            % box is automatic again, in grey. The grey keeps a 4.5:1 contrast with the
-            % box, and is dimmer than the text colour.
-            [fig, state] = start_gui(test_case, 'width', 1e-11, 'resolution', [300, 200]);
-            box = find_control(fig, 'enter_max_depth');
-            theme = panel_theme();
-            grey = @() isequal(box.ForegroundColor, theme.automatic);
-            test_case.verifyEqual(box.String, '11000', 'launch: the cap at width 1e-11');
-            test_case.verifyTrue(grey(), 'launch: in grey');
-            test_case.verifySubstring(char(box.TooltipString), 'automatic', 'launch: tooltip');
-            test_case.verifySubstring(char(box.TooltipString), 'zoom in', 'launch: tooltip');
-            test_case.verifyGreaterThanOrEqual(contrast_ratio(box.ForegroundColor, ...
-                box.BackgroundColor), 4.5, 'the grey is readable');
-            test_case.verifyLessThan(relative_luminance(theme.automatic), ...
-                relative_luminance(theme.text), 'the grey is dimmer than the text');
-            check_click_zooms(test_case, fig, 'automatic cap');
-            test_case.verifyEqual(box.String, '12000', 'a click: the cap at width 1e-12');
-            test_case.verifyTrue(grey(), 'a click: still grey');
-            drawn = state.depth_map;
-            images = findall(fig, 'Type', 'image');
-            enter_text(test_case, box, '12000', '');  % Enter on the grey number
-            test_case.verifyEmpty(state.max_search_depth, 'the grey number entered');
-            test_case.verifyEqual(box.String, '12000', 'the grey number entered: shown');
-            test_case.verifyTrue(grey(), 'the grey number entered: still grey');
-            test_case.verifyTrue(all(isgraphics(images)) && isequaln(state.depth_map, ...
-                drawn), 'the grey number entered: no redraw');
-            press_key(box, '2');
-            test_case.verifyEqual(box.ForegroundColor, theme.text, 'typing: the text colour');
-            enter_text(test_case, box, '12000', '');  % the same number, typed
-            test_case.verifyEqual(state.max_search_depth, 12000, 'the number typed: fixed');
-            test_case.verifyEqual(box.ForegroundColor, theme.text, 'fixed: the text colour');
-            test_case.verifySubstring(char(box.TooltipString), 'fixed', 'fixed: tooltip');
-            check_click_zooms(test_case, fig, 'fixed cap');
-            test_case.verifyEqual(box.String, '12000', 'fixed: a click leaves it');
-            enter_text(test_case, box, '', '');
-            test_case.verifyEmpty(state.max_search_depth, 'cleared: automatic');
-            test_case.verifyEqual(box.String, '13000', 'cleared: the cap at width 1e-13');
-            test_case.verifyTrue(grey(), 'cleared: grey');
-            enter_text(test_case, box, 'abc', 'mandelbrot_gui:invalid_max_depth');
-            test_case.verifyEqual(box.String, '13000', 'refused: the grey number again');
-            test_case.verifyTrue(grey(), 'refused: grey');
-            switch_mode(fig, 'Movie');
-            test_case.verifyEqual(box.String, '13000', 'movie mode: the same');
-            test_case.verifyTrue(grey(), 'movie mode: grey');
-            switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into text later, in Java; let that finish
         end
 
         function launch_hint_shows_and_goes_away(test_case)
@@ -538,7 +449,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % In Movie mode the movie-time box sits just right of Make Movie, on its
             % line, with its caption 'Seconds' on it, left-aligned (the 's' label and the
             % 'Seconds:' label before it are gone); and each box, Make Movie, the
-            % colour-levels and max-depth boxes, every menu and the icon buttons have a
+            % colour-levels box, every menu and the icon buttons have a
             % tooltip saying what they set or do (B2.34); Make Movie's gives the movie's
             % range in movie mode, and the colour-mode menu's says what each entry is.
             fig = start_gui(test_case);
@@ -567,7 +478,6 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'save_screenshot', {'Save screenshot'};
                 'set_app_mode', {'Zoom movie'};
                 'enter_color_levels', {'shallowest escape', 'positive integer'};
-                'enter_max_depth', {'Hard cap'};
                 'set_color_mode', {'Smooth: continuous colours', ...
                 'Layered: a band of one colour for each escape step'};
                 'set_color_map', {'Colormap'};
@@ -770,8 +680,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(whole_window(test_case, fig), before, ...
                 'the window after a failed Colours redraw');
 
-            for setting = {'enter_color_levels', '30', '50'; 'enter_max_depth', '1000', ...
-                    '10000'}'
+            for setting = {'enter_color_levels'; '30'; '50'}
                 [callback_name, typed, shown] = setting{:};
                 box = find_control(fig, callback_name);
                 box.String = typed;
@@ -1289,7 +1198,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
         function labels_name_their_settings_without_set(test_case)
             % Each caption names what its control sets, without a 'Set ' in front of it,
-            % in both modes: 'Colormap', 'Colours', 'Levels', 'Max depth', 'Resolution',
+            % in both modes: 'Colormap', 'Colours', 'Levels', 'Resolution',
             % 'GPU', and 'Position' in explore mode or 'Center' in movie mode.
             fig = start_gui(test_case);
             texts = findall(fig, 'Type', 'uicontrol', 'Style', 'text');
@@ -1303,7 +1212,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 [app_mode, centre_label, hidden] = row{:};
                 switch_mode(fig, app_mode);
                 drawnow
-                for text = {'Colormap', 'Colours', 'Levels', 'Max depth', 'Resolution', ...
+                for text = {'Colormap', 'Colours', 'Levels', 'Resolution', ...
                         'GPU', centre_label}
                     label = findall(fig, 'Type', 'uicontrol', 'Style', 'text', ...
                         'String', text{1});
@@ -1663,8 +1572,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(colormaps.String{colormaps.Value}, 'Jet', 'colormap menu');
             test_case.verifyEqual(fig.Colormap, escape_colormap('jet', ...
                 colour_scale(state.depth_map)), 'drawn in Jet');
-            boxes = {'enter_color_levels', '30'; 'enter_max_depth', '5000'; ...
-                'set_movie_time', '4'};
+            boxes = {'enter_color_levels', '30'; 'set_movie_time', '4'};
             for row = boxes'
                 box = find_control(fig, row{1});
                 test_case.verifyEqual(box.String, row{2}, row{1});

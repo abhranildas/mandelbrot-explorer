@@ -215,23 +215,12 @@ function mandelbrot_gui(options)
 %     colour levels      enter_color_levels sets depth_levels, how many steps past the
 %                        frame's shallowest escape to keep iterating, to the number typed,
 %                        a positive integer, and redraws the current view. The box starts
-%                        at the depth_levels input.
-%     max depth          enter_max_depth sets the state's max_search_depth, the hard cap
-%                        on the search for the frame's shallowest escape (GENERATE_FRAME),
-%                        to the number typed, a positive integer, or to empty, automatic,
-%                        GENERATE_FRAME's default, and redraws the current view. Every
-%                        draw, click and movie frame passes it to GENERATE_FRAME. The box
-%                        starts at the max_search_depth input, by default empty. A fixed
-%                        cap is shown in the text colour. While it is automatic the box shows, in
-%                        grey, the cap the view uses, DEFAULT_SEARCH_DEPTH(width), 10000
-%                        down to width 1e-10 and 1000 more per decade below, written
-%                        again on every draw, so it follows each zoom, with a tooltip
-%                        saying it is automatic and grows as you zoom in (SHOW_MAX_DEPTH);
-%                        it was left blank, which looked broken. The grey number is only
-%                        shown: max_search_depth stays empty, and that number entered as
-%                        it is, with no key typed in the box (mark_max_depth_typed), keeps
-%                        it automatic, while the same number typed fixes it. A box
-%                        cleared and entered goes back to automatic, in grey.
+%                        at the depth_levels input. There was a max-depth box beside it,
+%                        the hard cap on the search for the frame's first escape; it is
+%                        gone, since the automatic cap, DEFAULT_SEARCH_DEPTH(width),
+%                        changes nothing on screen unless a frame has no escape below it,
+%                        which then draws all black. The search is automatic; the
+%                        max_search_depth input still sets a fixed cap (Inputs).
 %     movie time (movie mode)
 %                        set_movie_time stores the number typed, in seconds, in the
 %                        state's movie_seconds, which Make Movie reads; the box sits
@@ -303,16 +292,16 @@ function mandelbrot_gui(options)
 %                        install_ffmpeg input, false, starts none, as the tests do; it
 %                        is false by default under matlab -batch or with no display.
 %
-%   A number typed in the colour-levels, max-depth or movie-time box that breaks the
-%   box's rule is refused, as a bad movie centre is: the setting keeps its previous
-%   value, the box is reset to show it, and a warning says what was ignored, with the
-%   identifier mandelbrot_gui:invalid_color_levels, :invalid_max_depth or
-%   :invalid_movie_time. The colormap menu likewise refuses an
-%   entry outside its list (mandelbrot_gui:invalid_colormap), which only code can make.
+%   A number typed in the colour-levels or movie-time box that breaks the box's rule is
+%   refused, as a bad movie centre is: the setting keeps its previous value, the box is
+%   reset to show it, and a warning says what was ignored, with the identifier
+%   mandelbrot_gui:invalid_color_levels or :invalid_movie_time. The colormap menu
+%   likewise refuses an entry outside its list (mandelbrot_gui:invalid_colormap), which
+%   only code can make.
 %
 %   Each control that recomputes the frame (the home button, the centre boxes in explore
-%   mode, the colour-mode menu, the resolution menu, the colour-levels and max-depth
-%   boxes and the GPU checkbox), and a click
+%   mode, the colour-mode menu, the resolution menu, the colour-levels box and the GPU
+%   checkbox), and a click
 %   (EXPLORE_CLICK), computes the new frame before it writes anything to the state. If
 %   the compute fails or is stopped with Ctrl+C, every setting keeps its previous value,
 %   the window keeps its size, depth_map and the frame on screen stay as they were, and
@@ -330,18 +319,18 @@ function mandelbrot_gui(options)
 %   right, 6 pixels in from either edge, 6 pixels apart within a group and 21 between
 %   groups (13 until the icons shrank and the GPU checkbox took a caption), and an item
 %   that would pass the right margin starts a new line below, so at 1100x600 and wider
-%   the row is one line in both modes, its items reaching 873 pixels in explore mode and
-%   965 in movie mode with 'RTX 4080', left of the scale bar at 991, while 858x480 takes
+%   the row is one line in both modes, its items reaching 808 pixels in explore mode and
+%   900 in movie mode with 'RTX 4080', left of the scale bar at 991, while 858x480 takes
 %   two lines and 480x360 and 352x240 three or more. The row has as many lines as the
 %   mode that needs more, so a switch of mode moves controls but not the frame; a frame
 %   scaled down to fit the screen is laid out for its width on screen.
 %   The groups, left to right: the view, the home button, the two centre boxes, 120
 %   pixels each, sized for the readouts rather than for full precision, with '+ i'
 %   between them, and in explore mode the zoom menu; the colours, the colormap menu,
-%   the colour-mode menu and the colour-levels box; the computation, the max-depth
-%   box, the resolution menu and the GPU checkbox, as wide as its label needs, up to
-%   96; the output, the screenshot and Zoom Movie buttons and, in movie mode, the
-%   movie controls just right of Zoom Movie, Make Movie and then the movie-time box;
+%   the colour-mode menu and the colour-levels box; the computation, the resolution
+%   menu and the GPU checkbox, as wide as its label needs, up to 96; the output, the
+%   screenshot and Zoom Movie buttons and, in movie mode, the movie controls just
+%   right of Zoom Movie, Make Movie and then the movie-time box;
 %   and the scale bar's axes, 104 by 38, at the right margin on the last line, or on a
 %   line of its own if that line has no room. A thin rule, 1 pixel wide, stands in the
 %   middle of the gap between one group and the next on a line, and is hidden at the
@@ -350,9 +339,9 @@ function mandelbrot_gui(options)
 %   three icon buttons 24 square, from 6 up, each a thin-stroke icon (BUTTON_ICON). Each
 %   box and menu has a caption above it, 19 pixels tall, from 30 up, as wide as its text
 %   (ROW_CAPTION): 'Position' or 'Center', 'Zoom x' (with a multiplication sign),
-%   'Colormap', 'Colours', 'Levels', 'Max depth', 'Resolution', 'GPU' and 'Seconds';
-%   each menu is as wide as its widest entry with its arrow (MENU_WIDTH), and the
-%   colour-levels and max-depth boxes as their captions, at least 44. The scale bar's
+%   'Colormap', 'Colours', 'Levels', 'Resolution', 'GPU' and 'Seconds'; each menu is
+%   as wide as its widest entry with its arrow (MENU_WIDTH), and the colour-levels box
+%   as its caption, at least 44. The scale bar's
 %   line is level with the controls' middle, and its distance written above it.
 %   The look (PANEL_THEME): the panel and the figure are charcoal, #1b1b1f, rather than
 %   black; every control is in one font, Segoe UI 9 where the system has it, else
@@ -434,8 +423,10 @@ function mandelbrot_gui(options)
 %                     true, else 'cpu'. 'gpu' without a usable GPU warns
 %                     (mandelbrot_gui:no_gpu) and launches on the CPU
 %   max_search_depth  hard cap on the search for the frame's shallowest escape, step
-%                     index: a positive integer, or empty for GENERATE_FRAME's default;
-%                     default empty
+%                     index: a positive integer, or empty for GENERATE_FRAME's default,
+%                     DEFAULT_SEARCH_DEPTH; default empty. No control shows or sets it
+%                     (the max-depth box is gone, above): it is for the tests and
+%                     scripts
 %   movie_seconds     Make Movie's movie length, seconds: a finite number giving at
 %                     least 2 frames at 30 per second, 0.05 or more, or empty for
 %                     automatic, 1 s per decade of zoom and at least 2 s; default empty.
@@ -489,8 +480,8 @@ function mandelbrot_gui(options)
 %   colour_mode       the input; the colour-mode menu writes it
 %   computation_mode  the input, or 'cpu' if it is 'gpu' and no GPU is usable; the GPU
 %                     checkbox writes it
-%   max_search_depth  the input; the max-depth box writes it, and every draw here, Make
-%                     Movie and explore_click read it
+%   max_search_depth  the input; every draw here, Make Movie and explore_click read it,
+%                     and nothing writes it
 %   cmap_name         the input; the colormap menu writes it, and show_frame and Make
 %                     Movie read it
 %   zoom_rect_frac    the input; the zoom menu writes it
@@ -499,7 +490,6 @@ function mandelbrot_gui(options)
 %   app_mode          'explore'; the Zoom Movie button writes it
 %   frame_axes        the axes above the control row
 %   scale_bar         the scale bar's axes, at the right end of the row
-%   max_depth_box     the max-depth box, which SHOW_MAX_DEPTH writes on every draw
 %   show_x_center     the box showing the real part of location
 %   show_y_center     the box showing the imaginary part of location
 %   readout_paused    [false false]; a key pressed in a centre box sets its flag, and
@@ -766,8 +756,7 @@ function mandelbrot_gui(options)
     colour_mode_menu.Position(3) = menu_width(colour_mode_menu);
     colour_mode_label = row_caption(fig, 'Colours');
 
-    % the colour-levels and max-depth boxes are as wide as their captions, and at least
-    % 44 pixels
+    % the colour-levels box is as wide as its caption, and at least 44 pixels
     levels_label = row_caption(fig, 'Levels');
     levels_box = uicontrol(fig, ...
         'Style', 'edit', 'BackgroundColor', theme.field, ...
@@ -776,20 +765,6 @@ function mandelbrot_gui(options)
         'TooltipString', ['Steps past the frame''s shallowest escape to keep iterating, ', ...
         'a positive integer; a point not escaped by then is drawn black, as interior'], ...
         'Callback', @enter_color_levels);
-
-    % The max-depth box shows a fixed cap in the text colour and, while it is automatic,
-    % the cap the view uses in grey, written on every draw (SHOW_MAX_DEPTH), with a
-    % tooltip to match; a key that types in it marks it edited (mark_max_depth_typed),
-    % so the grey number entered unchanged stays automatic (enter_max_depth).
-    depth_label = row_caption(fig, 'Max depth');
-    depth_box = uicontrol(fig, ...
-        'Style', 'edit', 'BackgroundColor', theme.field, ...
-        'Position', [1, 6, max(44, depth_label.Position(3)), 24], ...
-        'String', setting_string(state.max_search_depth), ...
-        'UserData', struct('automatic', '', 'edited', false), ...
-        'TooltipString', 'Hard cap on the search for the first escape', ...
-        'KeyPressFcn', @mark_max_depth_typed, 'Callback', @enter_max_depth);
-    state.max_depth_box = depth_box;  % the box SHOW_MAX_DEPTH writes
 
     % the resolution menu's entries, [width height] pixels, one per row, shown as WxH;
     % the launch resolution is one of them, and is selected at launch. A menu draws its
@@ -861,7 +836,7 @@ function mandelbrot_gui(options)
     % its line's bottom, the modes each is shown in, and the rule before the item if it
     % starts a group (lay_out_row). The groups: the view (home, the centre boxes and,
     % in explore mode, the zoom menu); the colours (colormap, colour mode and colour
-    % levels); the computation (max depth, resolution and GPU); and the output (the
+    % levels); the computation (resolution and GPU); and the output (the
     % screenshot and Zoom Movie buttons and, in movie mode, the movie controls just
     % right of Zoom Movie). The scale bar comes last, and goes to the right end of the
     % row.
@@ -879,8 +854,8 @@ function mandelbrot_gui(options)
         row_item([cmap_menu, cmap_label], [0, 6; 0, 30], both, group_rules(1)), ...
         row_item([colour_mode_menu, colour_mode_label], [0, 6; 0, 30], both), ...
         row_item([levels_box, levels_label], [0, 6; 0, 30], both), ...
-        row_item([depth_box, depth_label], [0, 6; 0, 30], both, group_rules(2)), ...
-        row_item([resolution_menu, resolution_label], [0, 6; 0, 30], both), ...
+        row_item([resolution_menu, resolution_label], [0, 6; 0, 30], both, ...
+        group_rules(2)), ...
         row_item([gpu_mode, gpu_caption], [0, 6; 0, 30], both), ...
         row_item([camera_holder, zoom_movie_holder, make_movie_holder, movie_time, ...
         movie_time_label], [0, 6; 24 + 6, 6; make_movie_across, 6; time_across, 6; ...
@@ -1466,27 +1441,6 @@ function mandelbrot_gui(options)
         if accepted
             draw_with_setting('depth_levels', depth_levels, ...
                 @() set(src, 'String', setting_string(state.depth_levels)));
-        end
-    end
-
-    % Max-depth box: set the hard search cap to the typed value, if valid, and redraw;
-    % empty makes it automatic again. The automatic cap's grey number, entered without a
-    % key typed in the box (its UserData, SHOW_MAX_DEPTH), is not a value typed: the
-    % cap stays automatic, and nothing is redrawn.
-    function enter_max_depth(src, ~)
-        shown = src.UserData;
-        if isempty(state.max_search_depth) && ~shown.edited && ...
-                strcmp(strtrim(char(src.String)), shown.automatic)
-            show_max_depth(state)
-            return
-        end
-        [cap, accepted] = read_setting(src, state.max_search_depth, ...
-            @is_positive_integer, true, 'mandelbrot_gui:invalid_max_depth', ...
-            'the max depth must be a positive integer, or empty for automatic');
-        if accepted
-            draw_with_setting('max_search_depth', cap, @() show_max_depth(state));
-        else
-            show_max_depth(state)  % the automatic cap in grey again, if it was
         end
     end
 
@@ -2132,33 +2086,6 @@ function show_unless_set(state, changes, show_control)
     end
 end
 
-function mark_max_depth_typed(box, event)
-% MARK_MAX_DEPTH_TYPED  KeyPressFcn of the max-depth box: a key that types marks it edited.
-%   mark_max_depth_typed(box, event)
-%
-%   A key with a character other than Tab, Enter or Escape, a digit, a letter,
-%   Backspace or Delete, sets the field edited of the box's UserData (SHOW_MAX_DEPTH)
-%   and draws its text in PANEL_THEME's text colour, as a value typed; a key without
-%   one, such as an arrow, or Enter, which enters the box as it is, changes nothing. So
-%   the automatic cap's grey number entered unchanged stays automatic, and the same
-%   number typed is fixed.
-%
-% Inputs
-%   box    handle of the max-depth box
-%   event  key data, with the field Character, char
-% Output
-%   none
-%
-% See also SHOW_MAX_DEPTH, MANDELBROT_GUI
-
-    typed = char(event.Character);
-    if ~isempty(typed) && ~any(typed(1) == char([9, 13, 27]))
-        box.UserData.edited = true;
-        theme = panel_theme();
-        box.ForegroundColor = theme.text;
-    end
-end
-
 function value = read_center_part(box, previous, part_name)
 % READ_CENTER_PART  The number typed in a centre box, or the previous one if it is not valid.
 %   value = read_center_part(box, previous, part_name)
@@ -2483,15 +2410,15 @@ function must_be_search_cap(value)
 % MUST_BE_SEARCH_CAP  Error unless value can be the max_search_depth input.
 %   must_be_search_cap(value)
 %
-%   The max-depth box's rule: a positive integer, or empty for GENERATE_FRAME's
-%   default. A validator for the arguments block of MANDELBROT_GUI, which prefixes its
-%   message with the argument's name.
+%   A positive integer, or empty for GENERATE_FRAME's default. A validator for the
+%   arguments block of MANDELBROT_GUI, which prefixes its message with the argument's
+%   name.
 %
 % Inputs
 %   value  anything
 % Output
 %   none; errors with the identifier mandelbrot_gui:invalid_max_depth, which the
-%   max-depth box also warns with when it refuses an entry
+%   max-depth box, now gone, warned with when it refused an entry
 
     if ~((isnumeric(value) && isempty(value)) || is_positive_integer(value))
         error('mandelbrot_gui:invalid_max_depth', ['Value must be a positive integer, ', ...

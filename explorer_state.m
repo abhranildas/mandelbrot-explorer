@@ -59,8 +59,6 @@ classdef explorer_state < handle
 %                     (default)
 %   scale_bar         handle of the scale bar's axes in the control row, which
 %                     SHOW_SCALE_BAR redraws on every draw, or empty (default) for none
-%   max_depth_box     handle of the max-depth box, which SHOW_MAX_DEPTH writes on every
-%                     draw, the automatic cap in grey, or empty (default) for none
 %   The movie, read by Make Movie
 %   x_center          real part of the movie centre, complex-plane units, decimal text,
 %                     char, every digit typed
@@ -99,7 +97,6 @@ classdef explorer_state < handle
         show_y_center = []
         readout_paused = [false, false]
         scale_bar = []
-        max_depth_box = []
         x_center
         y_center
         movie_start_width = 5

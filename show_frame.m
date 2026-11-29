@@ -26,8 +26,7 @@ function show_frame(state, frame)
 %   so a click can read it as the frame under the pointer (EXPLORE_CLICK, B2.10). For
 %   the same reason it redraws the window's scale bar (SHOW_SCALE_BAR), so the bar
 %   matches the view after a click, the home button, a go-to, a resolution change or a
-%   switch of mode, and the max-depth box (SHOW_MAX_DEPTH), so an automatic cap shows
-%   the value this view uses.
+%   switch of mode.
 %
 %   In 'explore' mode it also creates a zero-size zoom rectangle, places it with
 %   explore_mouse_move, and sets explore_mouse_move and explore_click, both given state,
@@ -55,15 +54,13 @@ function show_frame(state, frame)
 %            depth_map   written: frame
 %            scale_bar   read: the scale bar's axes, redrawn by SHOW_SCALE_BAR, or empty
 %                        for none; width and resolution are read for it
-%            max_depth_box  read: the max-depth box, written by SHOW_MAX_DEPTH, or
-%                        empty for none; max_search_depth is read for it
 %   frame  escape depths, log(depth + 1) (FRAME_VALUES), or any other values to colour,
 %          NaN for the interior; a 2-D array
 % Output
 %   none
 %
 % See also EXPLORER_STATE, EXPLORE_CLICK, EXPLORE_MOUSE_MOVE, GENERATE_FRAME,
-%          ESCAPE_COLORMAP, COLOUR_SCALE, SHOW_SCALE_BAR, SHOW_MAX_DEPTH
+%          ESCAPE_COLORMAP, COLOUR_SCALE, SHOW_SCALE_BAR
 
     frame_axes = state.frame_axes;
     fig = ancestor(frame_axes, 'figure');
@@ -92,5 +89,4 @@ function show_frame(state, frame)
         set(fig, 'WindowButtonDownFcn', '');  % a click in movie mode must not zoom
     end
     show_scale_bar(state)
-    show_max_depth(state)
 end
