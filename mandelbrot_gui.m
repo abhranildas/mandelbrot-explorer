@@ -11,7 +11,8 @@ function mandelbrot_gui(options)
 %   axes above the row, resolution pixels in size (the layout is below), shows it
 %   centred on the screen and, in 'explore' mode, draws the first frame, width wide at
 %   center, with show_frame, which makes left and right clicks zoom in and out
-%   (explore_click) and keeps the centre readout current (explore_mouse_move). Every
+%   (explore_click) and keeps the centre readout current (explore_mouse_move), and the
+%   scroll wheel zooms about the pointer (scroll wheel, below). Every
 %   control starts at the input it sets. The figure's WindowStyle is set to 'normal' on
 %   the figure itself, so that it keeps its size even when the root default WindowStyle
 %   is 'docked'; the root defaults are left alone. Each call opens a window of its own,
@@ -285,12 +286,31 @@ function mandelbrot_gui(options)
 %                        so it follows clicks, the home button, a go-to, a resolution
 %                        change and a switch of mode, at any depth, down to a width of
 %                        1e-290.
-%     launch hint        not a control: at launch, 'Left-click to zoom in, right-click to
-%                        zoom out', white on a semi-transparent charcoal box, over the
-%                        frame near its top, centred (show_launch_hint). It is not a dialog
-%                        and takes no click, so the window can be used at once; it goes
-%                        after 5 s or on the first mouse press in the window, whichever
-%                        comes first, and with any redraw. It is drawn over the frame,
+%     scroll wheel       not a control: a notch of the wheel down over the frame zooms
+%                        in by the zoom menu's factor, as a left click does, and a notch
+%                        up zooms out by it, as a right click does, but about the point
+%                        under the pointer, which stays under it, rather than recentring
+%                        on it (scroll_wheel, zoom_by_scroll, ZOOM_ABOUT_PIXEL). The
+%                        notches of a burst, those turned within 0.15 s of its first,
+%                        are zoomed at once, by the factor to their number's power, one
+%                        frame computed for them all. A zoom stops at a width of 1e-290,
+%                        the deepest GENERATE_FRAME computes, and at the whole set's,
+%                        5, or the view's if that is wider; one already there does
+%                        nothing. A deep view's centre stays decimal text, every digit,
+%                        the pointer's offset, a double, added to it exactly, as a click
+%                        adds it. The new view is computed before it is written (below),
+%                        and drawn with the zoom rectangle and readouts at the pointer. A
+%                        notch off the frame, or in movie mode, where a click does not
+%                        zoom either, does nothing.
+%     launch hint        not a control: at launch, 'Scroll down or left-click to zoom in,
+%                        scroll up or right-click to zoom out', white on a
+%                        semi-transparent charcoal box, over the frame near its top,
+%                        centred, on two lines, broken after the comma, on a frame too
+%                        narrow for one (show_launch_hint). It is not a dialog and
+%                        takes no click, so the window can be used at once; it goes
+%                        after 5 s or on the first mouse press in the window or notch of
+%                        the wheel over the frame, whichever comes first, and with any
+%                        redraw. It is drawn over the frame,
 %                        not into it, so no screenshot or movie frame holds it. The
 %                        launch_hint input, false, leaves it out, as the tests do.
 %     ffmpeg install     not a control: a launch that finds no ffmpeg with H.264
@@ -317,8 +337,8 @@ function mandelbrot_gui(options)
 %
 %   Each control that recomputes the frame (the home button, the centre boxes in explore
 %   mode, the colour-mode menu, the resolution menu, the colour-levels box and the GPU
-%   checkbox), and a click
-%   (EXPLORE_CLICK), computes the new frame before it writes anything to the state. If
+%   checkbox), a click (EXPLORE_CLICK) and the scroll wheel, computes the new frame
+%   before it writes anything to the state. If
 %   the compute fails or is stopped with Ctrl+C, every setting keeps its previous value,
 %   the window keeps its size, depth_map and the frame on screen stay as they were, and
 %   the control is set back to show the state's setting, so what the window shows is
@@ -601,6 +621,16 @@ function mandelbrot_gui(options)
         'Tag', 'mandelbrot_gui_resize', 'TimerFcn', @(~, ~) settle_window_size());
     laid_out_size = [];
     smallest_frame = [320, 180];  % the smallest frame a resize by hand gives, pixels
+    % The scroll wheel: each notch over the frame (scroll_wheel) adds to scroll_notches,
+    % down positive, and the first of a burst starts this timer, so the notches turned
+    % in its 0.15 s are zoomed at once, one frame computed for them all, about the point
+    % under the pointer, scroll_pixel, of the frame scroll_resolution in size
+    % (zoom_by_scroll).
+    scroll_timer = timer('StartDelay', 0.15, 'ExecutionMode', 'singleShot', ...
+        'Tag', 'mandelbrot_gui_scroll', 'TimerFcn', @(~, ~) zoom_by_scroll());
+    scroll_notches = 0;
+    scroll_pixel = [];
+    scroll_resolution = [];
 
     % WindowStyle must come before Position, which cannot be set on a docked figure. An
     % earlier version set this as a root default, DefaultFigureWindowStyle; it is now set
@@ -610,8 +640,10 @@ function mandelbrot_gui(options)
     fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Color', theme.panel, ...
         'Position', [0, 0, state.resolution(1), state.resolution(2)], ...
         'MenuBar', 'none', 'NumberTitle', 'off', 'Resize', 'on', ...
-        'SizeChangedFcn', @window_resized, 'DeleteFcn', @(~, ~) delete_timers());
+        'SizeChangedFcn', @window_resized, 'WindowScrollWheelFcn', @scroll_wheel, ...
+        'DeleteFcn', @(~, ~) delete_timers());
     setappdata(fig, 'resize_timer', resize_timer);  % for the tests, to await a resize
+    setappdata(fig, 'scroll_timer', scroll_timer);  % and a zoom by the scroll wheel
     frame_axes = axes(fig, 'Units', 'pixels');  % placed above the control row, below
     state.frame_axes = frame_axes;  % where show_frame draws, and the clicks are read
     setappdata(fig, 'explorer_state', state);  % the window's state, kept with it
@@ -969,12 +1001,15 @@ function mandelbrot_gui(options)
     %   A callback that does not read src or event takes ~ in its place; each callback is
     %   called with these two arguments only.
 
-    % The launch hint: 'Left-click to zoom in, right-click to zoom out' in white, in the
-    % panel's font, on a semi-transparent box of the panel's charcoal, centred across
-    % the frame near its top, in the frame's own axes. It is not a dialog: it takes no
+    % The launch hint: 'Scroll down or left-click to zoom in, scroll up or right-click to
+    % zoom out' in white, in the panel's font, on a semi-transparent box of the panel's
+    % charcoal, centred across the frame near its top, in the frame's own axes, on one
+    % line, or on two, broken after the comma, if one line and its box are wider than
+    % the frame, as at 480x360 and below. It is not a dialog: it takes no
     % click (HitTest off, PickableParts none), so a click on it zooms as anywhere on the
     % frame. It goes after 5 s (a single-shot timer) or on the first mouse press in the
-    % window (a WindowMousePress listener), whichever comes first, and with any redraw,
+    % window (a WindowMousePress listener) or notch of the scroll wheel over the frame
+    % (scroll_wheel), whichever comes first, and with any redraw,
     % whose IMAGESC clears the axes. Being drawn over the frame, not in it, it is never
     % in a screenshot, drawn from depth_map, nor in a movie frame, computed afresh.
     function show_launch_hint()
@@ -985,12 +1020,18 @@ function mandelbrot_gui(options)
             'EdgeColor', 'none', 'HitTest', 'off', 'PickableParts', 'none', ...
             'Clipping', 'on', 'Tag', 'launch_hint');
         words = text(frame_axes, across, 0.5 + 36 * per_pixel, ...
-            'Left-click to zoom in, right-click to zoom out', 'Color', 'white', ...
+            ['Scroll down or left-click to zoom in, scroll up or right-click to zoom ', ...
+            'out'], 'Color', 'white', ...
             'FontName', ui_font(), 'FontSize', 12, 'HorizontalAlignment', 'center', ...
             'VerticalAlignment', 'middle', 'HitTest', 'off', 'PickableParts', 'none', ...
             'Clipping', 'on', 'Tag', 'launch_hint');
         extent = words.Extent;  % data units, the frame's pixels
         pad = 10 * per_pixel;
+        if extent(3) + 2 * pad > state.resolution(1)  % too wide for the frame
+            words.String = {'Scroll down or left-click to zoom in,', ...
+                'scroll up or right-click to zoom out'};
+            extent = words.Extent;
+        end
         x = extent(1) + [-pad, extent(3) + pad];
         % centred on the text, which is centred on its Position: the axes run down,
         % so Extent's own bottom need not be the box's
@@ -1005,7 +1046,7 @@ function mandelbrot_gui(options)
 
     % The window's timers, deleted with it, so none is left running or waiting.
     function delete_timers()
-        for window_timer = {hint_timer, resize_timer, status_timer}
+        for window_timer = {hint_timer, resize_timer, status_timer, scroll_timer}
             if ~isempty(window_timer{1}) && isvalid(window_timer{1})
                 stop(window_timer{1})
                 delete(window_timer{1})
@@ -1217,6 +1258,69 @@ function mandelbrot_gui(options)
     function show_name()
         if isgraphics(fig)
             fig.Name = 'Mandelbrot Explorer';
+        end
+    end
+
+    % The figure's WindowScrollWheelFcn: a notch of the wheel over the frame, in explore
+    % mode, counts towards a zoom about the point under the pointer, event's
+    % VerticalScrollCount notches, positive for down, in, and negative for up, out. The
+    % first notch of a burst starts scroll_timer, and zoom_by_scroll zooms them all at
+    % once when it fires. A notch off the frame, or in movie mode, where a click does
+    % not zoom either, counts for nothing, as do the notches of a frame of another size.
+    function scroll_wheel(~, event)
+        if ~strcmp(state.app_mode, 'explore') || isempty(state.depth_map)
+            return
+        end
+        pixel = frame_axes.CurrentPoint(1, 1:2);  % the frame's pixels, as a click's
+        if any(pixel < 0.5 | pixel > state.resolution + 0.5)
+            return
+        end
+        hide_launch_hint()
+        if ~isequal(scroll_resolution, state.resolution)
+            scroll_notches = 0;
+        end
+        scroll_notches = scroll_notches + event.VerticalScrollCount;
+        scroll_pixel = pixel;
+        scroll_resolution = state.resolution;
+        if isvalid(scroll_timer) && strcmp(scroll_timer.Running, 'off')
+            start(scroll_timer)
+        end
+    end
+
+    % The scroll timer: zoom by the notches turned since it started, each by the zoom
+    % menu's factor, as a click does, in for a notch down and out for one up, about the
+    % point under the pointer at the last notch, which stays under it
+    % (ZOOM_ABOUT_PIXEL), rather than recentring on it as a click does. The width stays
+    % between 1e-290, the deepest GENERATE_FRAME computes, and the whole set's width,
+    % or the view's if that is wider: a zoom past either goes as far as it, and one
+    % already there is refused quietly. A deep view keeps its centre as decimal text,
+    % every digit, while the new frame is deep. The new view is written only once its
+    % frame is computed, and drawn with the zoom rectangle and readouts at the pointer
+    % (B2.39); a compute that fails leaves the window as it was, with the warning
+    % mandelbrot_gui:zoom_failed, since a timer callback has no caller to raise it to.
+    function zoom_by_scroll()
+        notches = scroll_notches;
+        scroll_notches = 0;
+        if ~isgraphics(fig) || notches == 0 || ~strcmp(state.app_mode, 'explore') || ...
+                ~isequal(scroll_resolution, state.resolution)
+            return
+        end
+        width = state.width * state.zoom_rect_frac ^ notches;
+        if notches > 0
+            width = max(width, 1e-290);
+        else
+            width = min(width, max(whole_set_width(), state.width));
+        end
+        if width == state.width
+            return
+        end
+        try
+            center = zoom_about_pixel(scroll_pixel, state.center, state.width, ...
+                state.resolution, width / state.width);
+            draw_with_settings(struct('center', {center}, 'width', width), @show_readouts)
+        catch failure
+            warning('mandelbrot_gui:zoom_failed', 'The view was not zoomed: %s', ...
+                failure.message);
         end
     end
 

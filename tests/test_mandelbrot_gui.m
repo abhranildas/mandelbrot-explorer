@@ -92,7 +92,17 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   corners pointing in; Escape on the frame or a control other than an edit box, or
 %   the button again, in either mode, must put the window and frame back as they
 %   were, while Escape in a centre box only abandons the typing; and a resolution
-%   entry chosen in full screen must leave it. A
+%   entry chosen in full screen must leave it. The scroll wheel is turned by calling
+%   the figure's WindowScrollWheelFcn with a stand-in event (TURN_WHEEL), and the zoom
+%   awaited on the window's scroll timer (AWAIT_SCROLL): a notch down must zoom in by
+%   the zoom factor and one up out, each keeping the point under the pointer to a
+%   hundredth of a pixel, with the rectangle and readout at the pointer; a burst of
+%   notches must zoom once, by the factor to their number's power, one frame computed
+%   (COUNT_GENERATE_FRAME); a deep view must keep its centre as text, the point kept to
+%   every digit; the width must stop at 1e-290 and at the whole set's, a notch already
+%   there computing nothing; a notch in movie mode or off the frame must do nothing;
+%   and a zoom whose compute fails must warn and leave the window as it was (B2.39).
+%   The launch hint must name the wheel, on two lines on a narrow frame. A
 %   launch must start INSTALL_FFMPEG, a stand-in, only when
 %   FIND_FFMPEG, another, finds no ffmpeg and install_ffmpeg is true, and say how it
 %   went in the window's title; start_gui launches with install_ffmpeg false. The scale
@@ -330,8 +340,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.assertNumElements(hint, 2, 'a hint, its text and its box');
             words = findall(hint, 'Type', 'text');
             box = findall(hint, 'Type', 'patch');
-            test_case.verifyEqual(words.String, ...
-                'Left-click to zoom in, right-click to zoom out', 'the hint''s text');
+            test_case.verifyEqual(words.String, ['Scroll down or left-click to zoom in, ', ...
+                'scroll up or right-click to zoom out'], 'the hint''s text, on one line');
             test_case.verifyEqual(words.Parent, state.frame_axes, 'over the frame');
             test_case.verifyEqual(words.Position(1), 300.5, 'AbsTol', 1e-9, 'centred across');
             test_case.verifyLessThan(words.Position(2), 75, 'near the top');
@@ -351,6 +361,14 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
             fig = start_gui(test_case, 'launch_hint', true, 'resolution', [300, 200]);
             test_case.verifyNotEmpty(findall(fig, 'Tag', 'launch_hint'), 'shown again');
+            words = findall(fig, 'Tag', 'launch_hint', 'Type', 'text');
+            box = findall(fig, 'Tag', 'launch_hint', 'Type', 'patch');
+            test_case.verifyEqual(reshape(cellstr(words.String), 1, []), ...
+                {'Scroll down or left-click to zoom in,', ...
+                'scroll up or right-click to zoom out'}, 'on a narrow frame, on two lines');
+            test_case.verifyGreaterThanOrEqual(min(box.XData), 0.5, 'the box on the frame');
+            test_case.verifyLessThanOrEqual(max(box.XData), 300.5, 'the box on the frame');
+            test_case.verifyGreaterThanOrEqual(min(box.YData), 0.5, 'the box on the frame');
             started = tic;
             while ~isempty(findall(fig, 'Tag', 'launch_hint')) && toc(started) < 15
                 pause(0.1)
@@ -2191,6 +2209,191 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'scale_bar_label').String, text, 'half size: its label');
         end
 
+        function scroll_wheel_zooms_about_the_pointer(test_case)
+            % A notch down zooms in by the zoom factor, a notch up out, and three notches
+            % by its cube, each about the point under the pointer, which stays under it
+            % to a hundredth of a pixel, at the same pixel of the new frame; the frame
+            % is drawn, the zoom rectangle centred on the pointer, the readout the
+            % pointer's point, and the scale bar right for the new width.
+            [fig, state] = start_gui(test_case);
+            factor = state.zoom_rect_frac;
+            turns = {1, [0.3, 0.4]; -1, [0.8, 0.15]; 3, [0.62, 0.71]; -3, [0.1, 0.9]; ...
+                1, [0.5, 0.5]};
+            for row = turns'
+                [count, fraction] = row{:};
+                label = sprintf('%+d notches at %s', count, mat2str(fraction));
+                pixel = point_at(fig, fraction);
+                before = complex_at_pixel(pixel, state.center, state.width, ...
+                    state.resolution);
+                expected_width = state.width * factor ^ count;
+                turn_wheel(fig, [], count);
+                await_scroll(fig);
+                test_case.verifyEqual(state.width, expected_width, 'RelTol', 1e-12, ...
+                    [label, ': the width']);
+                after = complex_at_pixel(pixel, state.center, state.width, ...
+                    state.resolution);
+                test_case.verifyLessThan(abs(after - before), 0.01 * ...
+                    frame_spacing(state.width, state.resolution), ...
+                    [label, ': the point under the pointer stays']);
+                test_case.verifyEqual(state.location, after, [label, ': the readout']);
+                rectangle_box = state.zoom_rect.Position;
+                test_case.verifyEqual(rectangle_box(1:2) + rectangle_box(3:4) / 2, ...
+                    pixel, 'AbsTol', 1e-9, [label, ': the rectangle at the pointer']);
+                verify_drawn_frame(test_case, fig, label);
+                verify_scale_bar(test_case, fig, label);
+            end
+        end
+
+        function scroll_notches_coalesce_into_one_compute(test_case)
+            % Notches turned in a burst change nothing until the scroll timer fires,
+            % and then are zoomed at once, by the zoom factor to their number's power,
+            % one frame computed for them all; notches up and down cancel, and a burst
+            % that comes to nothing computes nothing.
+            [fig, state] = start_gui(test_case);
+            count_generate_frame(test_case);
+            view = {state.center, state.width};
+            for k = 1:3
+                turn_wheel(fig, [0.3, 0.4], 1);
+            end
+            test_case.verifyEqual({state.center, state.width}, view, 'nothing yet');
+            await_scroll(fig);
+            test_case.verifyEqual(state.width, 5e-3, 'RelTol', 1e-12, 'three notches');
+            test_case.verifyEqual(getappdata(groot, 'generate_frame_calls'), 1, ...
+                'three notches: one compute');
+            for count = [1, 1, -1]
+                turn_wheel(fig, [0.6, 0.2], count);
+            end
+            await_scroll(fig);
+            test_case.verifyEqual(state.width, 5e-4, 'RelTol', 1e-12, 'two down, one up');
+            test_case.verifyEqual(getappdata(groot, 'generate_frame_calls'), 2, ...
+                'two down, one up: one compute');
+            view = {state.center, state.width};
+            turn_wheel(fig, [0.6, 0.2], 2);
+            turn_wheel(fig, [0.6, 0.2], -2);
+            await_scroll(fig);
+            test_case.verifyEqual({state.center, state.width}, view, 'down and back up');
+            test_case.verifyEqual(getappdata(groot, 'generate_frame_calls'), 2, ...
+                'down and back up: no compute');
+        end
+
+        function scroll_wheel_keeps_a_deep_view_and_its_limits(test_case)
+            % At a deep view a notch keeps the centre as decimal text and the point under
+            % the pointer to a hundredth of a pixel, worked out exactly; a notch up at
+            % the whole set does nothing, nor computes, and one from a width of 1 stops
+            % at the whole set's, 5, the point kept; a notch down from 5e-290 stops at
+            % 1e-290, the deepest, the centre still text, and another does nothing.
+            [fig, state] = start_gui(test_case, 'center', deep_center(), 'width', 1e-20, ...
+                'resolution', [300, 200]);
+            for count = [1, -1]
+                label = sprintf('deep, %+d', count);
+                pixel = point_at(fig, [0.3, 0.4]);
+                before = complex_at_pixel(pixel, state.center, state.width, ...
+                    state.resolution);
+                turn_wheel(fig, [], count);
+                await_scroll(fig);
+                test_case.verifyClass(state.center, 'string', [label, ': text']);
+                test_case.verifyEqual(state.width, 1e-20 * 0.1 ^ (count > 0), ...
+                    'RelTol', 1e-12, [label, ': the width']);
+                after = complex_at_pixel(pixel, state.center, state.width, ...
+                    state.resolution);
+                test_case.verifyLessThan(decimal_distance(before, after), 0.01 * ...
+                    frame_spacing(state.width, state.resolution), ...
+                    [label, ': every digit of the point kept']);
+                verify_drawn_frame(test_case, fig, label);
+            end
+            close(fig)
+
+            [fig, state] = start_gui(test_case, 'resolution', [300, 200]);
+            count_generate_frame(test_case);
+            view = {state.center, state.width};
+            turn_wheel(fig, [0.3, 0.4], -1);
+            await_scroll(fig);
+            test_case.verifyEqual({state.center, state.width}, view, 'out at the whole set');
+            test_case.verifyEqual(getappdata(groot, 'generate_frame_calls'), 0, ...
+                'out at the whole set: no compute');
+            state.width = 1;  % as a click would leave it
+            pixel = point_at(fig, [0.3, 0.4]);
+            before = complex_at_pixel(pixel, state.center, 1, state.resolution);
+            turn_wheel(fig, [], -1);
+            await_scroll(fig);
+            test_case.verifyEqual(state.width, 5, 'out from 1: stops at the whole set');
+            after = complex_at_pixel(pixel, state.center, 5, state.resolution);
+            test_case.verifyLessThan(abs(after - before), 0.01 * frame_spacing(5, ...
+                state.resolution), 'out from 1: the point kept');
+            close(fig)
+
+            [fig, state] = start_gui(test_case, 'center', deep_center(), ...
+                'width', 5e-290, 'resolution', [160, 90]);
+            turn_wheel(fig, [0.3, 0.4], 1);
+            await_scroll(fig);
+            test_case.verifyEqual(state.width, 1e-290, 'in from 5e-290: the deepest');
+            test_case.verifyClass(state.center, 'string', 'the deepest: text');
+            verify_drawn_frame(test_case, fig, 'the deepest');
+            count_generate_frame(test_case);
+            view = {state.center, state.width};
+            turn_wheel(fig, [0.7, 0.6], 1);
+            await_scroll(fig);
+            test_case.verifyEqual({state.center, state.width}, view, 'in at the deepest');
+            test_case.verifyEqual(getappdata(groot, 'generate_frame_calls'), 0, ...
+                'in at the deepest: no compute');
+        end
+
+        function scroll_wheel_does_nothing_in_movie_mode_or_off_the_frame(test_case)
+            % In movie mode, where a click does not zoom either, a notch does nothing,
+            % and so does one turned in explore mode just before a switch to movie mode;
+            % a notch over the control row, off the frame, does nothing either.
+            [fig, state] = start_gui(test_case);
+            count_generate_frame(test_case);
+            view = {state.center, state.width};
+            switch_mode(fig, 'Movie');
+            turn_wheel(fig, [0.3, 0.4], 1);
+            await_scroll(fig);
+            test_case.verifyEqual({state.center, state.width}, view, 'movie mode');
+            switch_mode(fig, 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
+            turn_wheel(fig, [0.3, 0.4], 1);
+            switch_mode(fig, 'Movie');
+            await_scroll(fig);
+            test_case.verifyEqual({state.center, state.width}, view, ...
+                'turned in explore mode, then movie mode');
+            switch_mode(fig, 'Explore');
+            drawnow
+            window = getpixelposition(fig);
+            fig.CurrentPoint = [600, 4] ./ window(3:4);  % on the control row
+            turn_wheel(fig, [], 1);
+            await_scroll(fig);
+            test_case.verifyEqual({state.center, state.width}, view, 'off the frame');
+            test_case.verifyEqual(getappdata(groot, 'generate_frame_calls'), 0, ...
+                'nothing computed');
+            check_click_zooms(test_case, fig, 'after the notches that did nothing');
+        end
+
+        function failed_scroll_leaves_the_window_as_it_was(test_case)
+            % A zoom by the scroll wheel whose compute fails warns
+            % (mandelbrot_gui:zoom_failed) and leaves the window as it was: the view,
+            % every setting, the frame on screen and the readouts (B2.39).
+            fig = start_gui(test_case);
+            move_pointer(fig, [0.3, 0.4]);
+            before = whole_window(test_case, fig);
+            folder = test_case.applyFixture( ...
+                matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            file_id = fopen(fullfile(folder, 'generate_frame.m'), 'w');
+            fprintf(file_id, ['function depth_map = generate_frame(varargin) ', ...
+                '%%#ok<STOUT>\nerror(''test:failed'', ''Stand-in: the compute ', ...
+                'failed.'');\nend\n']);
+            fclose(file_id);
+            addpath(folder);
+            stand_in_off = onCleanup(@() rmpath(folder));
+            lastwarn('', '');
+            evalc('turn_wheel(fig, [], 1); await_scroll(fig)');
+            [~, warning_id] = lastwarn;
+            test_case.verifyEqual(warning_id, 'mandelbrot_gui:zoom_failed', 'the warning');
+            delete(stand_in_off);  % the real GENERATE_FRAME from here on
+            test_case.verifyEqual(whole_window(test_case, fig), before, ...
+                'the window as it was');
+            check_click_zooms(test_case, fig, 'after the failed zoom');
+        end
+
         function full_screen_button_fills_the_screen_and_goes_back(test_case)
             % The full-screen button, first in the output group, right of the GPU
             % checkbox and just left of the screenshot button, puts the window in full
@@ -2588,6 +2791,51 @@ function verify_custom_entry(test_case, fig, label)
     test_case.verifyTrue(all(ismember(presets, entries, 'rows')), [label, ': the presets']);
     test_case.verifyLessThanOrEqual(size(entries, 1), 7, [label, ': one custom entry']);
     test_case.verifyEqual(entries, sortrows(entries, [-1, -2]), [label, ': in order']);
+end
+
+function pixel = point_at(fig, fraction)
+% POINT_AT  Put the pointer at fraction [across down] of fig's frame, without firing a
+%   callback, and return where that is in the frame's pixels, as the axes'
+%   CurrentPoint(1, 1:2) gives it.
+    window = getpixelposition(fig);
+    shown = getpixelposition(fig.CurrentAxes);
+    fig.CurrentPoint = (shown(1:2) - 1 + [fraction(1), 1 - fraction(2)] .* shown(3:4)) ...
+        ./ window(3:4);
+    pixel = fig.CurrentAxes.CurrentPoint(1, 1:2);
+end
+
+function turn_wheel(fig, fraction, count)
+% TURN_WHEEL  Turn the scroll wheel count notches, positive down, with the pointer at
+%   fraction [across down] of the frame (POINT_AT), or where it is if fraction is
+%   empty: fire fig's WindowScrollWheelFcn as MATLAB would, with a stand-in event whose
+%   VerticalScrollCount is count.
+    if ~isempty(fraction)
+        point_at(fig, fraction);
+    end
+    callback = fig.WindowScrollWheelFcn;
+    callback(fig, struct('VerticalScrollCount', count, 'VerticalScrollAmount', 3));
+end
+
+function await_scroll(fig)
+% AWAIT_SCROLL  Wait, up to 30 s, until fig's scroll timer, kept as its application data
+%   'scroll_timer', has fired and finished, or was never started.
+    scroll_timer = getappdata(fig, 'scroll_timer');
+    started = tic;
+    while isvalid(scroll_timer) && strcmp(scroll_timer.Running, 'on') && toc(started) < 30
+        pause(0.05)
+    end
+    drawnow
+end
+
+function distance = decimal_distance(a, b)
+% DECIMAL_DISTANCE  The larger of the two parts' differences of a and b, 1-by-2 decimal
+%   texts, worked out exactly in java.math.BigDecimal and returned as a double.
+    distance = 0;
+    for k = 1:2
+        difference = java.math.BigDecimal(char(a(k))).subtract( ...
+            java.math.BigDecimal(char(b(k))));
+        distance = max(distance, abs(difference.doubleValue()));
+    end
 end
 
 function count_generate_frame(test_case)
