@@ -101,28 +101,35 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %          TEST_WRITE_MOVIE, TEST_MOVIE_WAITBAR, TEST_SCREEN_WORK_AREA, MANDELBROT_TEST_CASE
 
     methods (Test)
-        function colour_menu_sets_log_colour_and_redraws(test_case)
-            % each entry of the colour-scale menu, Bright or Smooth, sets log_colour and
-            % redraws the frame in that mode (B2.6); an entry off the menu is refused.
-            % It replaced a bordered group of two radio buttons.
+        function colour_menu_sets_colour_mode_and_redraws(test_case)
+            % each entry of the colour-mode menu, Smooth or Layered, sets colour_mode and
+            % redraws the frame in that mode (B2.6): continuous log depths, which take
+            % COLOUR_SCALE's most rows, or integer ones, a band each, far fewer; an entry
+            % off the menu is refused. It replaced a menu of a log and a linear scale.
             [fig, state] = start_gui(test_case);
             test_case.verifyEmpty(findall(fig, 'Type', 'uibuttongroup'), 'no button group');
             test_case.verifyEmpty(findall(fig, 'Style', 'radiobutton'), 'no radio button');
             menu = find_control(fig, 'set_color_mode');
             test_case.verifyEqual(menu.Style, 'popupmenu', 'a menu');
-            test_case.verifyEqual(cellstr(menu.String)', {'Bright', 'Smooth'}, 'its entries');
-            test_case.verifyEqual(menu.Value, 1, 'Bright is selected at launch');
-            test_case.verifyEqual(double(state.log_colour), 1, 'log_colour at launch');
-            for choice = {'Smooth', 0; 'Bright', 1; 'Smooth', 0}'
+            test_case.verifyEqual(cellstr(menu.String)', {'Smooth', 'Layered'}, ...
+                'its entries');
+            test_case.verifyEqual(menu.Value, 1, 'Smooth is selected at launch');
+            test_case.verifyEqual(state.colour_mode, 'smooth', 'colour_mode at launch');
+            test_case.verifyEqual(size(state.cmap, 1), 4096, 'smooth: the most rows');
+            for choice = {'Layered', 'layered'; 'Smooth', 'smooth'; 'Layered', 'layered'}'
                 choose_colour_scale(fig, choice{1});
-                test_case.verifyEqual(double(state.log_colour), choice{2}, ...
-                    sprintf('log_colour after choosing %s', choice{1}));
+                test_case.verifyEqual(state.colour_mode, choice{2}, ...
+                    sprintf('colour_mode after choosing %s', choice{1}));
                 verify_drawn_frame(test_case, fig, choice{1});
             end
+            test_case.verifyLessThan(size(state.cmap, 1), 4096, 'layered: a row per depth');
+            layers = exp(state.depth_map(~isnan(state.depth_map))) - 1;
+            test_case.verifyEqual(layers, round(layers), 'AbsTol', 1e-9, ...
+                'layered: whole escape steps');
             menu.Value = 3;
             fire(test_case, fig, menu, 'mandelbrot_gui:invalid_colour_mode');
-            test_case.verifyEqual(menu.Value, 2, 'the menu reverted to Smooth');
-            test_case.verifyEqual(double(state.log_colour), 0, 'log_colour kept');
+            test_case.verifyEqual(menu.Value, 2, 'the menu reverted to Layered');
+            test_case.verifyEqual(state.colour_mode, 'layered', 'colour_mode kept');
         end
 
         function movie_centre_defaults_to_view_and_refuses_bad_input(test_case)
@@ -312,7 +319,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             state.width = 2e-6;
             % the shallowest escape from the integer depths; the window draws the smooth
             [depths, default_view] = generate_frame(state.width, state.center, ...
-                state.resolution, state.depth_levels, state.log_colour, 'cpu');
+                state.resolution, state.depth_levels, true, 'cpu');
             s = round(exp(min(depths(:))) - 1);
             for typed = {'abc', '0', '1.5', 'Inf'}
                 enter_text(test_case, box, typed{1}, 'mandelbrot_gui:invalid_max_depth');
@@ -527,7 +534,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % 'Seconds:' label before it are gone); and each box, Make Movie, the
             % colour-levels and max-depth boxes, every menu and the icon buttons have a
             % tooltip saying what they set or do (B2.34); Make Movie's gives the movie's
-            % range in movie mode, and the colour-scale menu's says what each entry is.
+            % range in movie mode, and the colour-mode menu's says what each entry is.
             fig = start_gui(test_case);
             switch_mode(fig, 'Movie');
             drawnow
@@ -555,8 +562,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'set_app_mode', {'Zoom movie'};
                 'enter_color_levels', {'shallowest escape', 'positive integer'};
                 'enter_max_depth', {'Hard cap'};
-                'set_color_mode', {'Bright: a log colour scale', ...
-                'Smooth: a linear colour scale'};
+                'set_color_mode', {'Smooth: continuous colours', ...
+                'Layered: a band of one colour for each escape step'};
                 'set_color_map', {'Colormap'};
                 'set_resolution', {'Frame size', 'resized by hand'}};
             for row = expected'
@@ -700,7 +707,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             view_frame = drawn_frame(test_case, fig);
 
             switch_mode(fig, 'Movie');
-            for step = {'Movie', 'Smooth', 'Bright'}
+            for step = {'Movie', 'Layered', 'Smooth'}
                 if ~strcmp(step{1}, 'Movie')
                     choose_colour_scale(fig, step{1});  % a redraw in movie mode
                 end
@@ -751,9 +758,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             [fig, state] = start_gui(test_case);
             before = whole_window(test_case, fig);
             verify_fails_in_generate_frame(test_case, ...
-                @() choose_colour_scale(fig, 'Smooth'), 'the colour-scale menu');
+                @() choose_colour_scale(fig, 'Layered'), 'the colour-mode menu');
             test_case.verifyEqual(find_control(fig, 'set_color_mode').Value, 1, ...
-                'the colour-scale menu on Bright after a failed redraw');
+                'the colour-mode menu on Smooth after a failed redraw');
             test_case.verifyEqual(whole_window(test_case, fig), before, ...
                 'the window after a failed Colours redraw');
 
@@ -868,8 +875,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             cmap_name = state.cmap_name;
             colour = @(frame) depth_to_rgb(frame, ...
                 escape_colormap(cmap_name, colour_scale(frame)));
-            difference = @(centre) mean(abs(first - colour(smooth_frame(5, ...
-                centre, state.resolution, state.depth_levels, state.log_colour, ...
+            difference = @(centre) mean(abs(first - colour(frame_values(5, ...
+                centre, state.resolution, state.depth_levels, state.colour_mode, ...
                 state.computation_mode, [], search_cap))), 'all');
             test_case.verifyLessThan(difference(complex(-0.75, 0.1)), ...
                 difference(view_center), ...
@@ -898,9 +905,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.applyFixture(matlab.unittest.fixtures.PathFixture(shadow.Folder));
             test_case.addTeardown(@() rmappdata_if_set(groot, {'test_write_movie_inputs'}));
             movie_center = complex(-0.75, 0.1);
-            for log_colour = [0, 1]
+            for colour_mode = {'smooth', 'layered'}
                 [fig, state] = start_gui(test_case, 'resolution', [60, 40], 'width', 3, ...
-                    'center', -0.5, 'cmap_name', 'jet', 'log_colour', log_colour, ...
+                    'center', -0.5, 'cmap_name', 'jet', 'colour_mode', colour_mode{1}, ...
                     'movie_seconds', 0.1, 'movie_file', 'zoom');
                 switch_mode(fig, 'Movie');
                 enter_text(test_case, state.show_x_center, num2str(real(movie_center)), '');
@@ -910,7 +917,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                     find_control(fig, 'make_movie_callback'), movie_warning);
                 inputs = getappdata(groot, 'test_write_movie_inputs');
                 [frame_rate, n_frames, render_frame] = inputs{2:4};
-                label = sprintf('log_colour %d', log_colour);
+                label = colour_mode{1};
                 test_case.assertEqual(n_frames, 3, label);
                 verify_plain_values(test_case, render_frame, label);
                 widths = movie_widths(5, log10(5 / state.width), state.movie_seconds, ...
@@ -920,8 +927,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 for k = 1:n_frames
                     [sub_width, sub_resolution] = supersampled_frame(widths(k), ...
                         state.resolution, factor);
-                    frame = smooth_frame(sub_width, movie_center, sub_resolution, ...
-                        state.depth_levels, state.log_colour, state.computation_mode, [], ...
+                    frame = frame_values(sub_width, movie_center, sub_resolution, ...
+                        state.depth_levels, state.colour_mode, state.computation_mode, [], ...
                         state.max_search_depth);
                     [~, limits(k, :)] = colour_scale(frame);
                     samples = double(shown_frame(frame, state.cmap_name));
@@ -1492,7 +1499,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(str2double(state_a.show_x_center.String), ...
                 real(state_a.location), 'AbsTol', state_a.width / 1000, ...
                 'window A: its readout follows its pointer');
-            choose_colour_scale(fig_a, 'Smooth');
+            choose_colour_scale(fig_a, 'Layered');
             menu = find_control(fig_a, 'set_color_map');
             menu.Value = find(strcmp(menu.String, 'Jet'));
             set(groot, 'CurrentFigure', fig_b);
@@ -1500,7 +1507,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             callback(menu, []);
             test_case.verifyEqual(state_a.cmap_name, 'jet', 'window A: its colormap');
             test_case.verifyEqual(fig_a.Colormap, state_a.cmap, 'window A: drawn in Jet');
-            test_case.verifyEqual(state_a.log_colour, 0, 'window A: smooth');
+            test_case.verifyEqual(state_a.colour_mode, 'layered', 'window A: layered');
             test_case.verifyTrue(isequaln(window_view(test_case, fig_b), b_at_launch), ...
                 'window B is as it was at launch after all that in window A');
 
@@ -1623,21 +1630,21 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             center = -0.75 + 0.1i;
             [fig, state, launch_warning] = start_gui(test_case, 'Center', center, ...
                 'Width', 0.5, 'Resolution', [500; 500], 'depth_levels', int32(30), ...
-                'zoom_rect_frac', 0.2, 'log_colour', false, 'cmap_name', "Jet", ...
+                'zoom_rect_frac', 0.2, 'colour_mode', "Layered", 'cmap_name', "Jet", ...
                 'computation_mode', 'CPU', 'max_search_depth', 5000, ...
                 'movie_seconds', 4, 'movie_file', "clip.mov", 'screenshot_folder', "shots");
             test_case.verifyEqual(launch_warning, '', 'no warning at launch');
             expected = struct('center', center, 'width', 0.5, 'resolution', [500, 500], ...
                 'depth_levels', 30, 'zoom_rect_frac', 0.2, 'zoom_rect_size', [100, 100], ...
-                'log_colour', 0, 'cmap_name', 'jet', 'computation_mode', 'cpu', ...
+                'colour_mode', 'layered', 'cmap_name', 'jet', 'computation_mode', 'cpu', ...
                 'max_search_depth', 5000, 'screenshot_folder', 'shots', 'movie_seconds', 4, ...
                 'movie_file', 'clip.mov', 'app_mode', 'explore');
             for name = fieldnames(expected)'
                 test_case.verifyEqual(state.(name{1}), expected.(name{1}), name{1});
             end
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), ...
-                smooth_frame(0.5, center, [500, 500], 30, 0, 'cpu', [], 5000)), ...
-                'the first frame is smooth_frame''s for the inputs');
+                frame_values(0.5, center, [500, 500], 30, 'layered', 'cpu', [], 5000)), ...
+                'the first frame is frame_values''s for the inputs');
             test_case.verifyTrue(isequaln(state.depth_map, drawn_frame(test_case, fig)), ...
                 'depth_map is the frame on screen');
 
@@ -1656,7 +1663,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 box = find_control(fig, row{1});
                 test_case.verifyEqual(box.String, row{2}, row{1});
             end
-            test_case.verifyEqual(find_control(fig, 'set_color_mode').Value, 2, 'Smooth');
+            test_case.verifyEqual(find_control(fig, 'set_color_mode').Value, 2, 'Layered');
             test_case.verifyEqual(find_control(fig, 'set_app_mode').Value, 0, ...
                 'Zoom Movie released');
             gpu_box = find_control(fig, 'set_gpu_mode');
@@ -1716,8 +1723,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'depth_levels', Inf, 'MATLAB:validators:mustBeInteger'
                 'zoom_rect_frac', 0, 'MATLAB:validators:mustBeGreaterThan'
                 'zoom_rect_frac', 1, 'MATLAB:validators:mustBeLessThan'
-                'log_colour', 2, 'mandelbrot_gui:invalid_log_colour'
-                'log_colour', NaN, 'mandelbrot_gui:invalid_log_colour'
+                'colour_mode', 'bright', 'mandelbrot_gui:invalid_colour_mode'
+                'colour_mode', 1, 'mandelbrot_gui:invalid_colour_mode'
+                'colour_mode', {'smooth'}, 'mandelbrot_gui:invalid_colour_mode'
                 'cmap_name', 'parula', 'mandelbrot_gui:invalid_colormap'
                 'cmap_name', 3, 'mandelbrot_gui:invalid_colormap'
                 'computation_mode', 'tpu', 'mandelbrot_gui:invalid_computation_mode'
@@ -2269,7 +2277,7 @@ function defaults = launch_defaults()
     end
     defaults = struct('center', -0.840018751752590 + 0.224304941677271i, 'width', 5, ...
         'resolution', [1100, 600], 'depth_levels', 50, 'zoom_rect_frac', 0.1, ...
-        'log_colour', 1, 'cmap_name', 'hot', 'computation_mode', computation_mode, ...
+        'colour_mode', 'smooth', 'cmap_name', 'hot', 'computation_mode', computation_mode, ...
         'max_search_depth', [], 'movie_seconds', [], 'movie_file', '', ...
         'screenshot_folder', 'screenshots');
 end
@@ -2342,7 +2350,7 @@ function view = window_view(test_case, fig)
 %   view, colour settings, frame on screen, colormap, pointer location and readouts.
     state = window_state(fig);
     view = struct('center', state.center, 'width', state.width, ...
-        'log_colour', state.log_colour, 'cmap_name', state.cmap_name, ...
+        'colour_mode', state.colour_mode, 'cmap_name', state.cmap_name, ...
         'cmap', state.cmap, 'depth_map', state.depth_map, 'location', state.location, ...
         'drawn', drawn_frame(test_case, fig), 'colormap', fig.Colormap, ...
         'readouts', {{state.show_x_center.String, state.show_y_center.String}});
@@ -2415,7 +2423,7 @@ function switch_mode(fig, app_mode)
 end
 
 function choose_colour_scale(fig, entry)
-% CHOOSE_COLOUR_SCALE  Choose the colour-scale menu's entry, 'Bright' or 'Smooth', and
+% CHOOSE_COLOUR_SCALE  Choose the colour-mode menu's entry, 'Smooth' or 'Layered', and
 %   fire its callback with the GUI's figure current, as a choice would.
     menu = find_control(fig, 'set_color_mode');
     menu.Value = find(strcmp(menu.String, entry));
@@ -2881,8 +2889,8 @@ function verify_drawn_frame(test_case, fig, label)
 % VERIFY_DRAWN_FRAME  The 2-D image drawn must be the current frame in the current mode,
 %   at the window's search cap.
     state = window_state(fig);
-    expected = smooth_frame(state.width, state.center, state.resolution, ...
-        state.depth_levels, state.log_colour, state.computation_mode, [], ...
+    expected = frame_values(state.width, state.center, state.resolution, ...
+        state.depth_levels, state.colour_mode, state.computation_mode, [], ...
         state.max_search_depth);
     test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), expected), ...
         sprintf('frame drawn after %s', label));

@@ -67,8 +67,8 @@ classdef test_explore_click < mandelbrot_test_case
             state.width = 3e-10;
             state.center = -0.743643887037151 + 0.131825904205330i;
             state.depth_levels = 20;
-            show_frame(state, smooth_frame(state.width, state.center, state.resolution, ...
-                state.depth_levels, state.log_colour, 'cpu', [], 3000));
+            show_frame(state, frame_values(state.width, state.center, state.resolution, ...
+                state.depth_levels, state.colour_mode, 'cpu', [], 3000));
             test_case.verifyClass(state.center, 'double', 'after a draw at width 3e-10');
             % {SelectionType, figure point, new width, class of center after the click}
             clicks = {
@@ -86,8 +86,8 @@ classdef test_explore_click < mandelbrot_test_case
                 [~, expected_value] = center_parts(expected_center);
                 [~, value] = center_parts(state.center);
                 test_case.verifyEqual(value, expected_value, label);
-                test_case.verifyEqual(state.depth_map, smooth_frame(state.width, ...
-                    state.center, state.resolution, state.depth_levels, state.log_colour, ...
+                test_case.verifyEqual(state.depth_map, frame_values(state.width, ...
+                    state.center, state.resolution, state.depth_levels, state.colour_mode, ...
                     'cpu', [], 3000), label);
             end
         end
@@ -104,8 +104,8 @@ classdef test_explore_click < mandelbrot_test_case
             state.center = "-0.743643887037158704752191506114774 + " + ...
                 "0.131825904205311970493132056385139i";
             start = center_parts(state.center);
-            show_frame(state, smooth_frame(state.width, state.center, state.resolution, ...
-                state.depth_levels, state.log_colour, 'cpu', [], 3000));
+            show_frame(state, frame_values(state.width, state.center, state.resolution, ...
+                state.depth_levels, state.colour_mode, 'cpu', [], 3000));
             moves = {[0.3, 0.6], 1e-20; [0.7, 0.25], 1e-21};
             for k = 1:size(moves, 1)
                 [figure_point, width] = moves{k, :};
@@ -197,14 +197,14 @@ classdef test_explore_click < mandelbrot_test_case
         end
 
         function gpu_click_after_a_colour_switch(test_case)
-            % as set_color_mode does: change log_colour, redraw, then click
+            % as set_color_mode does: change colour_mode, redraw, then click
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
             [fig, state] = start_explorer(test_case, 'gpu');
-            for new_mode = [false, true]
-                state.log_colour = new_mode;
-                show_frame(state, smooth_frame(state.width, state.center, ...
-                    state.resolution, state.depth_levels, state.log_colour, 'gpu'));
-                label = sprintf('after switching log_colour to %d', new_mode);
+            for new_mode = {'layered', 'smooth'}
+                state.colour_mode = new_mode{1};
+                show_frame(state, frame_values(state.width, state.center, ...
+                    state.resolution, state.depth_levels, state.colour_mode, 'gpu'));
+                label = ['after switching colour_mode to ', new_mode{1}];
                 verify_frame_stored(test_case, state, 'gpu', label);
                 check_click(test_case, fig, state, [0.3, 0.6], 'normal', 0.1, 'gpu');
             end
@@ -222,7 +222,7 @@ function [fig, state] = start_explorer(test_case, device, earlier_map)
     state.location = state.center;
     state.width = 3;
     state.depth_levels = 50;
-    state.log_colour = true;
+    state.colour_mode = 'smooth';
     state.cmap = hot(state.depth_levels);
     state.app_mode = 'explore';
     state.computation_mode = device;
@@ -240,8 +240,8 @@ function [fig, state] = start_explorer(test_case, device, earlier_map)
     state.show_x_center = uicontrol(fig, 'Style', 'text');
     state.show_y_center = uicontrol(fig, 'Style', 'text');
     fig.Units = 'normalized';  % as mandelbrot_gui leaves it; CurrentPoint is then in [0 1]
-    show_frame(state, smooth_frame(state.width, state.center, state.resolution, ...
-        state.depth_levels, state.log_colour, device));
+    show_frame(state, frame_values(state.width, state.center, state.resolution, ...
+        state.depth_levels, state.colour_mode, device));
 end
 
 function check_click(test_case, fig, state, figure_point, selection_type, width_factor, ...
@@ -263,8 +263,8 @@ function check_click(test_case, fig, state, figure_point, selection_type, width_
     label = sprintf('%s click at pixel [%g %g]', selection_type, pixel);
     test_case.verifyEqual(state.width, expected_width, 'RelTol', 4 * eps, label);
     test_case.verifyEqual(state.center, expected_center, label);
-    expected_map = smooth_frame(state.width, state.center, state.resolution, ...
-        state.depth_levels, state.log_colour, device);
+    expected_map = frame_values(state.width, state.center, state.resolution, ...
+        state.depth_levels, state.colour_mode, device);
     test_case.verifyEqual(state.depth_map, expected_map, label);
     images = findobj(ax, 'Type', 'image');
     drawn = images(arrayfun(@(image_handle) ismatrix(image_handle.CData), images));
@@ -274,8 +274,8 @@ end
 
 function verify_frame_stored(test_case, state, device, label)
 % VERIFY_FRAME_STORED  depth_map must be the frame on screen, the current view's frame.
-    expected_map = smooth_frame(state.width, state.center, state.resolution, ...
-        state.depth_levels, state.log_colour, device);
+    expected_map = frame_values(state.width, state.center, state.resolution, ...
+        state.depth_levels, state.colour_mode, device);
     test_case.verifyEqual(state.depth_map, expected_map, ['depth_map ', label]);
 end
 

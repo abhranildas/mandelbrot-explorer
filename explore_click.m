@@ -7,8 +7,8 @@ function explore_click(state)
 %   width by zoom_rect_frac on a normal (left) click (zoom in) or divides it by
 %   zoom_rect_frac on an alt (right) click (zoom out), the click type being the
 %   SelectionType of the figure that holds the axes. Any other click type recentres
-%   without changing the width. The frame is then regenerated, as its continuous depths
-%   (SMOOTH_FRAME), as MANDELBROT_GUI draws every frame, and drawn with show_frame.
+%   without changing the width. The frame is then regenerated in the window's colour
+%   mode (FRAME_VALUES), as MANDELBROT_GUI draws every frame, and drawn with show_frame.
 %   The new centre and width are written to state only once that frame is computed, so a
 %   compute that fails or is stopped with Ctrl+C leaves center, width, depth_map and the
 %   frame on screen as they were, still in step, and the next click zooms from the frame
@@ -16,8 +16,8 @@ function explore_click(state)
 %   In gpu mode it first takes min_depth as the shallowest escape depth inside
 %   depth_map, the frame on screen, which show_frame stores at every draw, over a window
 %   the size of the zoom rectangle around the click, cut to the frame where it would
-%   cross an edge (undoing log_colour first if set; depth_map is in the current colour
-%   mode, since set_color_mode redraws), ignoring the interior's NaN pixels. It is NaN if
+%   cross an edge (undoing the log scale first: depth_map is log(depth + 1), in either
+%   colour mode), ignoring the interior's NaN pixels. It is NaN if
 %   the window holds no escape, which generate_frame accepts, since min_depth only sets
 %   its GPU path's first guess. If depth_map is not resolution in size (empty, or a frame
 %   of another size, B2.10), there is no guess: min_depth stays empty, which
@@ -40,8 +40,8 @@ function explore_click(state)
 %   state  the window's EXPLORER_STATE, a handle object:
 %            frame_axes        read: the axes the frame is drawn in
 %            depth_map         read, gpu mode only: the frame on screen, escape depths,
-%                              iterations (or log(depth + 1) if log_colour), NaN for the
-%                              interior; show_frame then writes the new frame there
+%                              log(depth + 1) (FRAME_VALUES), NaN for the interior;
+%                              show_frame then writes the new frame there
 %            center            read, and written once the new frame is computed: frame
 %                              centre, complex-plane units; the clicked point after the
 %                              click, as decimal text, a 1-by-2 string, if the click
@@ -54,7 +54,7 @@ function explore_click(state)
 %            resolution        read: frame size [width height], pixels
 %            depth_levels      read: how far past the shallowest escape to keep
 %                              iterating, iterations
-%            log_colour        read: logical; if true, depths are log(depth + 1)
+%            colour_mode       read: 'smooth' or 'layered' (FRAME_VALUES)
 %            computation_mode  read: 'cpu' or 'gpu'
 %            max_search_depth  read: hard cap on the search for the frame's shallowest
 %                              escape, step index, or empty for generate_frame's default
@@ -62,7 +62,7 @@ function explore_click(state)
 %   none; the new frame is stored in state and drawn in its axes
 %
 % See also EXPLORER_STATE, EXPLORE_MOUSE_MOVE, GENERATE_FRAME, COMPLEX_AT_PIXEL,
-%          SHOW_FRAME, USE_PERTURBATION, CENTER_PARTS, SMOOTH_FRAME
+%          SHOW_FRAME, USE_PERTURBATION, CENTER_PARTS, FRAME_VALUES
 
     frame_axes = state.frame_axes;
     pixel_coords = get(frame_axes, 'CurrentPoint');
@@ -77,11 +77,7 @@ function explore_click(state)
             resolution);
         depth_sub = state.depth_map(top_left(2):bottom_right(2), ...
             top_left(1):bottom_right(1));
-        if state.log_colour
-            min_depth = min(exp(depth_sub(:)) - 1, [], 'omitnan');
-        else
-            min_depth = min(depth_sub(:), [], 'omitnan');
-        end
+        min_depth = min(exp(depth_sub(:)) - 1, [], 'omitnan');  % depth_map is log scaled
     end
     center = complex_at_pixel(pixel_coords, state.center, state.width, resolution);
     width = state.width;
@@ -104,8 +100,8 @@ function explore_click(state)
     end
     % the frame first, and the new view written only once it is computed, so a compute
     % that fails or is stopped leaves the view with the frame on screen (B2.39)
-    frame = smooth_frame(width, center, resolution, state.depth_levels, ...
-        state.log_colour, state.computation_mode, min_depth, state.max_search_depth);
+    frame = frame_values(width, center, resolution, state.depth_levels, ...
+        state.colour_mode, state.computation_mode, min_depth, state.max_search_depth);
     state.center = center;
     state.width = width;
     show_frame(state, frame);

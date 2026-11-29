@@ -155,13 +155,17 @@ function mandelbrot_gui(options)
 %                        (EXPLORE_MOUSE_MOVE); nothing is recomputed. An entry outside
 %                        the list, which only code can make, is refused with the
 %                        warning mandelbrot_gui:invalid_zoom.
-%     colour-scale menu  set_color_mode sets log_colour from the chosen entry, 1 (a log
-%                        scale) for Bright and 0 (a linear one) for Smooth, and redraws
-%                        the current frame; its caption is 'Colours'. The entry of the
-%                        log_colour input is selected at launch. An entry outside the
-%                        list, which only code can make, is refused with the warning
-%                        mandelbrot_gui:invalid_colour_mode. It replaced a bordered
-%                        Colours group of two radio buttons, bright and smooth.
+%     colour-mode menu   set_color_mode sets colour_mode from the chosen entry
+%                        (COLOUR_MODES), 'smooth', continuous depths, coloured without
+%                        contours, or 'layered', integer depths, a band of one colour
+%                        for each escape step, both on a log scale, log(depth + 1)
+%                        (FRAME_VALUES), and redraws the current frame; its caption is
+%                        'Colours'. The entry of the colour_mode input is selected at
+%                        launch. An entry outside the list, which only code can make,
+%                        is refused with the warning mandelbrot_gui:invalid_colour_mode.
+%                        It replaced a menu of a log scale (Bright) and a linear one
+%                        (Smooth), and before that a bordered group of two radio
+%                        buttons.
 %     resolution menu    set_resolution sets resolution, [width height] in pixels, to the
 %                        chosen entry, shown as WxH: 1920x1080, 1280x720, 1100x600 (the
 %                        default launch resolution), 858x480, 480x360 or 352x240, and the
@@ -302,7 +306,7 @@ function mandelbrot_gui(options)
 %   entry outside its list (mandelbrot_gui:invalid_colormap), which only code can make.
 %
 %   Each control that recomputes the frame (the home button, the centre boxes in explore
-%   mode, the colour-scale menu, the resolution menu, the colour-levels and max-depth
+%   mode, the colour-mode menu, the resolution menu, the colour-levels and max-depth
 %   boxes and the GPU checkbox), and a click
 %   (EXPLORE_CLICK), computes the new frame before it writes anything to the state. If
 %   the compute fails or is stopped with Ctrl+C, every setting keeps its previous value,
@@ -328,7 +332,7 @@ function mandelbrot_gui(options)
 %   The groups, left to right: the view, the home button, the two centre boxes, 120
 %   pixels each, sized for the readouts rather than for full precision, with '+ i'
 %   between them, and in explore mode the zoom menu; the colours, the colormap menu,
-%   the colour-scale menu and the colour-levels box; the computation, the max-depth
+%   the colour-mode menu and the colour-levels box; the computation, the max-depth
 %   box, the resolution menu and the GPU checkbox, as wide as its label needs, up to
 %   108; the output, the screenshot and Zoom Movie buttons and, in movie mode, the
 %   movie controls just right of Zoom Movie, Make Movie and then the movie-time box;
@@ -412,8 +416,9 @@ function mandelbrot_gui(options)
 %   zoom_rect_frac    zoom rectangle as a fraction of the frame, which is also the zoom
 %                     factor of a click: a real number strictly between 0 and 1; default
 %                     0.1
-%   log_colour        1 or true for a log colour scale (bright), 0 or false for a linear
-%                     one (smooth); default 1
+%   colour_mode       'smooth' for continuous colours or 'layered' for a band per escape
+%                     step, in any case (COLOUR_MODES); default 'smooth'. It replaced
+%                     log_colour: the linear colour scale is gone, both modes are log
 %   cmap_name         the escapes' colormap: one of the colormap menu's names, in any
 %                     case (Jet, HSV, Hot, Cool, Spring, Summer, Autumn, Winter, Gray,
 %                     Bone, Copper, Pink, Lines); default 'hot'
@@ -444,7 +449,7 @@ function mandelbrot_gui(options)
 %                     or false, 1 or 0; default true when MATLAB runs for a person, not
 %                     under matlab -batch and with a display (INTERACTIVE_SESSION)
 %   Text values may be char or string. Each value is stored as double, or as lower-case
-%   char for cmap_name and computation_mode, as char for movie_file and
+%   char for colour_mode, cmap_name and computation_mode, as char for movie_file and
 %   screenshot_folder, and center as above. The launch
 %   mode, always explore, Zoom Movie released, and Make Movie's frame rate, 30 per
 %   second, are not inputs.
@@ -473,7 +478,7 @@ function mandelbrot_gui(options)
 %   depth_map         read by the colormap menu and the Zoom Movie button: the
 %                     frame on screen, which show_frame stores, always the frame of
 %                     the view's settings (B2.39)
-%   log_colour        the input; the colour-scale menu writes it
+%   colour_mode       the input; the colour-mode menu writes it
 %   computation_mode  the input, or 'cpu' if it is 'gpu' and no GPU is usable; the GPU
 %                     checkbox writes it
 %   max_search_depth  the input; the max-depth box writes it, and every draw here, Make
@@ -520,7 +525,7 @@ function mandelbrot_gui(options)
         options.zoom_rect_frac (1, 1) {mustBeNumeric, mustBeReal, ...
             mustBeGreaterThan(options.zoom_rect_frac, 0), ...
             mustBeLessThan(options.zoom_rect_frac, 1)} = 0.1
-        options.log_colour (1, 1) {must_be_log_colour} = 1
+        options.colour_mode {must_be_colour_mode} = 'smooth'
         options.cmap_name {must_be_colormap_name} = 'hot'
         options.computation_mode {must_be_computation_mode} = default_computation_mode()
         options.max_search_depth {must_be_search_cap} = []
@@ -548,7 +553,7 @@ function mandelbrot_gui(options)
     end
     state.location = state.center;
     state.depth_levels = double(options.depth_levels);  % adaptive number of depth levels
-    state.log_colour = double(options.log_colour);  % 1: logarithmic colour map
+    state.colour_mode = lower(char(options.colour_mode));  % 'smooth' or 'layered'
     state.cmap = hot(state.depth_levels);  % colour map for the escapes; interior is black
     state.app_mode = 'explore';  % 'explore' or 'movie'
     state.computation_mode = lower(char(options.computation_mode));  % 'cpu' or 'gpu'
@@ -740,15 +745,15 @@ function mandelbrot_gui(options)
     cmap_menu.Position(3) = menu_width(cmap_menu);
     cmap_label = row_caption(fig, 'Colormap');
 
-    % The colour-scale menu, Bright or Smooth, in place of the bordered Colours group of
-    % two radio buttons it replaced; the entry of the log_colour input is selected at
-    % launch.
+    % The colour-mode menu, Smooth or Layered (COLOUR_MODES); the entry of the
+    % colour_mode input is selected at launch.
+    colour_list = colour_modes();
     colour_mode_menu = uicontrol(fig, ...
-        'Style', 'popupmenu', 'String', {'Bright'; 'Smooth'}, ...
-        'BackgroundColor', theme.field, 'Value', 2 - logical(state.log_colour), ...
-        'Position', [1, 6, 60, 24], 'TooltipString', ['Bright: a log colour scale, ', ...
-        'colours spaced by log(depth + 1). Smooth: a linear colour scale, colours ', ...
-        'spaced by escape depth'], 'Callback', @set_color_mode);
+        'Style', 'popupmenu', 'String', colour_list, 'BackgroundColor', theme.field, ...
+        'Value', find(strcmpi(colour_list, state.colour_mode)), ...
+        'Position', [1, 6, 60, 24], 'TooltipString', ['Smooth: continuous colours, ', ...
+        'without contours. Layered: a band of one colour for each escape step. Both ', ...
+        'on a log scale, log(depth + 1)'], 'Callback', @set_color_mode);
     colour_mode_menu.Position(3) = menu_width(colour_mode_menu);
     colour_mode_label = row_caption(fig, 'Colours');
 
@@ -844,7 +849,7 @@ function mandelbrot_gui(options)
     % controls, each one's offset [across up] in pixels from the item's left edge and
     % its line's bottom, the modes each is shown in, and the rule before the item if it
     % starts a group (lay_out_row). The groups: the view (home, the centre boxes and,
-    % in explore mode, the zoom menu); the colours (colormap, colour scale and colour
+    % in explore mode, the zoom menu); the colours (colormap, colour mode and colour
     % levels); the computation (max depth, resolution and GPU); and the output (the
     % screenshot and Zoom Movie buttons and, in movie mode, the movie controls just
     % right of Zoom Movie). The scale bar comes last, and goes to the right end of the
@@ -1239,7 +1244,7 @@ function mandelbrot_gui(options)
 
         supersample = movie_supersampling(state.computation_mode);  % samples per pixel
         render_frame = movie_frame_renderer(widths, movie_center, state.resolution, ...
-            state.depth_levels, state.log_colour, state.computation_mode, ...
+            state.depth_levels, state.colour_mode, state.computation_mode, ...
             state.max_search_depth, state.cmap_name, movie_reference(widths(end), ...
             movie_center, state.resolution, state.depth_levels, state.max_search_depth, ...
             supersample), supersample);
@@ -1359,20 +1364,21 @@ function mandelbrot_gui(options)
         show_readouts()  % moves the rectangle too, at its new size
     end
 
-    % Colour-scale menu: set log_colour from the chosen entry, 1 for Bright (a log scale)
-    % and 0 for Smooth (a linear one), and redraw. An entry outside the menu, which only
-    % code can make, is refused with a warning, as the other menus refuse one.
+    % Colour-mode menu: set colour_mode from the chosen entry, 'smooth' or 'layered',
+    % and redraw. An entry outside the menu, which only code can make, is refused with a
+    % warning, as the other menus refuse one.
     function set_color_mode(src, ~)
         choice = get(src, 'Value');
-        if ~(is_positive_integer(choice) && choice <= numel(src.String))
-            set(src, 'Value', 2 - logical(state.log_colour));
+        shown = @() find(strcmpi(colour_list, state.colour_mode));
+        if ~(is_positive_integer(choice) && choice <= numel(colour_list))
+            set(src, 'Value', shown());
             warning('mandelbrot_gui:invalid_colour_mode', ...
-                'Ignored menu entry %s: there are %d colour scales; kept %s.', ...
-                mat2str(choice), numel(src.String), src.String{src.Value});
+                'Ignored menu entry %s: there are %d colour modes; kept %s.', ...
+                mat2str(choice), numel(colour_list), colour_list{src.Value});
             return
         end
-        draw_with_setting('log_colour', double(choice == 1), ...
-            @() set(src, 'Value', 2 - logical(state.log_colour)));
+        draw_with_setting('colour_mode', lower(colour_list{choice}), ...
+            @() set(src, 'Value', shown()));
     end
 
     % Movie-time box, movie mode: store the movie's length in seconds, if valid: it must
@@ -1525,16 +1531,17 @@ function mandelbrot_gui(options)
     function frame = view_frame(changes)
         settings = struct('width', state.width, 'center', state.center, ...
             'resolution', state.resolution, 'depth_levels', state.depth_levels, ...
-            'log_colour', state.log_colour, 'computation_mode', state.computation_mode, ...
+            'colour_mode', state.colour_mode, ...
+            'computation_mode', state.computation_mode, ...
             'max_search_depth', state.max_search_depth);
         if nargin > 0
             for name = fieldnames(changes)'
                 settings.(name{1}) = changes.(name{1});
             end
         end
-        % continuous depths, coloured without contours (SMOOTH_FRAME)
-        frame = smooth_frame(settings.width, settings.center, settings.resolution, ...
-            settings.depth_levels, settings.log_colour, settings.computation_mode, [], ...
+        % log depths, continuous or integer as the colour mode says (FRAME_VALUES)
+        frame = frame_values(settings.width, settings.center, settings.resolution, ...
+            settings.depth_levels, settings.colour_mode, settings.computation_mode, [], ...
             settings.max_search_depth);
     end
 
@@ -1930,14 +1937,14 @@ function width = shorten_to_fit(control, glyph, widest)
 end
 
 function render_frame = movie_frame_renderer(widths, movie_center, resolution, ...
-    depth_levels, log_colour, computation_mode, search_cap, cmap_name, reference, ...
+    depth_levels, colour_mode, computation_mode, search_cap, cmap_name, reference, ...
     supersample)
 % MOVIE_FRAME_RENDERER  Make Movie's frame k, as a function of k, for WRITE_MOVIE's parfor loops.
 %   render_frame = movie_frame_renderer(widths, movie_center, resolution, depth_levels, ...
-%       log_colour, computation_mode, search_cap, cmap_name, reference, supersample)
+%       colour_mode, computation_mode, search_cap, cmap_name, reference, supersample)
 %
-%   Frame k is FRAME_RGB's frame of width widths(k) at movie_center: its continuous
-%   depths (SMOOTH_FRAME) at supersample-by-supersample samples a pixel, each coloured as
+%   Frame k is FRAME_RGB's frame of width widths(k) at movie_center: its log depths in
+%   colour_mode (FRAME_VALUES) at supersample-by-supersample samples a pixel, each coloured as
 %   SHOW_FRAME would show it, by DEPTH_TO_RGB with ESCAPE_COLORMAP(cmap_name, n), n from
 %   COLOUR_SCALE of that frame, whatever frame was on screen when Make Movie was pressed
 %   (B2.25, B3.8), and the samples of each pixel averaged, which keeps fine detail from
@@ -1955,7 +1962,7 @@ function render_frame = movie_frame_renderer(widths, movie_center, resolution, .
 %                     decimal text (CENTER_PARTS)
 %   resolution        frame size [width height], pixels
 %   depth_levels      how far past the shallowest escape to keep iterating, iterations
-%   log_colour        logical; if true, depths are coloured on a log scale
+%   colour_mode       'smooth' or 'layered' (FRAME_VALUES)
 %   computation_mode  'cpu' or 'gpu'
 %   search_cap        hard cap on the search for the shallowest escape, step index, or
 %                     empty for GENERATE_FRAME's default
@@ -1968,7 +1975,7 @@ function render_frame = movie_frame_renderer(widths, movie_center, resolution, .
 %                     resolution(1) by 3
 
     render_frame = @(k) frame_rgb(widths(k), movie_center, resolution, depth_levels, ...
-        log_colour, computation_mode, search_cap, reference, cmap_name, supersample);
+        colour_mode, computation_mode, search_cap, reference, cmap_name, supersample);
 end
 
 function reference = movie_reference(last_width, movie_center, resolution, ...
@@ -2428,22 +2435,22 @@ function must_be_center(value)
     center_parts(value);
 end
 
-function must_be_log_colour(value)
-% MUST_BE_LOG_COLOUR  Error unless value can be the log_colour input: 0, 1, false or true.
-%   must_be_log_colour(value)
+function must_be_colour_mode(value)
+% MUST_BE_COLOUR_MODE  Error unless value can be the colour_mode input: smooth or layered.
+%   must_be_colour_mode(value)
 %
 %   A validator for the arguments block of MANDELBROT_GUI, which prefixes its message
 %   with the argument's name.
 %
 % Inputs
-%   value  anything
+%   value  anything; 'smooth' or 'layered', char or a string scalar, in any case, to pass
 % Output
-%   none; errors with the identifier mandelbrot_gui:invalid_log_colour
+%   none; errors with the identifier mandelbrot_gui:invalid_colour_mode, which the
+%   colour-mode menu also warns with when it refuses an entry
 
-    if ~((isnumeric(value) || islogical(value)) && isscalar(value) ...
-            && (value == 0 || value == 1))
-        error('mandelbrot_gui:invalid_log_colour', ['Value must be 1 or true, for a ', ...
-            'log colour scale (bright), or 0 or false, for a linear one (smooth).']);
+    if ~(is_text(value) && any(strcmpi(colour_modes(), value)))
+        error('mandelbrot_gui:invalid_colour_mode', ['Value must be ''smooth'', for ', ...
+            'continuous colours, or ''layered'', for a band per escape step.']);
     end
 end
 

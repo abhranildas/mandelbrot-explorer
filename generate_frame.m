@@ -106,7 +106,7 @@ function [depth_map, smooth_map] = generate_frame(width, center, resolution, dep
 %
 % See also FRAME_GRID, ESCAPE_DEPTH_FROM, ESCAPE_DEPTH, COMPLEX_AT_PIXEL, SHOW_FRAME,
 %          USE_PERTURBATION, PERTURBATION_FRAME, REFERENCE_ORBIT, CENTER_PARTS,
-%          DEFAULT_SEARCH_DEPTH, SMOOTH_DEPTH, SMOOTH_FRAME
+%          DEFAULT_SEARCH_DEPTH, SMOOTH_DEPTH, FRAME_VALUES
 
     if nargin < 7 || isempty(min_depth)
         min_depth = 0;

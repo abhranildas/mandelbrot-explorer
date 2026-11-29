@@ -135,7 +135,7 @@ function [fig, state] = start_explorer(test_case, readout, frame)
     state.location = state.center;
     state.width = frame{2};
     state.depth_levels = 50;
-    state.log_colour = true;
+    state.colour_mode = 'smooth';
     state.cmap = hot(state.depth_levels);
     state.app_mode = 'explore';
     state.computation_mode = 'cpu';
@@ -161,7 +161,7 @@ function [fig, state] = start_explorer(test_case, readout, frame)
                 'Position', [439, 8, 120, 20]);
     end
     show_frame(state, generate_frame(state.width, state.center, state.resolution, ...
-        state.depth_levels, state.log_colour, 'cpu'));
+        state.depth_levels, true, 'cpu'));
     test_case.assertNotEmpty(fig.WindowButtonMotionFcn, 'show_frame installed no callback');
 end
 

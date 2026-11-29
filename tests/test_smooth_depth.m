@@ -1,5 +1,5 @@
 classdef test_smooth_depth < mandelbrot_test_case
-% TEST_SMOOTH_DEPTH  Tests for the continuous escape depth: SMOOTH_DEPTH and SMOOTH_FRAME.
+% TEST_SMOOTH_DEPTH  Tests for the continuous escape depth: SMOOTH_DEPTH and FRAME_VALUES.
 %   results = runtests('tests/test_smooth_depth.m')
 %
 %   SMOOTH_DEPTH must give the normalised iteration count of a point worked by hand,
@@ -13,10 +13,11 @@ classdef test_smooth_depth < mandelbrot_test_case
 %   line through a frame, where
 %   the integer depth steps by one between neighbouring samples, the continuous depth
 %   steps by about as much as its neighbouring steps, not by one, at a shallow view and
-%   at a deep one by perturbation. SMOOTH_FRAME must be that second output. GPU tests
+%   at a deep one by perturbation. FRAME_VALUES must be that second output, in log
+%   colour, in 'smooth' mode, and the first in 'layered' mode. GPU tests
 %   need canUseGPU() and are filtered without it.
 %
-% See also SMOOTH_DEPTH, SMOOTH_FRAME, GENERATE_FRAME, PERTURBATION_FRAME,
+% See also SMOOTH_DEPTH, FRAME_VALUES, GENERATE_FRAME, PERTURBATION_FRAME,
 %          MANDELBROT_TEST_CASE
 
     properties (TestParameter)
@@ -60,31 +61,37 @@ classdef test_smooth_depth < mandelbrot_test_case
                         mode{1});  % the levels the continuous depths run to
                     test_case.verifyTrue(all(isnan(values(isnan(deeper)))), ...
                         [label, ': NaN wherever the integer map two levels on is']);
-                    test_case.verifyTrue(isequaln(values, smooth_frame(width, center, ...
-                        [48, 32], 30, log_colour, mode{1})), [label, ': SMOOTH_FRAME''s']);
+                    if log_colour
+                        test_case.verifyTrue(isequaln(values, frame_values(width, ...
+                            center, [48, 32], 30, 'smooth', mode{1})), ...
+                            [label, ': FRAME_VALUES''s, smooth']);
+                        test_case.verifyTrue(isequaln(depths, frame_values(width, ...
+                            center, [48, 32], 30, 'layered', mode{1})), ...
+                            [label, ': FRAME_VALUES''s, layered']);
+                    end
                 end
             end
         end
 
         function cut_at_the_least_value_plus_depth_levels(test_case, view)
             [width, center] = view{:};
-            values = smooth_frame(width, center, [60, 40], 25, 0, 'cpu');
+            values = smooth_map(width, center, [60, 40], 25, 0, 'cpu');
             test_case.verifyLessThanOrEqual(max(values(:)), min(values(:)) + 25);
-            logs = smooth_frame(width, center, [60, 40], 25, 1, 'cpu');
+            logs = smooth_map(width, center, [60, 40], 25, 1, 'cpu');
             expected = log(max(values, 0) + 1);
             expected(isnan(values)) = NaN;  % max(NaN, 0) is 0
             test_case.verifyEqual(logs, expected, 'log colour');
-            test_case.verifyTrue(all(isnan(smooth_frame(0.01, -0.1, [60, 40], 25, 1, ...
+            test_case.verifyTrue(all(isnan(smooth_map(0.01, -0.1, [60, 40], 25, 1, ...
                 'cpu', [], 10)), 'all'), 'a frame inside the set: all NaN in log colour');
         end
 
         function deterministic_and_the_same_on_cpu_and_gpu(test_case, view)
             [width, center] = view{:};
-            first = smooth_frame(width, center, [60, 40], 50, 0, 'cpu');
-            test_case.verifyTrue(isequaln(first, smooth_frame(width, center, [60, 40], ...
+            first = smooth_map(width, center, [60, 40], 50, 0, 'cpu');
+            test_case.verifyTrue(isequaln(first, smooth_map(width, center, [60, 40], ...
                 50, 0, 'cpu')), 'the same twice');
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
-            on_gpu = smooth_frame(width, center, [60, 40], 50, 0, 'gpu');
+            on_gpu = smooth_map(width, center, [60, 40], 50, 0, 'gpu');
             test_case.verifyTrue(isequaln(on_gpu, first), 'CPU and GPU, to the bit');
         end
 
@@ -104,4 +111,9 @@ classdef test_smooth_depth < mandelbrot_test_case
             test_case.verifyLessThan(prctile(abs(excess), 90), 0.1, 'nearly every contour');
         end
     end
+end
+
+function values = smooth_map(varargin)
+% SMOOTH_MAP  GENERATE_FRAME's second output alone, its continuous depths, for any inputs.
+    [~, values] = generate_frame(varargin{:});
 end

@@ -27,7 +27,8 @@ classdef explorer_state < handle
 %   resolution        frame size [width height], pixels
 %   depth_levels      how far past the frame's shallowest escape to keep iterating,
 %                     iterations
-%   log_colour        logical; if true, depths are log(depth + 1), coloured on a log scale
+%   colour_mode       'smooth' (default), continuous depths, or 'layered', integer ones,
+%                     each a band; both log(depth + 1), on a log scale (FRAME_VALUES)
 %   computation_mode  'cpu' (default) or 'gpu'
 %   max_search_depth  hard cap on the search for the frame's shallowest escape, step
 %                     index, or empty (default) for GENERATE_FRAME's default
@@ -38,8 +39,9 @@ classdef explorer_state < handle
 %                     resolution
 %   app_mode          'explore' (default) or 'movie'
 %   What the window shows, written by SHOW_FRAME and EXPLORE_MOUSE_MOVE
-%   depth_map         the frame on screen: escape depths, iterations (or log(depth + 1)
-%                     if log_colour), NaN for the interior; empty before the first draw
+%   depth_map         the frame on screen: escape depths, log(depth + 1), continuous or
+%                     integer as colour_mode says (FRAME_VALUES), NaN for the interior;
+%                     empty before the first draw
 %   cmap              the colormap installed for the escapes, n-by-3 RGB
 %   zoom_rect         handle of the zoom rectangle, a rectangle object, explore mode
 %                     only; in movie mode the deleted handle of the last one, or empty
@@ -81,7 +83,7 @@ classdef explorer_state < handle
         width
         resolution
         depth_levels
-        log_colour
+        colour_mode = 'smooth'
         computation_mode = 'cpu'
         max_search_depth = []
         cmap_name = 'hot'

@@ -8,17 +8,18 @@ function show_frame(state, frame)
 %   values) are stretched over the whole colormap, each distinct escape depth has a row
 %   of its own, and every pixel takes the row DEPTH_TO_RGB gives it with the same
 %   colormap, as in a movie frame (B2.25). The frames MANDELBROT_GUI draws are
-%   continuous depths (SMOOTH_FRAME), which take COLOUR_SCALE's most rows, 4096, so
-%   their colours run without contours. cmap_name is 'hot' at launch, and
-%   MANDELBROT_GUI's colormap menu sets it. The NaN pixels, the interior of the set, are
-%   then painted black by a second, truecolor image laid over the first and opaque only on
-%   them (AlphaData); a frame with no escape is drawn all black. ESCAPE_COLORMAP never
-%   returns a row that is black, nor one that the screen's 8 bits draw black (B2.31), so
-%   the interior never shares its colour with an escape (B1.4). The overlay covers the
-%   same pixel positions as the frame and sets no axes property, so the axes' data units,
-%   which COMPLEX_AT_PIXEL relies on, stay as imagesc sets them. Everything is drawn in
-%   state's own axes and figure, whichever figure is current, so two windows each draw
-%   in their own (O2.2).
+%   log(depth + 1) in its colour mode (FRAME_VALUES): continuous depths in 'smooth'
+%   mode, which take COLOUR_SCALE's most rows, 4096, so their colours run without
+%   contours, or integer ones in 'layered' mode, a row, and a band, for each.
+%   cmap_name is 'hot' at launch, and MANDELBROT_GUI's colormap menu sets it. The NaN
+%   pixels, the interior of the set, are then painted black by a second, truecolor image
+%   laid over the first and opaque only on them (AlphaData); a frame with no escape is
+%   drawn all black. ESCAPE_COLORMAP never returns a row that is black, nor one that the
+%   screen's 8 bits draw black (B2.31), so the interior never shares its colour with an
+%   escape (B1.4). The overlay covers the same pixel positions as the frame and sets no
+%   axes property, so the axes' data units, which COMPLEX_AT_PIXEL relies on, stay as
+%   imagesc sets them. Everything is drawn in state's own axes and figure, whichever
+%   figure is current, so two windows each draw in their own (O2.2).
 %
 %   It stores frame in state.depth_map, in either mode, so that depth_map is always the
 %   frame on screen, in the colour mode it was drawn in. Every draw goes through here,
@@ -56,8 +57,8 @@ function show_frame(state, frame)
 %                        for none; width and resolution are read for it
 %            max_depth_box  read: the max-depth box, written by SHOW_MAX_DEPTH, or
 %                        empty for none; max_search_depth is read for it
-%   frame  escape depths, iterations (or log(depth + 1) if log_colour), NaN for the
-%          interior; the 2-D array generate_frame returns
+%   frame  escape depths, log(depth + 1) (FRAME_VALUES), or any other values to colour,
+%          NaN for the interior; a 2-D array
 % Output
 %   none
 %
