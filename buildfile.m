@@ -15,6 +15,8 @@ function plan = buildfile
 %   test   Every test class in tests/. Tests waiting on an open bug call the
 %          pending_bug method of MANDELBROT_TEST_CASE and are reported as Incomplete
 %          (filtered by assumption), not Failed.
+%          Results are also written to test-results/results.xml (JUnit), which CI
+%          reads to list failed tests on the run page.
 %
 % Inputs
 %   none
@@ -29,7 +31,7 @@ function plan = buildfile
     plan = buildplan();
     plan("check") = CodeIssuesTask(["*.m", "tests"]);
     plan("check").Description = "Code Analyzer over the root .m files and tests/";
-    plan("test") = TestTask("tests");
+    plan("test") = TestTask("tests", TestResults="test-results/results.xml");
     plan("test").Description = "Unit tests in tests/: compute core, explore callbacks, " ...
         + "GUI controls";
     plan.DefaultTasks = ["check", "test"];

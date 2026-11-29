@@ -9,3 +9,4 @@ codegen/
 !tools/golden_ref.mat
 .buildtool/
 screenshots/
+test-results/
