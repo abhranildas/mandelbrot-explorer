@@ -67,9 +67,14 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   is refused by the arguments block before any window opens. The screenshot button is
 %   pressed with a temporary current folder: its PNG must be the frame read back from
 %   the screen, numbered one past the highest already there, in a folder it makes. The
-%   three icon buttons, home, screenshot and Zoom Movie, must sit at the left end of the
-%   row, and Zoom Movie must look different pressed. The home button must go back to the
-%   whole set, from a deep text centre too, and be disabled in movie mode; the zoom menu
+%   home button must sit at the left end of the row, the screenshot and Zoom Movie
+%   buttons in the output group after the GPU checkbox, each a flat button whose border
+%   its holder clips (FLAT_BUTTON), and Zoom Movie must look different pressed. The
+%   panel must look as the header of MANDELBROT_GUI says: one font at a normal weight,
+%   dark flat fields with light text, grey captions above the controls, 24-pixel
+%   controls, and thin rules between the groups and along its top edge. The home button
+%   must go back to the whole set, from a deep text centre too, and be inactive, its
+%   icon dimmed, in movie mode; the zoom menu
 %   must set the zoom factor and the rectangle at once, with a launch fraction off its
 %   list added; a coordinate typed in a centre box in explore mode must recentre there,
 %   every digit kept at a deep view, a bad one be refused, and a key pressed pause the
@@ -77,12 +82,13 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   fails (B2.39). With a usable GPU the GPU checkbox must name it (GPU_SHORT_NAME), a
 %   name too long for it cut short with an ellipsis. The window must be exactly as wide
 %   as its frame, with no black bars, at every resolution entry in both modes, the row
-%   on one line from 1100x600 up and wrapping onto more below; pressed, Zoom Movie must
-%   show the movie controls just right of it, Make Movie over the movie-time box and
-%   its 's' label, and released, put every control back where it was. The max-depth
-%   box must show the automatic cap in grey while it is automatic, following each zoom,
-%   keep it automatic when that grey number is entered unchanged, and fix the same
-%   number typed, in black. A launch must start INSTALL_FFMPEG, a stand-in, only when
+%   on one line, 50 pixels tall, from 1100x600 up in both modes and wrapping onto more
+%   below; pressed, Zoom Movie must show the movie controls just right of it on its
+%   line, Make Movie and then the movie-time box with its 'Seconds' caption, and
+%   released, put every control back where it was. The max-depth box must show the
+%   automatic cap in grey while it is automatic, following each zoom, keep it automatic
+%   when that grey number is entered unchanged, and fix the same number typed, in the
+%   text colour. A launch must start INSTALL_FFMPEG, a stand-in, only when
 %   FIND_FFMPEG, another, finds no ffmpeg and install_ffmpeg is true, and say how it
 %   went in the window's title; start_gui launches with install_ffmpeg false. The scale
 %   bar (VERIFY_SCALE_BAR, checked with every layout) must stand for 1, 2 or 5 times a
@@ -95,20 +101,28 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %          TEST_WRITE_MOVIE, TEST_MOVIE_WAITBAR, TEST_SCREEN_WORK_AREA, MANDELBROT_TEST_CASE
 
     methods (Test)
-        function colour_buttons_set_log_colour_and_redraw(test_case)
-            % each button sets log_colour and redraws the frame in that mode (B2.6)
+        function colour_menu_sets_log_colour_and_redraws(test_case)
+            % each entry of the colour-scale menu, Bright or Smooth, sets log_colour and
+            % redraws the frame in that mode (B2.6); an entry off the menu is refused.
+            % It replaced a bordered group of two radio buttons.
             [fig, state] = start_gui(test_case);
-            group = findall(fig, 'Type', 'uibuttongroup', 'Title', 'Colours');
-            test_case.assertSize(group, [1, 1], 'no Colours button group');
-            test_case.verifyEqual(group.SelectedObject.String, 'bright', ...
-                'bright is selected at launch');
+            test_case.verifyEmpty(findall(fig, 'Type', 'uibuttongroup'), 'no button group');
+            test_case.verifyEmpty(findall(fig, 'Style', 'radiobutton'), 'no radio button');
+            menu = find_control(fig, 'set_color_mode');
+            test_case.verifyEqual(menu.Style, 'popupmenu', 'a menu');
+            test_case.verifyEqual(cellstr(menu.String)', {'Bright', 'Smooth'}, 'its entries');
+            test_case.verifyEqual(menu.Value, 1, 'Bright is selected at launch');
             test_case.verifyEqual(double(state.log_colour), 1, 'log_colour at launch');
-            for choice = {'smooth', 0; 'bright', 1; 'smooth', 0}'
-                select_button(fig, group, choice{1});
+            for choice = {'Smooth', 0; 'Bright', 1; 'Smooth', 0}'
+                choose_colour_scale(fig, choice{1});
                 test_case.verifyEqual(double(state.log_colour), choice{2}, ...
-                    sprintf('log_colour after selecting %s', choice{1}));
+                    sprintf('log_colour after choosing %s', choice{1}));
                 verify_drawn_frame(test_case, fig, choice{1});
             end
+            menu.Value = 3;
+            fire(test_case, fig, menu, 'mandelbrot_gui:invalid_colour_mode');
+            test_case.verifyEqual(menu.Value, 2, 'the menu reverted to Smooth');
+            test_case.verifyEqual(double(state.log_colour), 0, 'log_colour kept');
         end
 
         function movie_centre_defaults_to_view_and_refuses_bad_input(test_case)
@@ -150,31 +164,90 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(state.x_center, deep_part, 'x_center keeps every digit');
         end
 
-        function colour_buttons_sit_inside_their_group(test_case)
-            % both buttons visible, inside the group's inner area, not overlapping (B2.13)
-            fig = start_gui(test_case);
-            group = findall(fig, 'Type', 'uibuttongroup', 'Title', 'Colours');
-            group.Units = 'pixels';
-            inner = group.InnerPosition;  % figure pixels
-            buttons = findall(group, 'Style', 'radiobutton');
-            test_case.assertNumElements(buttons, 2);
-            others = findall(fig, '-property', 'Style', 'Visible', 'on');
-            others = others(~strcmp(get(others, 'Style'), 'radiobutton'));
-            for k = 1:2
-                box = getpixelposition(buttons(k), true);
-                label = buttons(k).String;
-                test_case.verifyEqual(char(buttons(k).Visible), 'on', [label, ': visible']);
-                test_case.verifyGreaterThanOrEqual(box(1:2), inner(1:2), [label, ': left, bottom']);
-                test_case.verifyLessThanOrEqual(box(1:2) + box(3:4), inner(1:2) + inner(3:4), ...
-                    [label, ': right, top']);
-                for other = others'
-                    test_case.verifyEqual(rectint(box, getpixelposition(other, true)), 0, ...
-                        sprintf('%s overlaps the %s "%s"', label, other.Style, ...
-                        strjoin(cellstr(other.String), '|')));
+        function panel_is_dark_flat_and_in_one_font(test_case)
+            % The panel's look (MANDELBROT_GUI's header, Layout and look), in both modes:
+            % the figure the panel's charcoal; every control in one font at a normal
+            % weight; every edit box and menu a dark field, 24 pixels tall, with light
+            % text, or the automatic grey; each caption small and grey, on the panel,
+            % sitting on the control it names; each button flat, inside a borderless
+            % holder of the panel's colour 2 pixels smaller on every side, which clips its
+            % border away (FLAT_BUTTON); a top rule along the row's top edge, as wide as
+            % the figure; and each rule shown between two groups, in the middle of the
+            % gap between them on their line.
+            [fig, state] = start_gui(test_case);
+            theme = panel_theme();
+            test_case.verifyEqual(fig.Color, theme.panel, 'the figure: charcoal');
+            for app_mode = {'Explore', 'Movie'}
+                switch_mode(fig, app_mode{1});
+                drawnow
+                label = app_mode{1};
+                controls = findall(fig, 'Type', 'uicontrol', 'Visible', 'on');
+                test_case.verifyNumElements(unique(get(controls, 'FontName')), 1, ...
+                    [label, ': one font']);
+                test_case.verifyEqual(unique(cellstr(char(get(controls, 'FontWeight')))), ...
+                    {'normal'}, [label, ': a normal weight']);
+                fields = controls(ismember(get(controls, 'Style'), {'edit', 'popupmenu'}));
+                for field = fields'
+                    name = control_name(field);
+                    test_case.verifyEqual(field.BackgroundColor, theme.field, ...
+                        [label, ': a dark field, the ', name]);
+                    test_case.verifyTrue(isequal(field.ForegroundColor, theme.text) || ...
+                        isequal(field.ForegroundColor, theme.automatic), ...
+                        [label, ': light text, the ', name]);
+                    test_case.verifyEqual(field.Position(4), 24, [label, ': 24 tall, the ', ...
+                        name]);
+                end
+                captions = controls(strcmp(get(controls, 'Style'), 'text') & ...
+                    cell2mat(get(controls, 'FontSize')) == 8);
+                test_case.verifyGreaterThanOrEqual(numel(captions), 6, [label, ': captions']);
+                tops = cell2mat(arrayfun(@(h) h.Position(1:2) + [0, h.Position(4)], ...
+                    fields, 'UniformOutput', false));
+                for caption = captions'
+                    name = control_name(caption);
+                    test_case.verifyEqual(caption.ForegroundColor, theme.caption, ...
+                        [label, ': a grey caption, the ', name]);
+                    test_case.verifyTrue(ismember(caption.Position(1:2), tops, 'rows'), ...
+                        [label, ': on the control it names, the ', name]);
+                end
+                buttons = controls(ismember(get(controls, 'Style'), ...
+                    {'pushbutton', 'togglebutton'}));
+                test_case.verifyNumElements(buttons, 3 + strcmp(label, 'Movie'), ...
+                    [label, ': the buttons']);
+                for button = buttons'
+                    holder = button.Parent;
+                    name = control_name(button);
+                    test_case.verifyClass(holder, 'matlab.ui.container.Panel', ...
+                        [label, ': in a holder, the ', name]);
+                    test_case.verifyEqual(char(holder.BorderType), 'none', ...
+                        [label, ': a borderless holder, the ', name]);
+                    test_case.verifyEqual(button.Position, [-1, -1, holder.Position(3:4) + ...
+                        4], [label, ': its border clipped, the ', name]);
+                end
+                window = getpixelposition(fig);
+                frame = getpixelposition(state.frame_axes);
+                top_rule = findall(fig, 'Tag', 'panel_top_rule');
+                test_case.verifyEqual(getpixelposition(top_rule), ...
+                    [1, frame(2) - 1, window(3), 1], 'AbsTol', 1e-6, ...
+                    [label, ': the top rule along the row''s top edge']);
+                placed = [controls(arrayfun(@(h) h.Parent == fig, controls)); ...
+                    unique([buttons.Parent])'];
+                boxes = cell2mat(arrayfun(@(h) getpixelposition(h, true), placed, ...
+                    'UniformOutput', false));
+                rules = findall(fig, 'Tag', 'panel_group_rule', 'Visible', 'on');
+                test_case.verifyNotEmpty(rules, [label, ': rules between the groups']);
+                for rule = rules'
+                    box = getpixelposition(rule);
+                    level = boxes(:, 2) < box(2) + box(4) & boxes(:, 2) + boxes(:, 4) > box(2);
+                    before = box(1) - (boxes(level, 1) + boxes(level, 3) - 1);
+                    after = boxes(level, 1) - box(1);
+                    test_case.verifyEqual(min(before(before > 0)), 7, ...
+                        sprintf('%s: a group ends 7 left of the rule at %g', label, box(1)));
+                    test_case.verifyEqual(min(after(after > 0)), 7, ...
+                        sprintf('%s: a group starts 7 right of the rule at %g', label, box(1)));
                 end
             end
-            test_case.verifyEqual(rectint(getpixelposition(buttons(1), true), ...
-                getpixelposition(buttons(2), true)), 0, 'the two buttons overlap');
+            switch_mode(fig, 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
         end
 
         function colormap_menu_sets_escape_colours(test_case)
@@ -264,17 +337,21 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % Automatic, the box shows the cap the view uses, DEFAULT_SEARCH_DEPTH of its
             % width, in grey, with a tooltip saying it is automatic, and follows each
             % zoom; the grey number entered unchanged keeps it automatic, without a
-            % redraw, and the same number typed fixes it, in black; a cleared box is
-            % automatic again, in grey. The grey keeps a 4.5:1 contrast with the box.
+            % redraw, and the same number typed fixes it, in the text colour; a cleared
+            % box is automatic again, in grey. The grey keeps a 4.5:1 contrast with the
+            % box, and is dimmer than the text colour.
             [fig, state] = start_gui(test_case, 'width', 1e-11, 'resolution', [300, 200]);
             box = find_control(fig, 'enter_max_depth');
-            grey = @() all(box.ForegroundColor > 0.3 & box.ForegroundColor < 0.6);
+            theme = panel_theme();
+            grey = @() isequal(box.ForegroundColor, theme.automatic);
             test_case.verifyEqual(box.String, '11000', 'launch: the cap at width 1e-11');
             test_case.verifyTrue(grey(), 'launch: in grey');
             test_case.verifySubstring(char(box.TooltipString), 'automatic', 'launch: tooltip');
             test_case.verifySubstring(char(box.TooltipString), 'zoom in', 'launch: tooltip');
             test_case.verifyGreaterThanOrEqual(contrast_ratio(box.ForegroundColor, ...
                 box.BackgroundColor), 4.5, 'the grey is readable');
+            test_case.verifyLessThan(relative_luminance(theme.automatic), ...
+                relative_luminance(theme.text), 'the grey is dimmer than the text');
             check_click_zooms(test_case, fig, 'automatic cap');
             test_case.verifyEqual(box.String, '12000', 'a click: the cap at width 1e-12');
             test_case.verifyTrue(grey(), 'a click: still grey');
@@ -287,10 +364,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyTrue(all(isgraphics(images)) && isequaln(state.depth_map, ...
                 drawn), 'the grey number entered: no redraw');
             press_key(box, '2');
-            test_case.verifyEqual(box.ForegroundColor, [0, 0, 0], 'typing: black');
+            test_case.verifyEqual(box.ForegroundColor, theme.text, 'typing: the text colour');
             enter_text(test_case, box, '12000', '');  % the same number, typed
             test_case.verifyEqual(state.max_search_depth, 12000, 'the number typed: fixed');
-            test_case.verifyEqual(box.ForegroundColor, [0, 0, 0], 'fixed: black');
+            test_case.verifyEqual(box.ForegroundColor, theme.text, 'fixed: the text colour');
             test_case.verifySubstring(char(box.TooltipString), 'fixed', 'fixed: tooltip');
             check_click_zooms(test_case, fig, 'fixed cap');
             test_case.verifyEqual(box.String, '12000', 'fixed: a click leaves it');
@@ -444,32 +521,30 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function movie_boxes_are_labelled_and_explained(test_case)
-            % In Movie mode the movie-time box sits under Make Movie, and its unit, a
-            % small 's' label, just right of it, on the same line ('Seconds:' to its
-            % left is gone); and each box, Make Movie, the colour-levels and
-            % max-depth boxes, both colour buttons and the two icon buttons have a
+            % In Movie mode the movie-time box sits just right of Make Movie, on its
+            % line, with its caption 'Seconds' on it, left-aligned (the 's' label and the
+            % 'Seconds:' label before it are gone); and each box, Make Movie, the
+            % colour-levels and max-depth boxes, every menu and the icon buttons have a
             % tooltip saying what they set or do (B2.34); Make Movie's gives the movie's
-            % range in movie mode.
+            % range in movie mode, and the colour-scale menu's says what each entry is.
             fig = start_gui(test_case);
             switch_mode(fig, 'Movie');
             drawnow
             labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
             test_case.verifyEmpty(labelled('Seconds:'), 'no "Seconds:" label');
-            label = labelled('s');
-            test_case.assertSize(label, [1, 1], 'one "s" label');
+            test_case.verifyEmpty(labelled('s'), 'no "s" label');
+            label = labelled('Seconds');
+            test_case.assertSize(label, [1, 1], 'one "Seconds" caption');
             box = find_control(fig, 'set_movie_time');
-            test_case.verifyEqual(char(label.Visible), 'on', '"s" shown');
-            test_case.verifyEqual(label.Position(2), box.Position(2), '"s" on its box''s line');
-            beside = label.Position(1) - box.Position(1) - box.Position(3);
-            test_case.verifyGreaterThanOrEqual(beside, 0, '"s" right of its box');
-            test_case.verifyLessThanOrEqual(beside, 8, '"s" just right of its box');
-            button = find_control(fig, 'make_movie_callback');
-            test_case.verifyGreaterThan(button.Position(2), box.Position(2), ...
-                'Make Movie above the box');
-            test_case.verifyEqual(button.Position(1), box.Position(1), ...
-                'Make Movie and the box left-aligned');
-            test_case.verifyEqual(button.Position(1) + button.Position(3), ...
-                label.Position(1) + label.Position(3), 'Make Movie as wide as the box and "s"');
+            test_case.verifyEqual(char(label.Visible), 'on', '"Seconds" shown');
+            test_case.verifyEqual(label.Position(1:2), box.Position(1:2) + ...
+                [0, box.Position(4)], '"Seconds" on its box, left-aligned');
+            button = getpixelposition(find_control(fig, 'make_movie_callback').Parent);
+            beside = box.Position(1) - (button(1) + button(3));
+            test_case.verifyGreaterThanOrEqual(beside, 0, 'the box right of Make Movie');
+            test_case.verifyLessThanOrEqual(beside, 8, 'the box just right of Make Movie');
+            test_case.verifyEqual(button(2) + button(4) / 2, ...
+                box.Position(2) + box.Position(4) / 2, 'Make Movie on the box''s line');
             % what each tooltip must mention
             expected = {'set_movie_time', {'length in seconds', '30 frames per second', ...
                 '0.05 s', 'empty for automatic', '1 s per decade'};
@@ -478,7 +553,11 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'save_screenshot', {'Save screenshot'};
                 'set_app_mode', {'Zoom movie'};
                 'enter_color_levels', {'shallowest escape', 'positive integer'};
-                'enter_max_depth', {'Hard cap'}};
+                'enter_max_depth', {'Hard cap'};
+                'set_color_mode', {'Bright: a log colour scale', ...
+                'Smooth: a linear colour scale'};
+                'set_color_map', {'Colormap'};
+                'set_resolution', {'Frame size', 'resized by hand'}};
             for row = expected'
                 [callback_name, phrases] = row{:};
                 tip = char(find_control(fig, callback_name).TooltipString);
@@ -486,15 +565,6 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                     test_case.verifySubstring(tip, phrase{1}, ...
                         sprintf('%s: tooltip "%s"', callback_name, tip));
                 end
-            end
-            buttons = {'bright', 'Log colour scale'; 'smooth', 'Linear colour scale'};
-            for row = buttons'
-                [text, phrase] = row{:};
-                button = findall(fig, 'Type', 'uicontrol', 'Style', 'radiobutton', ...
-                    'String', text);
-                test_case.assertSize(button, [1, 1], sprintf('one "%s" button', text));
-                test_case.verifySubstring(char(button.TooltipString), phrase, ...
-                    sprintf('"%s": tooltip', text));
             end
             switch_mode(fig, 'Explore');
             drawnow  % the boxes turn back into text later, in Java; let that finish
@@ -629,10 +699,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             view_frame = drawn_frame(test_case, fig);
 
             switch_mode(fig, 'Movie');
-            colours = findall(fig, 'Type', 'uibuttongroup', 'Title', 'Colours');
-            for step = {'Movie', 'smooth', 'bright'}
+            for step = {'Movie', 'Smooth', 'Bright'}
                 if ~strcmp(step{1}, 'Movie')
-                    select_button(fig, colours, step{1});  % a redraw in movie mode
+                    choose_colour_scale(fig, step{1});  % a redraw in movie mode
                 end
                 label = ['Movie, after ', step{1}];
                 test_case.verifyEmpty(fig.WindowButtonDownFcn, [label, ': button-down callback']);
@@ -680,11 +749,10 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % depth_map (S3.6), must each show the frame of the state's view.
             [fig, state] = start_gui(test_case);
             before = whole_window(test_case, fig);
-            colours = findall(fig, 'Type', 'uibuttongroup', 'Title', 'Colours');
             verify_fails_in_generate_frame(test_case, ...
-                @() select_button(fig, colours, 'smooth'), 'the smooth button');
-            test_case.verifyEqual(colours.SelectedObject.String, 'bright', ...
-                'the Colours button after a failed redraw');
+                @() choose_colour_scale(fig, 'Smooth'), 'the colour-scale menu');
+            test_case.verifyEqual(find_control(fig, 'set_color_mode').Value, 1, ...
+                'the colour-scale menu on Bright after a failed redraw');
             test_case.verifyEqual(whole_window(test_case, fig), before, ...
                 'the window after a failed Colours redraw');
 
@@ -951,17 +1019,17 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             readouts = ismember(controls, [state.show_x_center, state.show_y_center]);
             at_launch = control_states(controls, readouts);
             labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
-            movie_only = [labelled('Center:'), labelled('s'), ...
+            movie_only = [labelled('Center'), labelled('Seconds'), ...
                 find_control(fig, 'make_movie_callback'), find_control(fig, 'set_movie_time')];
-            position_label = labelled('Position:');
+            position_label = labelled('Position');
             test_case.assertSize(movie_only, [1, 4], 'the four movie-only controls');
-            test_case.assertSize(position_label, [1, 1], 'one "Position:" label');
+            test_case.assertSize(position_label, [1, 1], 'one "Position" caption');
             visible = @(controls) arrayfun(@(h) char(h.Visible), controls, 'UniformOutput', false);
             tooltips = @() {char(state.show_x_center.TooltipString), ...
                 char(state.show_y_center.TooltipString)};
             test_case.verifyEqual(visible(movie_only), repmat({'off'}, 1, 4), ...
                 'launch: the movie-only controls hidden');
-            test_case.verifyEqual(char(position_label.Visible), 'on', 'launch: "Position:" shown');
+            test_case.verifyEqual(char(position_label.Visible), 'on', 'launch: "Position" shown');
             hint = 'Type a coordinate and press Enter to go there';
             test_case.verifyTrue(all(cellfun(@(tip) endsWith(tip, hint), tooltips())), ...
                 'launch: the readouts'' tooltips say a coordinate can be typed');
@@ -970,7 +1038,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             in_movie = control_states(controls, readouts);
             test_case.verifyEqual(visible(movie_only), repmat({'on'}, 1, 4), ...
                 'Movie: the movie-only controls shown');
-            test_case.verifyEqual(char(position_label.Visible), 'off', 'Movie: "Position:" hidden');
+            test_case.verifyEqual(char(position_label.Visible), 'off', 'Movie: "Position" hidden');
             test_case.verifyEqual({state.show_x_center.Style, state.show_y_center.Style}, ...
                 {'edit', 'edit'}, 'Movie: the centre boxes are editable');
             test_case.verifyTrue(all(cellfun(@(tip) contains(tip, 'movie''s centre'), ...
@@ -1083,7 +1151,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % At launch, and at the smallest and the largest resolution entries, in both
             % modes: every visible label, button and box is at least as big as its text,
             % and every menu as its widest entry and its arrow (B2.32), no two visible
-            % controls overlap, the Colours group included, and none covers the frame,
+            % controls overlap, the flat buttons' holders and the rules included, and
+            % none covers the frame,
             % which sits above the row (B2.27).
             fig = start_gui(test_case);
             menu = find_control(fig, 'set_resolution');
@@ -1194,9 +1263,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function labels_name_their_settings_without_set(test_case)
-            % Each label names what its control sets, without a 'Set ' in front of it,
-            % in both modes: 'Resolution:', 'Colormap:', 'Color Levels:', 'Max Depth:',
-            % and 'Position:' in explore mode or 'Center:' in movie mode.
+            % Each caption names what its control sets, without a 'Set ' in front of it,
+            % in both modes: 'Colormap', 'Colours', 'Levels', 'Max depth', 'Resolution',
+            % and 'Position' in explore mode or 'Center' in movie mode.
             fig = start_gui(test_case);
             texts = findall(fig, 'Type', 'uicontrol', 'Style', 'text');
             for text = cellstr(get(texts, 'String'))'
@@ -1204,12 +1273,12 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                     sprintf('the label "%s" starts with "Set"', text{1}));
             end
             % {mode, the label shown above the real-part box, the one hidden}
-            shown = {'Explore', 'Position:', 'Center:'; 'Movie', 'Center:', 'Position:'};
+            shown = {'Explore', 'Position', 'Center'; 'Movie', 'Center', 'Position'};
             for row = shown'
                 [app_mode, centre_label, hidden] = row{:};
                 switch_mode(fig, app_mode);
                 drawnow
-                for text = {'Resolution:', 'Colormap:', 'Color Levels:', 'Max Depth:', ...
+                for text = {'Colormap', 'Colours', 'Levels', 'Max depth', 'Resolution', ...
                         centre_label}
                     label = findall(fig, 'Type', 'uicontrol', 'Style', 'text', ...
                         'String', text{1});
@@ -1226,12 +1295,12 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function zoom_movie_button_switches_modes_both_ways(test_case)
-            % One toggle button with a movie-camera icon, tooltip 'Zoom movie', at the
-            % left end of the row, just right of the screenshot button, in place of the
-            % Explore / Movie radio buttons: released at launch, in explore mode; pressed,
-            % drawn white on blue, movie mode, with the movie controls and 'Make Movie'
-            % shown and no click callback; released again, explore mode as at launch,
-            % drawn as at launch; and again, both ways.
+            % One toggle button with a movie-camera icon, tooltip 'Zoom movie', in the
+            % output group after the GPU checkbox, just right of the screenshot button,
+            % in place of the Explore / Movie radio buttons: released at launch, in
+            % explore mode; pressed, drawn white on the accent blue, movie mode, with the
+            % movie controls and 'Make Movie' shown and no click callback; released
+            % again, explore mode as at launch, drawn as at launch; and again, both ways.
             [fig, state] = start_gui(test_case);
             toggle = find_control(fig, 'set_app_mode');
             test_case.verifyEqual(toggle.Style, 'togglebutton', 'a toggle button');
@@ -1241,18 +1310,17 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(toggle.Value, 0, 'released at launch');
             released = {toggle.CData, toggle.BackgroundColor};
             test_case.verifyEqual(state.app_mode, 'explore', 'explore mode at launch');
-            groups = findall(fig, 'Type', 'uibuttongroup');
-            test_case.verifyEqual({groups.Title}, {'Colours'}, 'no Explore / Movie group');
-            test_case.verifyEmpty(findall(fig, 'Style', 'radiobutton', 'String', 'Explore'), ...
-                'no Explore button');
-            test_case.verifyEmpty(findall(fig, 'Style', 'radiobutton', 'String', 'Movie'), ...
-                'no Movie button');
-            colours = getpixelposition(groups(1));
-            test_case.verifyLessThan(toggle.Position(1) + toggle.Position(3), colours(1), ...
-                'left of the Colours group, at the left end of the row');
-            camera = find_control(fig, 'save_screenshot');
-            test_case.verifyLessThan(camera.Position(1) + camera.Position(3), ...
-                toggle.Position(1), 'the screenshot button just left of it');
+            test_case.verifyEmpty(findall(fig, 'Style', 'radiobutton'), ...
+                'no Explore or Movie button');
+            seen = getpixelposition(toggle.Parent);  % its holder, the button as seen
+            gpu = getpixelposition(find_control(fig, 'set_gpu_mode'));
+            test_case.verifyGreaterThan(seen(1), gpu(1) + gpu(3), 'right of the GPU checkbox');
+            camera = getpixelposition(find_control(fig, 'save_screenshot').Parent);
+            beside = seen(1) - (camera(1) + camera(3));
+            test_case.verifyGreaterThanOrEqual(beside, 0, 'right of the screenshot button');
+            test_case.verifyLessThanOrEqual(beside, 8, 'just right of it');
+            test_case.verifyGreaterThan(camera(1), gpu(1) + gpu(3), ...
+                'the screenshot button right of the GPU checkbox');
             make_movie = find_control(fig, 'make_movie_callback');
             test_case.verifyEqual(make_movie.String, 'Make Movie', 'Make Movie''s label');
             test_case.verifyEmpty(findall(fig, 'Type', 'uicontrol', 'String', 'GO!'), ...
@@ -1412,8 +1480,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(str2double(state_a.show_x_center.String), ...
                 real(state_a.location), 'AbsTol', state_a.width / 1000, ...
                 'window A: its readout follows its pointer');
-            select_button(fig_a, findall(fig_a, 'Type', 'uibuttongroup', 'Title', 'Colours'), ...
-                'smooth');
+            choose_colour_scale(fig_a, 'Smooth');
             menu = find_control(fig_a, 'set_color_map');
             menu.Value = find(strcmp(menu.String, 'Jet'));
             set(groot, 'CurrentFigure', fig_b);
@@ -1436,23 +1503,27 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'window B: its own click moved its centre');
         end
 
-        function colour_buttons_stay_inside_their_group_once_drawn(test_case)
-            % Drawing the window shrinks the Colours group's inner area from 43 pixels
-            % tall to 39, under its title; every button of both groups must still lie
-            % inside its group's inner area then (B2.36). Most tests measure a window
-            % never drawn.
+        function flat_buttons_stay_clipped_once_drawn(test_case)
+            % Once the window is drawn, and in both modes, every button must still reach
+            % 2 pixels past its holder on every side, so the holder clips its border
+            % away (FLAT_BUTTON), and the holder must be its whole size, as laid out.
+            % Most tests measure a window never drawn; the Colours group they replaced
+            % shrank once drawn (B2.36).
             fig = start_gui(test_case);
             fig.Visible = 'on';
             drawnow
-            for group = findall(fig, 'Type', 'uibuttongroup')'
-                inner = group.InnerPosition;  % figure pixels
-                for button = findall(group, 'Style', 'radiobutton')'
+            for app_mode = {'Movie', 'Explore'}
+                switch_mode(fig, app_mode{1});
+                drawnow
+                buttons = findall(fig, 'Type', 'uicontrol', 'Visible', 'on');
+                buttons = buttons(ismember(get(buttons, 'Style'), {'pushbutton', 'togglebutton'}));
+                test_case.verifyNotEmpty(buttons, 'buttons on screen');
+                for button = buttons'
+                    seen = getpixelposition(button.Parent, true);
                     box = getpixelposition(button, true);
-                    test_case.verifyGreaterThanOrEqual(box(1:2), inner(1:2), ...
-                        sprintf('%s inside its group, drawn', button.String));
-                    test_case.verifyLessThanOrEqual(box(1:2) + box(3:4), ...
-                        inner(1:2) + inner(3:4), ...
-                        sprintf('%s inside its group, drawn', button.String));
+                    name = sprintf('%s: %s', app_mode{1}, control_name(button));
+                    test_case.verifyEqual(box, seen + [-2, -2, 4, 4], ...
+                        [name, ', drawn: 2 pixels past its holder on every side']);
                 end
             end
         end
@@ -1573,8 +1644,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 box = find_control(fig, row{1});
                 test_case.verifyEqual(box.String, row{2}, row{1});
             end
-            colours = findall(fig, 'Type', 'uibuttongroup', 'Title', 'Colours');
-            test_case.verifyEqual(colours.SelectedObject.String, 'smooth', 'Colours');
+            test_case.verifyEqual(find_control(fig, 'set_color_mode').Value, 2, 'Smooth');
             test_case.verifyEqual(find_control(fig, 'set_app_mode').Value, 0, ...
                 'Zoom Movie released');
             gpu_box = find_control(fig, 'set_gpu_mode');
@@ -1674,7 +1744,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function zoom_menu_sets_the_zoom_factor(test_case)
-            % The zoom menu, labelled 'Zoom x:' with a multiplication sign, offers 2, 4,
+            % The zoom menu, captioned 'Zoom x' with a multiplication sign, offers 2, 4,
             % 10 and 100, with 10 selected at launch, the default zoom_rect_frac of 0.1.
             % An entry sets zoom_rect_frac to 1 / it, and the rectangle's size, at once,
             % at the pointer, without recomputing the frame, and a click then zooms by it.
@@ -1686,8 +1756,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(menu.String{menu.Value}, '10', '10 selected at launch');
             test_case.verifyNotEmpty(menu.TooltipString, 'a tooltip');
             label = findall(fig, 'Type', 'uicontrol', 'Style', 'text', ...
-                'String', ['Zoom ', char(215), ':']);
-            test_case.verifySize(label, [1, 1], 'one ''Zoom x:'' label');
+                'String', ['Zoom ', char(215)]);
+            test_case.verifySize(label, [1, 1], 'one ''Zoom x'' caption');
             move_pointer(fig, [0.4, 0.5]);
             images = findall(fig, 'Type', 'image');
             for entry = {'4', 0.25; '100', 0.01; '2', 0.5}'
@@ -1803,10 +1873,11 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
         function home_button_goes_back_to_the_whole_set(test_case)
             % A button with a house icon, tooltip 'Whole set', at the left end of the row,
-            % left of the screenshot button, goes back to the default launch view, the
-            % centre a double, from a deep view whose centre is text and from a clicked
-            % one, and redraws; a compute that fails leaves the window as it was (B2.39).
-            % It is disabled in movie mode.
+            % 6 pixels in, goes back to the default launch view, the centre a double, from
+            % a deep view whose centre is text and from a clicked one, and redraws; a
+            % compute that fails leaves the window as it was (B2.39). In movie mode it is
+            % inactive, so a press does nothing, and its icon dimmed; back in explore
+            % mode it works, its icon as at launch.
             [fig, state] = start_gui(test_case, 'resolution', [120, 80], 'width', 1e-20, ...
                 'center', deep_center());
             test_case.assertClass(state.center, 'string', 'a deep launch keeps its text');
@@ -1814,9 +1885,14 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(home.String, '', 'an icon, no text');
             test_case.verifySize(home.CData, [28, 28, 3], 'a 28-pixel RGB icon');
             test_case.verifyEqual(char(home.TooltipString), 'Whole set', 'its tooltip');
-            camera = find_control(fig, 'save_screenshot');
-            test_case.verifyLessThan(home.Position(1) + home.Position(3), camera.Position(1), ...
-                'left of the screenshot button');
+            seen = getpixelposition(home.Parent);  % its holder, the button as seen
+            test_case.verifyEqual(seen(1), 7, 'at the left end of the row, 6 pixels in');
+            others = findall(fig, 'Type', 'uicontrol', 'Visible', 'on');
+            others = others(arrayfun(@(h) h.Parent == fig && h.Position(2) < seen(2) + ...
+                seen(4) && h.Position(2) + h.Position(4) > seen(2), others));
+            test_case.verifyTrue(all(arrayfun(@(h) h.Position(1) > seen(1), others)), ...
+                'the leftmost control on its line');
+            icon = home.CData;
             defaults = launch_defaults();
             fire(test_case, fig, home, '');
             test_case.verifyEqual(state.center, defaults.center, 'the whole set''s centre');
@@ -1836,10 +1912,14 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             verify_drawn_frame(test_case, fig, 'home from a clicked view');
 
             switch_mode(fig, 'Movie');
-            test_case.verifyEqual(char(home.Enable), 'off', 'disabled in movie mode');
+            test_case.verifyEqual(char(home.Enable), 'inactive', 'inactive in movie mode');
+            theme = panel_theme();
+            test_case.verifyLessThan(max(home.CData, [], 'all'), max(theme.icon), ...
+                'its icon dimmed in movie mode');
             switch_mode(fig, 'Explore');
             drawnow  % the boxes turn back into readouts later, in Java; let that finish
             test_case.verifyEqual(char(home.Enable), 'on', 'enabled in explore mode');
+            test_case.verifyEqual(home.CData, icon, 'its icon as at launch');
         end
 
         function gpu_checkbox_names_the_gpu(test_case)
@@ -1890,7 +1970,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             % The window is exactly as wide as the frame it shows, with no black beside
             % it, in both modes: at 1100x600, the default, 1280x720 and 1920x1080 (shown
             % scaled down where the screen cannot hold it, the window then as wide as the
-            % frame shown) the row is one line, 56 pixels tall; at 858x480, 480x360 and
+            % frame shown) the row is one line, 50 pixels tall; at 858x480, 480x360 and
             % 352x240 one line cannot hold it, and it wraps onto more. Every control
             % lies on the figure, none overlaps another or the frame, and the scale bar
             % shows its distance (VERIFY_ROW_LAYOUT).
@@ -1914,9 +1994,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                         [label, ': the frame at the window''s left edge']);
                     row = control_row(fig);
                     if state.resolution(1) >= 1100
-                        test_case.verifyEqual(row(2), 56, [label, ': one line']);
+                        test_case.verifyEqual(row(2), 50, [label, ': one line']);
                     else
-                        test_case.verifyGreaterThan(row(2), 56, [label, ': wrapped']);
+                        test_case.verifyGreaterThan(row(2), 50, [label, ': wrapped']);
                     end
                     test_case.verifyEqual(window(4), shown(4) + row(2), 'AbsTol', 1e-6, ...
                         [label, ': the frame directly above the row']);
@@ -1928,55 +2008,62 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function movie_controls_sit_next_to_the_movie_button(test_case)
-            % Pressed, the Zoom Movie button shows Make Movie, the movie-time box and its
-            % 's' label just right of it, on its line, with the centre boxes right
-            % after them, and hides the zoom menu; released, every control, the Colours
-            % group and the scale bar are back where they were at launch.
+            % Pressed, the Zoom Movie button shows Make Movie, then the movie-time box and
+            % its 'Seconds' caption, just right of it, on its line, at the default
+            % 1100x600 and on a narrow frame, 480x360, whose row wraps, and hides the zoom
+            % menu; released, every control, holder, rule and the scale bar are back
+            % where they were before.
             [fig, state] = start_gui(test_case);
             graphics = [findall(fig, 'Type', 'uicontrol'); ...
-                findall(fig, 'Type', 'uibuttongroup'); state.scale_bar];
-            where = @() arrayfun(@(h) getpixelposition(h, true), graphics, ...
-                'UniformOutput', false);
-            at_launch = where();
+                findall(fig, 'Type', 'uipanel'); state.scale_bar];
+            where = @() [arrayfun(@(h) getpixelposition(h, true), graphics, ...
+                'UniformOutput', false), get(graphics, 'Visible')];
             toggle = find_control(fig, 'set_app_mode');
             zoom_menu = find_control(fig, 'set_zoom_factor');
-            movie_controls = [find_control(fig, 'make_movie_callback'), ...
-                findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', 's'), ...
+            make_movie = find_control(fig, 'make_movie_callback');
+            movie_controls = [make_movie.Parent, ...
+                findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', 'Seconds'), ...
                 find_control(fig, 'set_movie_time')];
             test_case.assertSize(movie_controls, [1, 3], 'the three movie controls');
-            for round = 1:2
-                label = sprintf('press %d', round);
-                switch_mode(fig, 'Movie');
-                drawnow
-                boxes = cell2mat(arrayfun(@(h) h.Position, movie_controls', ...
-                    'UniformOutput', false));
-                button_right = toggle.Position(1) + toggle.Position(3);
-                beside = min(boxes(:, 1)) - button_right;
-                test_case.verifyGreaterThanOrEqual(beside, 0, [label, ': right of the button']);
-                test_case.verifyLessThanOrEqual(beside, 8, [label, ': just right of it']);
-                test_case.verifyGreaterThanOrEqual(min(boxes(:, 2)), toggle.Position(2) - 1e-6, ...
-                    [label, ': on its line']);
-                test_case.verifyLessThan(max(boxes(:, 2) + boxes(:, 4)), ...
-                    toggle.Position(2) + 56, [label, ': on its line']);
-                after = state.show_x_center.Position(1) - max(boxes(:, 1) + boxes(:, 3));
-                test_case.verifyGreaterThanOrEqual(after, 0, [label, ': then the centre']);
-                test_case.verifyLessThanOrEqual(after, 8, [label, ': just after them']);
-                test_case.verifyEqual(char(zoom_menu.Visible), 'off', ...
-                    [label, ': the zoom menu hidden']);
-                verify_row_layout(test_case, fig, label);
+            menu = find_control(fig, 'set_resolution');
+            for entry = {'1100x600', '480x360'}
+                menu.Value = find(strcmp(menu.String, entry{1}));
+                fire(test_case, fig, menu, '');
+                before = where();
+                for round = 1:2
+                    label = sprintf('%s, press %d', entry{1}, round);
+                    switch_mode(fig, 'Movie');
+                    drawnow
+                    seen = getpixelposition(toggle.Parent);  % the button as seen
+                    boxes = cell2mat(arrayfun(@(h) getpixelposition(h, true), ...
+                        movie_controls', 'UniformOutput', false));
+                    beside = min(boxes(:, 1)) - (seen(1) + seen(3));
+                    test_case.verifyGreaterThanOrEqual(beside, 0, ...
+                        [label, ': right of the button']);
+                    test_case.verifyLessThanOrEqual(beside, 8, [label, ': just right of it']);
+                    test_case.verifyEqual(boxes(1, 1), min(boxes(:, 1)), ...
+                        [label, ': Make Movie first']);
+                    test_case.verifyGreaterThanOrEqual(min(boxes(:, 2)), seen(2), ...
+                        [label, ': on its line']);
+                    test_case.verifyLessThan(max(boxes(:, 2) + boxes(:, 4)), seen(2) + 50, ...
+                        [label, ': on its line']);
+                    test_case.verifyEqual(char(zoom_menu.Visible), 'off', ...
+                        [label, ': the zoom menu hidden']);
+                    verify_row_layout(test_case, fig, label);
 
-                switch_mode(fig, 'Explore');
-                drawnow  % the boxes turn back into text later, in Java; let that finish
-                test_case.verifyEqual(where(), at_launch, ...
-                    sprintf('release %d: every control where it was at launch', round));
-                test_case.verifyEqual(char(zoom_menu.Visible), 'on', ...
-                    sprintf('release %d: the zoom menu shown', round));
+                    switch_mode(fig, 'Explore');
+                    drawnow  % the boxes turn back into text later, in Java; let that finish
+                    test_case.verifyEqual(where(), before, sprintf(['%s, release %d: ', ...
+                        'every control where it was'], entry{1}, round));
+                    test_case.verifyEqual(char(zoom_menu.Visible), 'on', ...
+                        sprintf('%s, release %d: the zoom menu shown', entry{1}, round));
+                end
             end
         end
 
         function window_resized_by_hand_takes_the_new_size(test_case)
-            % Dragged to an inside of 1300 by 756 pixels, the frame becomes 1300x700,
-            % the row one 56-pixel line below it, at the same centre and width, drawn and
+            % Dragged to an inside of 1300 by 750 pixels, the frame becomes 1300x700,
+            % the row one 50-pixel line below it, at the same centre and width, drawn and
             % laid out with its scale bar, and the menu shows a custom entry, 1300x700;
             % another size replaces that entry; a preset's size selects the preset; a
             % tiny window gives the smallest frame, 320x180, and the window grows back
@@ -1992,8 +2079,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             menu.Value = find(strcmp(menu.String, '858x480'));
             fire_capturing_warning(fig, menu);
             await_resize(fig);
-            preset_window = getpixelposition(fig);
-            for inside = {[1300, 756], [1000, 650], preset_window(3:4), [100, 100]}
+            preset_window = round(getpixelposition(fig));
+            for inside = {[1300, 750], [1000, 650], preset_window(3:4), [100, 100]}
                 resize_by_hand(fig, inside{1});
                 label = sprintf('resized to %dx%d', inside{1});
                 window = getpixelposition(fig);
@@ -2315,15 +2402,14 @@ function switch_mode(fig, app_mode)
     callback(toggle, []);
 end
 
-function select_button(fig, group, label)
-% SELECT_BUTTON  Select the radio button labelled label and fire the group's callback.
-    new_button = findall(group, 'Style', 'radiobutton', 'String', label);
-    event = struct('EventName', 'SelectionChanged', 'OldValue', group.SelectedObject, ...
-        'NewValue', new_button);
-    group.SelectedObject = new_button;  % does not fire SelectionChangedFcn itself
+function choose_colour_scale(fig, entry)
+% CHOOSE_COLOUR_SCALE  Choose the colour-scale menu's entry, 'Bright' or 'Smooth', and
+%   fire its callback with the GUI's figure current, as a choice would.
+    menu = find_control(fig, 'set_color_mode');
+    menu.Value = find(strcmp(menu.String, entry));
     set(groot, 'CurrentFigure', fig);
-    callback = group.SelectionChangedFcn;
-    callback(group, event);
+    callback = menu.Callback;
+    callback(menu, []);
 end
 
 function enter_text(test_case, box, typed, warning_id)
@@ -2515,9 +2601,8 @@ end
 function verify_frame_fits_figure(test_case, fig, label, warning_id)
 % VERIFY_FRAME_FITS_FIGURE  The axes must show the frame one pixel per pixel, above the
 %   control row and centred in the rest of the figure, or, if the callback warned that
-%   the screen cannot hold it, scaled down with its aspect ratio kept; every control
-%   must lie on the figure, and every radio button inside its group, whether or not the
-%   window has been drawn, which shrinks the Colours group's inner area (B2.36).
+%   the screen cannot hold it, scaled down with its aspect ratio kept; and every
+%   control, flat button holder and rule must lie on the figure.
     state = window_state(fig);
     window = getpixelposition(fig);
     shown = getpixelposition(fig.CurrentAxes);
@@ -2537,75 +2622,58 @@ function verify_frame_fits_figure(test_case, fig, label, warning_id)
         [label, ': axes inside the figure, above the control row']);
     test_case.verifyLessThanOrEqual(abs(diff(margins)), 1 + 1e-6, [label, ': axes centred']);
     children = allchild(fig);
-    controls = children(ismember(get(children, 'Type'), {'uicontrol', 'uibuttongroup'}));
+    controls = children(ismember(get(children, 'Type'), {'uicontrol', 'uipanel'}));
     for control = controls'
         box = getpixelposition(control);
-        if isprop(control, 'String')
-            name = strjoin(cellstr(control.String), '|');
-        else
-            name = control.Title;  % a button group
-        end
-        test_case.verifyLessThanOrEqual(box(1:2) + box(3:4) - 1, window(3:4) + 1e-6, ...
-            sprintf('%s: the %s "%s" lies off the figure', label, control.Type, name));
-    end
-    for group = findall(fig, 'Type', 'uibuttongroup')'
-        test_case.verifyEqual(char(group.Units), 'pixels', ...
-            [label, ': the button groups keep their pixel size']);
-        inner = group.InnerPosition;  % figure pixels
-        for button = findall(group, 'Style', 'radiobutton')'
-            box = getpixelposition(button, true);
-            test_case.verifyGreaterThanOrEqual(box(1:2), inner(1:2), ...
-                sprintf('%s: %s inside its group', label, button.String));
-            test_case.verifyLessThanOrEqual(box(1:2) + box(3:4), inner(1:2) + inner(3:4), ...
-                sprintf('%s: %s inside its group', label, button.String));
-        end
+        test_case.verifyTrue(all(box(1:2) >= 1) && ...
+            all(box(1:2) + box(3:4) - 1 <= window(3:4) + 1e-6), ...
+            sprintf('%s: the %s lies off the figure', label, control_name(control)));
     end
 end
 
 function row = control_row(fig)
-% CONTROL_ROW  The control row's size, [width height] in pixels: the right and top edges
-%   of fig's controls and button groups, hidden ones included, in figure pixels, the
-%   height rounded up to whole lines of 56 pixels, since a line's controls need not
-%   reach its top (MANDELBROT_GUI's lay_out_row).
+% CONTROL_ROW  The control row's size, [width height] in pixels: the right edge of fig's
+%   controls, flat button holders and rules, hidden ones included, in figure pixels,
+%   with the 6-pixel right margin, and the bottom of its top rule, which runs along the
+%   row's top edge (MANDELBROT_GUI's lay_out_row); every one of them must lie below that
+%   rule, and the row must be whole lines of 50 pixels.
+    margin = 6;
     children = allchild(fig);
-    controls = children(ismember(get(children, 'Type'), {'uicontrol', 'uibuttongroup'}));
-    row = [0, 0];
-    for control = controls'
-        box = getpixelposition(control);
-        row = max(row, box(1:2) + box(3:4) - 1);
+    controls = children(ismember(get(children, 'Type'), {'uicontrol', 'uipanel'}));
+    top_rule = findall(fig, 'Tag', 'panel_top_rule');
+    assert(isscalar(top_rule), 'one top rule');
+    rule = round(getpixelposition(top_rule));
+    row = [0, rule(2)];
+    for control = controls(controls ~= top_rule)'
+        box = round(getpixelposition(control));
+        row(1) = max(row(1), box(1) + box(3) - 1 + margin);
+        assert(box(2) + box(4) - 1 < rule(2), '%s above the top rule', ...
+            control_name(control));
     end
-    row(2) = 56 * ceil(row(2) / 56);
+    assert(mod(row(2), 50) == 0, 'the row, %g pixels, is not whole lines', row(2));
 end
 
 function verify_row_layout(test_case, fig, label)
-% VERIFY_ROW_LAYOUT  In fig as it is now, every visible label, button and box must be at
-%   least as wide and as tall as its text's Extent, a radio button or checkbox with 16
-%   pixels more across for its glyph, and every visible menu at least as wide as its
-%   widest entry's Extent with 19 pixels more for its arrow, whichever entry is selected
+% VERIFY_ROW_LAYOUT  In fig as it is now, every visible label, caption, button and box
+%   must be at least as wide and as tall as its text's Extent, a checkbox with 16 pixels
+%   more across for its glyph, and every visible menu at least as wide as its widest
+%   entry's Extent with 19 pixels more for its arrow, whichever entry is selected
 %   (B2.32), except a centre box in movie mode, which holds the centre in full and
 %   scrolls it (in explore mode a centre box is a readout, cut to fit); no two visible
-%   controls or button groups may overlap, except a radio button and its own group, nor
-%   the scale bar's axes overlap any of them; no control or group, nor the scale bar,
-%   may overlap the frame's axes (B2.27); and every one of them must lie on the figure.
-%   The scale bar must show its distance (VERIFY_SCALE_BAR).
-    glyph = 16;  % a radio button's or checkbox's glyph and the gap beside it, pixels
-    % a menu's arrow and the margins around its text, pixels: in R2024a's default font,
-    % the narrowest menu that draws an entry whole, not cut short with '...', is that
-    % entry's Extent plus 19, for every entry tried, 18 to 100 pixels wide (B2.32)
+%   controls may overlap, a flat button taken as its holder, the part of it seen
+%   (FLAT_BUTTON), nor the rules or the scale bar's axes overlap any of them; none of
+%   them may overlap the frame's axes (B2.27); and every one of them must lie on the
+%   figure. The scale bar must show its distance (VERIFY_SCALE_BAR).
+    glyph = 16;  % a checkbox's glyph and the gap beside it, pixels
+    % a menu's arrow and the margins around its text, pixels: in R2024a, the narrowest
+    % menu that draws an entry whole, not cut short with '...', is that entry's Extent
+    % plus 19, for every entry tried, 18 to 100 pixels wide (B2.32)
     arrow = 19;
     state = window_state(fig);
-    controls = [findall(fig, 'Type', 'uicontrol', 'Visible', 'on'); ...
-        findall(fig, 'Type', 'uibuttongroup', 'Visible', 'on'); state.scale_bar];
-    test_case.assertNotEmpty(controls, [label, ': controls on screen']);
-    boxes = cell2mat(arrayfun(@(h) getpixelposition(h, true), controls, ...
-        'UniformOutput', false));
-    names = arrayfun(@control_name, controls, 'UniformOutput', false);
+    texts = findall(fig, 'Type', 'uicontrol', 'Visible', 'on');
+    test_case.assertNotEmpty(texts, [label, ': controls on screen']);
     centre_boxes = [state.show_x_center, state.show_y_center];
-    for k = 1:numel(controls)
-        control = controls(k);
-        if ~isprop(control, 'Style')
-            continue  % a button group: its buttons are checked on their own
-        end
+    for control = texts'
         if strcmp(state.app_mode, 'movie') && any(control == centre_boxes)
             continue  % a movie-mode centre box: the full centre, scrolled
         end
@@ -2613,25 +2681,29 @@ function verify_row_layout(test_case, fig, label)
             needed = widest_entry(control) + [arrow, 0];
         else
             needed = control.Extent(3:4);
-            if any(strcmp(control.Style, {'radiobutton', 'checkbox'}))
+            if strcmp(control.Style, 'checkbox')
                 needed(1) = needed(1) + glyph;
             end
         end
         test_case.verifyLessThanOrEqual(needed, control.Position(3:4), sprintf( ...
-            '%s: the %s is smaller than its text', label, names{k}));
+            '%s: the %s is smaller than its text', label, control_name(control)));
     end
+    % what is seen on the panel: each control on the figure, each flat button's holder,
+    % each rule shown, and the scale bar
+    controls = [texts(arrayfun(@(h) h.Parent == fig, texts)); ...
+        findall(fig, 'Type', 'uipanel', 'Visible', 'on'); state.scale_bar];
+    boxes = cell2mat(arrayfun(@(h) getpixelposition(h, true), controls, ...
+        'UniformOutput', false));
+    names = arrayfun(@control_name, controls, 'UniformOutput', false);
     for i = 1:numel(controls)
         for j = i + 1:numel(controls)
-            if controls(i).Parent == controls(j) || controls(j).Parent == controls(i)
-                continue  % a radio button inside its own group
-            end
             test_case.verifyEqual(rectint(boxes(i, :), boxes(j, :)), 0, sprintf( ...
                 '%s: the %s overlaps the %s', label, names{i}, names{j}));
         end
     end
     frame = getpixelposition(fig.CurrentAxes);
     window = getpixelposition(fig);
-    for k = find(arrayfun(@(h) h.Parent == fig, controls))'
+    for k = 1:numel(controls)
         test_case.verifyEqual(rectint(boxes(k, :), frame), 0, 'AbsTol', 1e-6, sprintf( ...
             '%s: the %s covers the frame', label, names{k}));
         test_case.verifyTrue(all(boxes(k, 1:2) >= 1) && ...
@@ -2700,14 +2772,17 @@ function extent = widest_entry(menu)
 end
 
 function name = control_name(control)
-% CONTROL_NAME  A control or button group, for a message: its style or type, its text or
-%   title, and its position in figure pixels.
+% CONTROL_NAME  A control, a uipanel or the scale bar, for a message: its style and
+%   text, its tag (a rule) or 'holder' (a flat button's), and its position in figure
+%   pixels.
     if isprop(control, 'Style')
         name = sprintf('%s "%s"', control.Style, strjoin(cellstr(control.String), '|'));
     elseif isa(control, 'matlab.graphics.axis.Axes')
         name = 'scale bar';
+    elseif ~isempty(control.Tag)
+        name = control.Tag;
     else
-        name = sprintf('button group "%s"', control.Title);
+        name = 'flat button holder';
     end
     name = sprintf('%s at %s', name, mat2str(round(getpixelposition(control, true), 1)));
 end
@@ -2746,8 +2821,9 @@ function control = find_control(fig, callback_name)
 end
 
 function states = control_states(controls, skip_string)
-% CONTROL_STATES  Each control's Visible, Style, Callback (as text), String and
-%   TooltipString (as char, B2.34), with the String left empty where skip_string is true.
+% CONTROL_STATES  Each control's Visible, Enable, Style, Callback (as text), String,
+%   TooltipString (as char, B2.34) and CData, the icon, with the String left empty where
+%   skip_string is true.
     for k = numel(controls):-1:1
         control = controls(k);
         callback = control.Callback;
@@ -2758,9 +2834,10 @@ function states = control_states(controls, skip_string)
         if skip_string(k)
             text = '';
         end
-        states(k, 1) = struct('Visible', char(control.Visible), 'Style', control.Style, ...
+        states(k, 1) = struct('Visible', char(control.Visible), ...
+            'Enable', char(control.Enable), 'Style', control.Style, ...
             'Callback', callback, 'String', {text}, ...
-            'TooltipString', char(control.TooltipString));
+            'TooltipString', char(control.TooltipString), 'CData', control.CData);
     end
 end
 

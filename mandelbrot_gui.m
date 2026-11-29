@@ -7,7 +7,7 @@ function mandelbrot_gui(options)
 %   Sets the window's state, a new EXPLORER_STATE (below), from the inputs, each of
 %   which defaults to the launch value it had before it was an input (O2.4), except
 %   computation_mode, which defaults to the GPU whenever one is usable, builds a
-%   hidden black figure with a row of controls along its bottom edge and the frame's
+%   hidden charcoal figure with a row of controls along its bottom edge and the frame's
 %   axes above the row, resolution pixels in size (the layout is below), shows it
 %   centred on the screen and, in 'explore' mode, draws the first frame, width wide at
 %   center, with show_frame, which makes left and right clicks zoom in and out
@@ -26,13 +26,15 @@ function mandelbrot_gui(options)
 %   form, and the arguments block that checks the inputs, R2019b or later.
 %
 %   The controls, and what their nested callbacks below do as written:
-%     home               a button with a house icon (BUTTON_ICON), tooltip 'Whole set';
-%                        go_home goes back to the whole set, the center and width
-%                        inputs' defaults (WHOLE_SET_CENTER, WHOLE_SET_WIDTH), the
-%                        centre a double even if it was decimal text, and redraws. It
-%                        is disabled in movie mode, where the view is the movie's last
-%                        frame and a click does not move it either.
-%     screenshot         a button with a camera icon (BUTTON_ICON); save_screenshot
+%     home               a flat button with a house icon (BUTTON_ICON, FLAT_BUTTON),
+%                        tooltip 'Whole set'; go_home goes back to the whole set, the
+%                        center and width inputs' defaults (WHOLE_SET_CENTER,
+%                        WHOLE_SET_WIDTH), the centre a double even if it was decimal
+%                        text, and redraws. In movie mode, where the view is the movie's
+%                        last frame and a click does not move it either, it is inactive
+%                        and its icon dimmed (it was disabled, which draws a flat button
+%                        as a grey square).
+%     screenshot         a flat button with a camera icon; save_screenshot
 %                        saves the frame on screen as a PNG image, at frame resolution,
 %                        coloured exactly as it is drawn (DEPTH_TO_RGB with the state's
 %                        cmap, in 8 bits by IM2FRAME), without the control row, in the
@@ -42,20 +44,19 @@ function mandelbrot_gui(options)
 %                        screenshot_NNN.png already there, screenshot_001.png in an
 %                        empty folder, so none is ever overwritten, and its full path is
 %                        printed.
-%     Zoom Movie         a toggle button with a movie-camera icon (BUTTON_ICON),
-%                        released at launch; set_app_mode switches app_mode, and shows
-%                        the button pressed, white on blue, or released, light grey on
-%                        black (show_toggle_state). Pressed, it switches to movie mode:
-%                        it turns the two centre boxes into the movie centre's boxes,
-%                        disables the home button, sets x_center
+%     Zoom Movie         a flat toggle button with a movie-camera icon, released at
+%                        launch; set_app_mode switches app_mode, and shows the button
+%                        pressed, white on the accent blue, or released, light grey on
+%                        the panel's charcoal (show_toggle_state). Pressed, it switches
+%                        to movie mode: it turns the two centre boxes into the movie
+%                        centre's boxes, makes the home button inactive, sets x_center
 %                        and y_center to the current centre and shows them in full in
-%                        the boxes, swaps the 'Position:' label for 'Center:', shows
-%                        Make Movie, the movie-time box and its 's' label, all hidden
-%                        in explore mode, just right of the button, hides the
-%                        zoom menu and its label, since a click does not zoom, lays the
+%                        the boxes, swaps the 'Position' caption for 'Center', shows
+%                        Make Movie and the movie-time box with its 'Seconds' caption,
+%                        all hidden in explore mode, just right of the button, hides the
+%                        zoom menu and its caption, since a click does not zoom, lays the
 %                        row out again for the mode (Layout, below), gives the centre
-%                        boxes tooltips and
-%                        Make Movie one that gives the movie's range
+%                        boxes tooltips and Make Movie one that gives the movie's range
 %                        (set_movie_controls), shows the automatic movie length in the
 %                        movie-time box if movie_seconds is empty, and redraws the
 %                        current frame, which leaves no zoom rectangle and no mouse
@@ -69,8 +70,8 @@ function mandelbrot_gui(options)
 %                        (mandelbrot_gui:invalid_center), and the box goes back to the
 %                        stored value. Released again, it switches back to explore mode:
 %                        it turns the centre boxes back into readouts that go where a
-%                        coordinate typed in them says (centre boxes, below), enables
-%                        the home button, hides every
+%                        coordinate typed in them says (centre boxes, below), makes
+%                        the home button work again, hides every
 %                        control movie mode shows and shows the zoom menu again, lays
 %                        the row out as it was, so the controls are as they were at
 %                        launch (B2.23), and redraws the current view, at the width and
@@ -124,8 +125,8 @@ function mandelbrot_gui(options)
 %                        path of the file it wrote, and says so if the movie was stopped
 %                        short. Without the Parallel Computing Toolbox the parfor loops
 %                        still run, one frame after another in the client.
-%     centre boxes       the two boxes under 'Position:', the real and the imaginary
-%     (explore mode)     part, edit boxes. As readouts (EXPLORE_MOUSE_MOVE) they show
+%     centre boxes       the two boxes under the 'Position' caption, the real and the
+%     (explore mode)     imaginary part, edit boxes. As readouts (EXPLORE_MOUSE_MOVE) they show
 %                        the coordinate under the pointer while it is over the frame,
 %                        and the view's centre while it is anywhere else in the window,
 %                        such as on its way to a box, each to the pixel (a readout too
@@ -154,9 +155,13 @@ function mandelbrot_gui(options)
 %                        (EXPLORE_MOUSE_MOVE); nothing is recomputed. An entry outside
 %                        the list, which only code can make, is refused with the
 %                        warning mandelbrot_gui:invalid_zoom.
-%     Colours            set_color_mode sets log_colour from the selected button, 1 (log
-%                        scale) for bright and 0 for smooth, and redraws the current
-%                        frame. The button of the log_colour input is selected at launch.
+%     colour-scale menu  set_color_mode sets log_colour from the chosen entry, 1 (a log
+%                        scale) for Bright and 0 (a linear one) for Smooth, and redraws
+%                        the current frame; its caption is 'Colours'. The entry of the
+%                        log_colour input is selected at launch. An entry outside the
+%                        list, which only code can make, is refused with the warning
+%                        mandelbrot_gui:invalid_colour_mode. It replaced a bordered
+%                        Colours group of two radio buttons, bright and smooth.
 %     resolution menu    set_resolution sets resolution, [width height] in pixels, to the
 %                        chosen entry, shown as WxH: 1920x1080, 1280x720, 1100x600 (the
 %                        default launch resolution), 858x480, 480x360 or 352x240, and the
@@ -176,8 +181,8 @@ function mandelbrot_gui(options)
 %                        figure is as wide as the frame, its controls wrapping onto more
 %                        lines for a narrow one, and a frame narrower than the row's
 %                        widest item is centred across a figure as wide as that item, on
-%                        black, so every control stays on the figure. A frame the screen
-%                        cannot hold with the row below it, such as 1920x1080 on a
+%                        the panel's charcoal, so every control stays on the figure. A
+%                        frame the screen cannot hold with the row below it, such as 1920x1080 on a
 %                        1920x1080 screen, is still computed at full size, which Make
 %                        Movie renders the movie at, but is shown scaled down to fit,
 %                        its aspect ratio kept, with the warning
@@ -210,7 +215,7 @@ function mandelbrot_gui(options)
 %                        GENERATE_FRAME's default, and redraws the current view. Every
 %                        draw, click and movie frame passes it to GENERATE_FRAME. The box
 %                        starts at the max_search_depth input, by default empty. A fixed
-%                        cap is shown in black. While it is automatic the box shows, in
+%                        cap is shown in the text colour. While it is automatic the box shows, in
 %                        grey, the cap the view uses, DEFAULT_SEARCH_DEPTH(width), 10000
 %                        down to width 1e-10 and 1000 more per decade below, written
 %                        again on every draw, so it follows each zoom, with a tooltip
@@ -223,8 +228,9 @@ function mandelbrot_gui(options)
 %     movie time (movie mode)
 %                        set_movie_time stores the number typed, in seconds, in the
 %                        state's movie_seconds, which Make Movie reads; the box sits
-%                        under Make Movie, with a small 's' label just right of it, for
-%                        seconds (it had a 'Seconds:' label to its left). Empty, the
+%                        just right of Make Movie, under its caption 'Seconds' (it had
+%                        a 'Seconds:' label to its left, and then a small 's' label to
+%                        its right, under Make Movie). Empty, the
 %                        default, is automatic: 1
 %                        s per decade of zoom, rounded to 0.1 s, and at least 2 s
 %                        (AUTOMATIC_MOVIE_SECONDS), so a movie into a view 10^-7 as wide
@@ -253,7 +259,7 @@ function mandelbrot_gui(options)
 %                        gpuDevice errors, the label is plain 'GPU' (GPU_CHECKBOX_TEXT).
 %                        A label too long for 108 pixels, wider than 'GPU: RX 9070 XT',
 %                        is cut short with an ellipsis (SHORTEN_TO_FIT).
-%     scale bar          not a control: a white line with a tick at each end, in a small
+%     scale bar          not a control: a light line with a tick at each end, in a small
 %                        axes of its own at the right end of the row, with the distance
 %                        it stands for above it, 1, 2 or 5 times a power of ten, such as
 %                        0.2 or 5x10^-22 (in TeX, a multiplication sign and a
@@ -266,8 +272,8 @@ function mandelbrot_gui(options)
 %                        change and a switch of mode, at any depth, down to a width of
 %                        1e-290.
 %     launch hint        not a control: at launch, 'Left-click to zoom in, right-click to
-%                        zoom out', white on a semi-transparent black box, over the frame
-%                        near its top, centred (show_launch_hint). It is not a dialog
+%                        zoom out', white on a semi-transparent charcoal box, over the
+%                        frame near its top, centred (show_launch_hint). It is not a dialog
 %                        and takes no click, so the window can be used at once; it goes
 %                        after 5 s or on the first mouse press in the window, whichever
 %                        comes first, and with any redraw. It is drawn over the frame,
@@ -296,7 +302,7 @@ function mandelbrot_gui(options)
 %   entry outside its list (mandelbrot_gui:invalid_colormap), which only code can make.
 %
 %   Each control that recomputes the frame (the home button, the centre boxes in explore
-%   mode, the Colours buttons, the resolution menu, the colour-levels and max-depth
+%   mode, the colour-scale menu, the resolution menu, the colour-levels and max-depth
 %   boxes and the GPU checkbox), and a click
 %   (EXPLORE_CLICK), computes the new frame before it writes anything to the state. If
 %   the compute fails or is stopped with Ctrl+C, every setting keeps its previous value,
@@ -305,48 +311,65 @@ function mandelbrot_gui(options)
 %   always the frame of its state's view, and the next click, readout, switch of mode or
 %   Make Movie reads that view (B2.39).
 %
-%   Layout, in figure pixels (B2.27). The controls fill a strip along the bottom of the
-%   figure, one or more lines 56 pixels tall, and the frame's axes sit above it,
-%   resolution pixels in size, so no control covers the frame: the figure is
-%   resolution(2) + 56 pixels tall for a single line, and as wide as the frame, so
-%   there is no black beside it, unless the frame is narrower than the row's widest
-%   item, the two centre boxes, 265 pixels, when it is centred across a figure that
-%   wide. lay_out_row places the row's items left to right, 6 pixels apart, and an item
-%   that would pass the figure's right edge starts a new line below, so at 1100x600 and
-%   wider the row is one line, about 930 pixels in explore mode and 980 in movie mode
-%   with 'GPU: RTX 4080' (and the scale bar), while 858x480 takes two lines and
-%   480x360 and 352x240 three or four. The row has as many lines as the mode that needs
-%   more, so a switch of mode moves controls but not the frame; a frame scaled down to
-%   fit the screen is laid out for its width on screen. The items, left to right: the
-%   home, screenshot and Zoom Movie buttons, 35 by 42 each, with a 28-pixel icon, 6
-%   apart; in movie mode the movie controls, Make Movie, 20 tall, on the labels' line,
-%   over the movie-time box and the 's' label just right of it, as wide as the two;
-%   the two centre boxes, 120 pixels each, sized for the readouts rather than for full
-%   precision, with the '+  i' label between them; in explore mode the zoom menu; the
-%   Colours group, 72 by 56, its two buttons one above the other; the resolution menu,
-%   the colormap menu, the colour-levels box and the max-depth box; the GPU checkbox,
-%   as wide as its label needs, up to 108; and the scale bar's axes, 104 by 42, flush
-%   with the figure's right edge on the last line, or on a line of its own if that
-%   line has no room. The other controls are 20 pixels tall, from 8 up in their line.
-%   The 'Position:' or 'Center:' label sits above the real-part box, and each menu's or
-%   box's label, 'Zoom x:' (with a multiplication sign), 'Resolution:', 'Colormap:',
-%   'Color Levels:' or 'Max Depth:', above it, 19 pixels tall, from 31 up, each label
-%   as wide as its text (ROW_LABEL), each menu as its widest entry with its arrow
-%   (MENU_WIDTH), and the colour-levels and max-depth boxes as their labels; the scale
-%   bar's distance is written above it, on the labels' line.
-%   Every edit box, the zoom menu, each colour button and each of the four buttons has
-%   a tooltip saying what it sets or does, the centre boxes in both modes (B2.34).
-%   Every label, button and box is at least as wide and as tall as
-%   its text's Extent, a radio button or checkbox with 16 pixels more for its glyph, and
-%   each menu at least as wide as its widest entry's Extent with 19 pixels more for its
-%   arrow (B2.32), except a centre box in movie mode, an edit box that holds the centre
-%   in full, every digit, and scrolls it if it is wider (a readout too long for its box is
-%   cut to fit, B3.11); and no two visible controls overlap, in either mode. Every
-%   position is fixed in pixels, so the row keeps its size whatever the frame's. An
-%   earlier version made the controls scale with the window, by putting each in
-%   normalized units; they are now fixed in pixels, and the window is sized to the
-%   frame, because the frame is shown one screen pixel per frame pixel and each control
-%   is sized to its text, whose font does not scale.
+%   Layout and look, in figure pixels (B2.27). The controls fill a panel along the
+%   bottom of the figure, one or more lines 50 pixels tall, and the frame's axes sit
+%   above it, resolution pixels in size, so no control covers the frame: the figure is
+%   resolution(2) + 50 pixels tall for a single line, and as wide as the frame, so
+%   there is no bar beside it, unless the frame is narrower than the row's widest item
+%   with its margins, the two centre boxes, 264 pixels, and 6 each side, when it is
+%   centred across a figure that wide. lay_out_row places the row's items left to
+%   right, 6 pixels in from either edge, 6 pixels apart within a group and 13 between
+%   groups, and an item that would pass the right margin starts a new line below, so
+%   at 1100x600 and wider the row is one line in both modes, about 1000 pixels in
+%   explore mode and 1090 in movie mode with 'GPU: RTX 4080' and the scale bar, while
+%   858x480 takes two lines and 480x360 and 352x240 three or more. The row has as many
+%   lines as the mode that needs more, so a switch of mode moves controls but not the
+%   frame; a frame scaled down to fit the screen is laid out for its width on screen.
+%   The groups, left to right: the view, the home button, the two centre boxes, 120
+%   pixels each, sized for the readouts rather than for full precision, with '+ i'
+%   between them, and in explore mode the zoom menu; the colours, the colormap menu,
+%   the colour-scale menu and the colour-levels box; the computation, the max-depth
+%   box, the resolution menu and the GPU checkbox, as wide as its label needs, up to
+%   108; the output, the screenshot and Zoom Movie buttons and, in movie mode, the
+%   movie controls just right of Zoom Movie, Make Movie and then the movie-time box;
+%   and the scale bar's axes, 104 by 38, at the right margin on the last line, or on a
+%   line of its own if that line has no room. A thin rule, 1 pixel wide, stands in the
+%   middle of the gap between one group and the next on a line, and is hidden at the
+%   start of a line; another runs along the panel's top edge, between it and the frame.
+%   The menus, boxes and checkbox are 24 pixels tall, from 6 up in their line, and the
+%   three icon buttons 28 square, from 4 up, each icon 28 pixels. Each box and menu has
+%   a caption above it, 19 pixels tall, from 30 up, as wide as its text (ROW_CAPTION):
+%   'Position' or 'Center', 'Zoom x' (with a multiplication sign), 'Colormap',
+%   'Colours', 'Levels', 'Max depth', 'Resolution' and 'Seconds'; each menu is as wide
+%   as its widest entry with its arrow (MENU_WIDTH), and the colour-levels and
+%   max-depth boxes as their captions, at least 44. The scale bar's line is level with
+%   the controls' middle, and its distance written above it.
+%   The look (PANEL_THEME): the panel and the figure are charcoal, #1b1b1f, rather than
+%   black; every control is in one font, Segoe UI 9 where the system has it, else
+%   MATLAB's default (UI_FONT), at a normal weight, and each caption in it at 8 points,
+%   in a muted grey; edit boxes and menus are flat dark fields, #2a2a2f, with light
+%   text, menus keeping the system's own arrow; and the buttons are flat (FLAT_BUTTON),
+%   an icon on the charcoal, the pressed Zoom Movie button and Make Movie in an accent
+%   blue. It replaced black with bold white labels, white boxes, grey menus,
+%   bevelled buttons, a bordered Colours radio group and lines 56 pixels tall. The
+%   panel is still made of classic uicontrols in a figure, not of App Designer components in a
+%   uifigure: those would restyle more freely, but every control, its callbacks, the
+%   layout, the tests and the frame's drawing are built on figure and uicontrol, and a
+%   uifigure draws the frame's image more slowly. Classic uicontrols on Windows leave
+%   some styling to the system: a button given a colour is drawn with a raised border,
+%   which FLAT_BUTTON clips away, and a menu's arrow keeps its light box.
+%   Every edit box, every menu and each of the buttons has a tooltip saying what it
+%   sets or does, the centre boxes in both modes (B2.34). Every caption, button and box
+%   is at least as wide and as tall as its text's Extent, a checkbox with 16 pixels
+%   more for its glyph, and each menu at least as wide as its widest entry's Extent
+%   with 19 pixels more for its arrow (B2.32), except a centre box in movie mode, an
+%   edit box that holds the centre in full, every digit, and scrolls it if it is wider
+%   (a readout too long for its box is cut to fit, B3.11); and no two visible controls
+%   overlap, in either mode. Every position is fixed in pixels, so the row keeps its
+%   size whatever the frame's. An earlier version made the controls scale with the
+%   window, by putting each in normalized units; they are now fixed in pixels, and the
+%   window is sized to the frame, because the frame is shown one screen pixel per frame
+%   pixel and each control is sized to its text, whose font does not scale.
 %
 %   Resizing by hand. The window's edges and corners can be dragged (it was not
 %   resizable, B2.37, while nothing laid it out again). Each step of a drag calls
@@ -354,7 +377,7 @@ function mandelbrot_gui(options)
 %   that long, settle_window_size compares its inside with the size the layout last
 %   gave it, so a size the code set is not taken for a drag, and fit_frame_to_window
 %   makes the frame the figure's width, and its height less the control row's for that
-%   width (on as many 56-pixel lines as lay_out_row needs), at least 320x180, and no
+%   width (on as many 50-pixel lines as lay_out_row needs), at least 320x180, and no
 %   bigger than the monitor's work area holds with the row. The view keeps its centre,
 %   text and every digit at a deep view, and its width, across the frame, and is
 %   computed at the new resolution first; only then are resolution and zoom_rect_size
@@ -450,7 +473,7 @@ function mandelbrot_gui(options)
 %   depth_map         read by the colormap menu and the Zoom Movie button: the
 %                     frame on screen, which show_frame stores, always the frame of
 %                     the view's settings (B2.39)
-%   log_colour        the input; the Colours buttons write it
+%   log_colour        the input; the colour-scale menu writes it
 %   computation_mode  the input, or 'cpu' if it is 'gpu' and no GPU is usable; the GPU
 %                     checkbox writes it
 %   max_search_depth  the input; the max-depth box writes it, and every draw here, Make
@@ -537,9 +560,7 @@ function mandelbrot_gui(options)
     end
     state.zoom_rect_frac = double(options.zoom_rect_frac);  % zoom rectangle, frame fraction
     movie_frame_rate = frames_per_second();  % Make Movie's movie, frames per second
-    row_colour = [0, 0, 0];  % the control row's background, the figure's black
-    icon_colour = [0.92, 0.92, 0.92];  % an icon on it, light grey
-    pressed_colour = [0.16, 0.42, 0.82];  % a pressed toggle button's background, blue
+    theme = panel_theme();  % the control panel's colours
 
     % the launch hint's text and box, the timer that hides it and the listener that
     % hides it on a click (show_launch_hint), none until it is shown
@@ -562,7 +583,7 @@ function mandelbrot_gui(options)
     % on the app's own figure, so the session's defaults are untouched (B2.12). The window
     % can be resized by hand: window_resized and the resize timer lay it out again for
     % the new size, as the resolution menu does (header, Resizing by hand).
-    fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Color', 'k', ...
+    fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Color', theme.panel, ...
         'Position', [0, 0, state.resolution(1), state.resolution(2)], ...
         'MenuBar', 'none', 'NumberTitle', 'off', 'Resize', 'on', ...
         'SizeChangedFcn', @window_resized, 'DeleteFcn', @(~, ~) delete_timers());
@@ -579,65 +600,41 @@ function mandelbrot_gui(options)
     state.screenshot_folder = char(options.screenshot_folder);  % by default 'screenshots'
     state.movie_file = char(options.movie_file);  % by default '': Make Movie asks where (O2.7)
 
-    % The control row, in figure pixels (see the header for the layout). Each control is
-    % 20 pixels tall, from 8 up in its line of the row, and each label 19, the height of
-    % its text, from 31 up, above the control it names; each is as wide as its text
-    % needs, measured here from its Extent (B2.27). Only their sizes are set here: where
-    % each goes, across and on which line, is set by lay_out_row, below.
+    % The control panel, in figure pixels (see the header for the layout and its look).
+    % Every control is drawn in one font, Segoe UI 9 where the system has it (UI_FONT),
+    % light text on the panel's charcoal (PANEL_THEME), set once as the figure's
+    % uicontrol defaults; edit boxes and menus are flat dark fields. Each control is 24
+    % pixels tall, from 6 up in its line of the row, and each caption, small and grey,
+    % as tall as its text's Extent, 19, from 30 up, above the control it names; each is
+    % as wide as its text needs, measured here from its Extent (B2.27). Only their sizes
+    % are set here: where each goes, across and on which line, is set by lay_out_row,
+    % below.
+    set(fig, 'DefaultUicontrolFontName', ui_font(), 'DefaultUicontrolFontSize', 9, ...
+        'DefaultUicontrolBackgroundColor', theme.panel, ...
+        'DefaultUicontrolForegroundColor', theme.text);
 
-    % The home, screenshot and Zoom Movie buttons, at the left end of the row, where a
-    % pair of Explore / Movie radio buttons was, each with an icon drawn here
-    % (BUTTON_ICON), light grey on the black of the row; ForegroundColor is white, though
-    % they have no text, so their colours keep the contrast every control has (B2.24).
-    % The home button goes back to the whole set (go_home), and is disabled in movie
-    % mode, where the view is the movie's last frame and clicks do not move it either.
-    % The Zoom Movie toggle button switches to movie mode when pressed, and back to
-    % explore mode when released (set_app_mode); show_toggle_state draws it white on blue
-    % while pressed.
-    home_button = uicontrol(fig, ...
+    % The home, screenshot and Zoom Movie buttons, 28 pixels square, each an icon drawn
+    % here (BUTTON_ICON) on a flat button (FLAT_BUTTON), which clips away the raised
+    % border a coloured button is drawn with, so only the icon on the panel's charcoal
+    % shows. The home button goes back to the whole set (go_home); in movie mode, where
+    % the view is the movie's last frame and clicks do not move it either, it is
+    % inactive and its icon dimmed (set_movie_controls). The Zoom Movie toggle button
+    % switches to movie mode when pressed, and back to explore mode when released
+    % (set_app_mode); show_toggle_state draws it white on the accent blue while pressed.
+    [home_button, home_holder] = flat_button(fig, [28, 28], ...
         'Style', 'pushbutton', 'String', '', ...
-        'CData', button_icon('home', icon_colour, row_colour), ...
-        'BackgroundColor', row_colour, 'ForegroundColor', 'white', ...
-        'Position', [1, 8, 35, 42], 'TooltipString', 'Whole set', ...
-        'Callback', @go_home);
+        'CData', button_icon('home', theme.icon, theme.panel), ...
+        'TooltipString', 'Whole set', 'Callback', @go_home);
 
-    camera_button = uicontrol(fig, ...
+    [~, camera_holder] = flat_button(fig, [28, 28], ...
         'Style', 'pushbutton', 'String', '', ...
-        'CData', button_icon('camera', icon_colour, row_colour), ...
-        'BackgroundColor', row_colour, 'ForegroundColor', 'white', ...
-        'Position', [1, 8, 35, 42], 'TooltipString', 'Save screenshot', ...
-        'Callback', @save_screenshot);
+        'CData', button_icon('camera', theme.icon, theme.panel), ...
+        'TooltipString', 'Save screenshot', 'Callback', @save_screenshot);
 
-    zoom_movie_button = uicontrol(fig, ...
+    [zoom_movie_button, zoom_movie_holder] = flat_button(fig, [28, 28], ...
         'Style', 'togglebutton', 'String', '', 'Value', 0, ...
-        'Position', [1, 8, 35, 42], 'TooltipString', 'Zoom movie', ...
-        'ForegroundColor', 'white', 'Callback', @set_app_mode);
+        'TooltipString', 'Zoom movie', 'Callback', @set_app_mode);
     show_toggle_state(zoom_movie_button)
-
-    color_mode = uibuttongroup(fig, ...
-        'Title', 'Colours', 'BackgroundColor', 'black', ...
-        'ForegroundColor', 'white', 'FontWeight', 'bold', ...
-        'Units', 'pixels', 'Position', [1, 1, 72, 56], ...
-        'SelectionChangedFcn', @set_color_mode);
-    % One above the other, in pixels from the group's inner lower-left corner, 1 and 21
-    % up. The group's inner area is 43 pixels tall until the window is drawn, and 39 once
-    % its title is drawn, so the buttons, 19 tall with 1 between, fill exactly the 39
-    % (B2.36). Each is 64 wide, 'smooth' in bold, 47, with 16 for its glyph.
-    uicontrol(color_mode, ...
-        'Style', 'radiobutton', 'BackgroundColor', 'black', ...
-        'String', 'bright', 'ForegroundColor', 'white', ...
-        'Position', [3, 21, 64, 19], 'FontWeight', 'bold', ...
-        'TooltipString', 'Log colour scale: colours spaced by log(depth + 1)');
-
-    color_mode_smooth = uicontrol(color_mode, ...
-        'Style', 'radiobutton', 'BackgroundColor', 'black', ...
-        'String', 'smooth', 'ForegroundColor', 'white', ...
-        'Position', [3, 1, 64, 19], 'FontWeight', 'bold', ...
-        'TooltipString', 'Linear colour scale: colours spaced by escape depth');
-    if ~state.log_colour
-        % the launch colour mode; setting SelectedObject calls no callback
-        color_mode.SelectedObject = color_mode_smooth;
-    end
 
     % the centre boxes' tooltips in explore mode, [real imaginary]
     explore_tips = {['Real part of the pointer''s position over the frame, or of the ', ...
@@ -648,11 +645,11 @@ function mandelbrot_gui(options)
     % The two centre boxes are 120 pixels wide, sized for the readouts explore mode
     % writes rather than for full precision: every readout down to a frame width of
     % 1e-12 at every resolution entry, at most 19 characters such as
-    % '-0.8400187517525900', 113 pixels in the default font. A longer readout, of a
-    % deeper zoom, is cut to fit by explore_mouse_move, in full in the box's tooltip
-    % (B3.11). They were 145 wide, enough for any '%.17g' text (B2.26). They are edit
-    % boxes in both modes. In explore mode they are the readout, and a coordinate typed
-    % in one and entered goes there (go_to_x, go_to_y); a key pressed in one pauses its
+    % '-0.8400187517525900', 114 pixels in Segoe UI 9. A longer readout, of a deeper
+    % zoom, is cut to fit by explore_mouse_move, in full in the box's tooltip (B3.11).
+    % They were 145 wide, enough for any '%.17g' text (B2.26). They are edit boxes in
+    % both modes. In explore mode they are the readout, and a coordinate typed in one
+    % and entered goes there (go_to_x, go_to_y); a key pressed in one pauses its
     % readout until the entry is taken or refused, or Tab or Escape is pressed
     % (pause_readout), so typing is never overwritten. Their tooltip, kept as UserData
     % for explore_mouse_move, says so. In movie mode they hold the movie centre in full,
@@ -661,84 +658,130 @@ function mandelbrot_gui(options)
         'Visible', 'on', 'Style', 'edit', 'UserData', explore_tips{1}, ...
         'TooltipString', explore_tips{1}, 'Callback', @go_to_x, ...
         'KeyPressFcn', @(~, event) pause_readout(1, event), ...
-        'Position', [1, 8, 120, 20]);
+        'BackgroundColor', theme.field, 'Position', [1, 6, 120, 24]);
 
     show_y_center = uicontrol(fig, ...
         'Visible', 'on', 'Style', 'edit', 'UserData', explore_tips{2}, ...
         'TooltipString', explore_tips{2}, 'Callback', @go_to_y, ...
         'KeyPressFcn', @(~, event) pause_readout(2, event), ...
-        'Position', [1, 8, 120, 20]);
+        'BackgroundColor', theme.field, 'Position', [1, 6, 120, 24]);
     % the readouts explore_mouse_move writes, through the state
     state.show_x_center = show_x_center;
     state.show_y_center = show_y_center;
 
-    current_center_text = row_label(fig, 'Position:');
-    plus_i_text = row_label(fig, '+  i');
-    set_center_text = row_label(fig, 'Center:');
+    current_center_text = row_caption(fig, 'Position');
+    set_center_text = row_caption(fig, 'Center');
     set_center_text.Visible = 'off';
+    % '+ i' between the boxes, in the captions' grey at the controls' size, centred on
+    % the boxes' line
+    plus_i_text = uicontrol(fig, 'Style', 'text', 'String', '+ i', ...
+        'ForegroundColor', theme.caption, 'Position', [1, 6, 10, 20]);
+    plus_i_text.Position(3:4) = ceil(plus_i_text.Extent(3:4));
+    plus_i_bottom = 6 + floor((24 - plus_i_text.Position(4)) / 2);
 
     % The movie controls (movie mode), laid out together just right of the Zoom Movie
-    % button: Make Movie, 20 pixels tall, on the labels' line, over the movie-time box
-    % and its unit, a small 's' label just right of the box, on its line; the box also
-    % has a tooltip saying what it sets (B2.34). The box had a 'Seconds:' label to its
-    % left, which made the group wider than it needs to be.
-    movie_time_label = row_label(fig, 's');
-    movie_time_label.Position(2) = 8;
+    % button: Make Movie, a flat button in the accent blue, and the movie-time box right
+    % of it, with the caption 'Seconds' above the box, as every box has one; the box
+    % also has a tooltip saying what it sets (B2.34). The box had a 'Seconds:' label to
+    % its left, and then a small 's' label to its right, under Make Movie.
+    movie_time_label = row_caption(fig, 'Seconds');
     movie_time_label.Visible = 'off';
-
-    % like every edit box here, it keeps the default colours, black text on a box the
-    % system draws white; a black background hid their text (B2.24)
     movie_time = uicontrol(fig, ...
-        'Style', 'edit', 'Position', [1, 8, 40, 20], ...
+        'Style', 'edit', 'Position', [1, 6, 40, 24], 'BackgroundColor', theme.field, ...
         'String', setting_string(state.movie_seconds), ...
         'TooltipString', sprintf(['The movie''s length in seconds, at %d frames per ', ...
         'second: %g s or more, for at least 2 frames; empty for automatic, 1 s per ', ...
         'decade of zoom, at least 2 s'], movie_frame_rate, 1.5 / movie_frame_rate), ...
         'Visible', 'off', 'Callback', @set_movie_time);
+    movie_time.Position(3) = max(movie_time.Position(3), movie_time_label.Position(3));
 
-    % Make Movie, as wide as its bold text with a margin, 80 pixels, and the box below
-    % it, with its 's' label, as wide as Make Movie; its tooltip gives the movie's range
-    % too in movie mode (set_movie_controls)
+    % Make Movie, as wide as its text with a 10-pixel margin each side; its tooltip
+    % gives the movie's range too in movie mode (set_movie_controls)
     make_movie_tip = ['Render the zoom movie, from the whole set to the view, and ', ...
         'save it: asks where, offering movie.mp4 in the current folder (movie.avi ', ...
         'where ffmpeg is not installed)'];
-    make_movie_button = uicontrol(fig, ...
-        'Visible', 'off', 'Style', 'pushbutton', ...
-        'Position', [1, 31, 80, 20], 'String', 'Make Movie', ...
-        'FontWeight', 'bold', 'TooltipString', make_movie_tip, ...
-        'Callback', @make_movie_callback);
-    make_movie_button.Position(3) = max(movie_time.Position(3) + 3 + ...
-        movie_time_label.Position(3), ceil(make_movie_button.Extent(3)) + 10);
-    movie_time.Position(3) = make_movie_button.Position(3) - 3 - ...
-        movie_time_label.Position(3);
+    [make_movie_button, make_movie_holder] = flat_button(fig, [80, 24], ...
+        'Style', 'pushbutton', 'String', 'Make Movie', ...
+        'BackgroundColor', theme.accent, 'ForegroundColor', [1, 1, 1], ...
+        'TooltipString', make_movie_tip, 'Callback', @make_movie_callback);
+    make_movie_holder.Position(3) = ceil(make_movie_button.Extent(3)) + 14;
+    make_movie_button.Position(3) = make_movie_holder.Position(3) + 4;
+    set([make_movie_holder, make_movie_button], 'Visible', 'off');
 
     % The zoom menu's entries, as fractions of the frame, zoom_rect_frac, largest first,
     % shown as the zoom factor, 1 / zoom_rect_frac: 2, 4, 10 and 100, and the launch
     % fraction, if it is not one of them, as an entry of its own, in order. It is as
     % wide as its widest entry with the 19 pixels for the arrow (B2.32), such as '33.33',
-    % 50, and at least as wide as its label, 'Zoom x:' (a multiplication sign,
-    % char(215)), 48 in bold. It is shown in explore mode only: in movie mode a click
-    % does not zoom.
+    % and at least as wide as its caption, 'Zoom x' (a multiplication sign, char(215)).
+    % It is shown in explore mode only: in movie mode a click does not zoom.
     zoom_list = 1 ./ [2, 4, 10, 100];
     if ~any(zoom_list == state.zoom_rect_frac)
         zoom_list = sort([zoom_list, state.zoom_rect_frac], 'descend');
     end
     zoom_menu = uicontrol(fig, ...
-        'Style', 'popupmenu', ...
-        'Position', [1, 8, 56, 20], ...
+        'Style', 'popupmenu', 'BackgroundColor', theme.field, ...
+        'Position', [1, 6, 56, 24], ...
         'String', compose('%.4g', 1 ./ zoom_list'), ...
         'Value', find(zoom_list == state.zoom_rect_frac), ...
         'TooltipString', ['Zoom factor of a click: a left click zooms in this many ', ...
         'times, onto the rectangle, and a right click out'], ...
         'Callback', @set_zoom_factor);
-    zoom_label = row_label(fig, ['Zoom ', char(215), ':']);
+    zoom_label = row_caption(fig, ['Zoom ', char(215)]);
     zoom_menu.Position(3) = max(menu_width(zoom_menu), zoom_label.Position(3));
+
+    % the colormap menu, as wide as its widest entry, 'Summer', with the 19 pixels for
+    % the arrow (B2.32)
+    cmap_list = colormap_names();  % the menu's entries, which cmap_name must be one of
+    cmap_menu = uicontrol(fig, ...
+        'Style', 'popupmenu', 'String', cmap_list, 'BackgroundColor', theme.field, ...
+        'Value', find(strcmpi(cmap_list, state.cmap_name)), ...
+        'Position', [1, 6, 94, 24], 'TooltipString', 'Colormap of the escapes', ...
+        'Callback', @set_color_map);
+    cmap_menu.Position(3) = menu_width(cmap_menu);
+    cmap_label = row_caption(fig, 'Colormap');
+
+    % The colour-scale menu, Bright or Smooth, in place of the bordered Colours group of
+    % two radio buttons it replaced; the entry of the log_colour input is selected at
+    % launch.
+    colour_mode_menu = uicontrol(fig, ...
+        'Style', 'popupmenu', 'String', {'Bright'; 'Smooth'}, ...
+        'BackgroundColor', theme.field, 'Value', 2 - logical(state.log_colour), ...
+        'Position', [1, 6, 60, 24], 'TooltipString', ['Bright: a log colour scale, ', ...
+        'colours spaced by log(depth + 1). Smooth: a linear colour scale, colours ', ...
+        'spaced by escape depth'], 'Callback', @set_color_mode);
+    colour_mode_menu.Position(3) = menu_width(colour_mode_menu);
+    colour_mode_label = row_caption(fig, 'Colours');
+
+    % the colour-levels and max-depth boxes are as wide as their captions, and at least
+    % 44 pixels
+    levels_label = row_caption(fig, 'Levels');
+    levels_box = uicontrol(fig, ...
+        'Style', 'edit', 'BackgroundColor', theme.field, ...
+        'Position', [1, 6, max(44, levels_label.Position(3)), 24], ...
+        'String', setting_string(state.depth_levels), ...
+        'TooltipString', ['Steps past the frame''s shallowest escape to keep iterating, ', ...
+        'a positive integer; a point not escaped by then is drawn black, as interior'], ...
+        'Callback', @enter_color_levels);
+
+    % The max-depth box shows a fixed cap in the text colour and, while it is automatic,
+    % the cap the view uses in grey, written on every draw (SHOW_MAX_DEPTH), with a
+    % tooltip to match; a key that types in it marks it edited (mark_max_depth_typed),
+    % so the grey number entered unchanged stays automatic (enter_max_depth).
+    depth_label = row_caption(fig, 'Max depth');
+    depth_box = uicontrol(fig, ...
+        'Style', 'edit', 'BackgroundColor', theme.field, ...
+        'Position', [1, 6, max(44, depth_label.Position(3)), 24], ...
+        'String', setting_string(state.max_search_depth), ...
+        'UserData', struct('automatic', '', 'edited', false), ...
+        'TooltipString', 'Hard cap on the search for the first escape', ...
+        'KeyPressFcn', @mark_max_depth_typed, 'Callback', @enter_max_depth);
+    state.max_depth_box = depth_box;  % the box SHOW_MAX_DEPTH writes
 
     % the resolution menu's entries, [width height] pixels, one per row, shown as WxH;
     % the launch resolution is one of them, and is selected at launch. A menu draws its
     % entry whole only with 19 pixels beside it for the arrow (B2.32), so the menu is
-    % as wide as its widest entry and those 19: '1920x1080' is 58 wide in the default
-    % font, so 77, and a launch entry such as '10000x9999', 64, widens it to 83
+    % as wide as its widest entry and those 19, and a launch entry such as '10000x9999'
+    % widens it
     preset_resolutions = [1920, 1080; 1280, 720; 1100, 600; 858, 480; 480, 360; 352, 240];
     resolution_list = preset_resolutions;
     if ~ismember(state.resolution, resolution_list, 'rows')
@@ -747,49 +790,14 @@ function mandelbrot_gui(options)
         resolution_list = sortrows([resolution_list; state.resolution], [-1, -2]);
     end
     resolution_menu = uicontrol(fig, ...
-        'Style', 'popupmenu', ...
-        'Position', [1, 8, 88, 20], ...
+        'Style', 'popupmenu', 'BackgroundColor', theme.field, ...
+        'Position', [1, 6, 88, 24], ...
         'String', compose('%dx%d', resolution_list), ...
         'Value', find(ismember(resolution_list, state.resolution, 'rows')), ...
+        'TooltipString', 'Frame size in pixels; the window can also be resized by hand', ...
         'Callback', @set_resolution);
     resolution_menu.Position(3) = menu_width(resolution_menu);
-    resolution_label = row_label(fig, 'Resolution:');
-
-    cmap_list = colormap_names();  % the menu's entries, which cmap_name must be one of
-
-    % as wide as its widest entry, 'Summer', with the 19 pixels for the arrow, 62 (B2.32)
-    cmap_menu = uicontrol(fig, ...
-        'Style', 'popup', 'String', cmap_list, ...
-        'Value', find(strcmpi(cmap_list, state.cmap_name)), ...
-        'Position', [1, 8, 94, 20], ...
-        'Callback', @set_color_map);
-    cmap_menu.Position(3) = menu_width(cmap_menu);
-    cmap_label = row_label(fig, 'Colormap:');
-
-    % the colour-levels and max-depth boxes are as wide as their labels
-    levels_label = row_label(fig, 'Color Levels:');
-    levels_box = uicontrol(fig, ...
-        'Style', 'edit', ...
-        'Position', [1, 8, levels_label.Position(3), 20], ...
-        'String', setting_string(state.depth_levels), ...
-        'TooltipString', ['Steps past the frame''s shallowest escape to keep iterating, ', ...
-        'a positive integer; a point not escaped by then is drawn black, as interior'], ...
-        'Callback', @enter_color_levels);
-
-    % The max-depth box shows a fixed cap in black and, while it is automatic, the cap
-    % the view uses in grey, written on every draw (SHOW_MAX_DEPTH), with a tooltip to
-    % match; a key that types in it marks it edited (mark_max_depth_typed), so the grey
-    % number entered unchanged stays automatic (enter_max_depth).
-    depth_label = row_label(fig, 'Max Depth:');
-    depth_box = uicontrol(fig, ...
-        'Style', 'edit', ...
-        'Position', [1, 8, depth_label.Position(3), 20], ...
-        'String', setting_string(state.max_search_depth), ...
-        'BackgroundColor', [1, 1, 1], ...
-        'UserData', struct('automatic', '', 'edited', false), ...
-        'TooltipString', 'Hard cap on the search for the first escape', ...
-        'KeyPressFcn', @mark_max_depth_typed, 'Callback', @enter_max_depth);
-    state.max_depth_box = depth_box;  % the box SHOW_MAX_DEPTH writes
+    resolution_label = row_caption(fig, 'Resolution');
 
     % 'GPU', or, with a usable GPU, 'GPU: ' and its short name (GPU_SHORT_NAME), with its
     % full name in the tooltip (GPU_CHECKBOX_TEXT); as wide as its text with 18 pixels for
@@ -797,9 +805,7 @@ function mandelbrot_gui(options)
     % ellipsis (SHORTEN_TO_FIT), 'GPU: RX 9070 XT' still whole
     [gpu_label, gpu_tip] = gpu_checkbox_text();
     gpu_mode = uicontrol(fig, ...
-        'Style', 'checkbox', 'Position', [1, 8, 44, 20], ...
-        'String', gpu_label, 'BackgroundColor', 'Black', ...
-        'ForegroundColor', 'white', 'FontWeight', 'bold', ...
+        'Style', 'checkbox', 'Position', [1, 6, 44, 24], 'String', gpu_label, ...
         'Value', double(strcmp(state.computation_mode, 'gpu')), ...
         'TooltipString', gpu_tip, 'Visible', 'on', 'Callback', @set_gpu_mode);
     gpu_mode.Position(3) = max(44, shorten_to_fit(gpu_mode, 18, 108));
@@ -808,44 +814,63 @@ function mandelbrot_gui(options)
             'TooltipString', 'No usable GPU (canUseGPU() is false)');
     end
 
-    % The scale bar (SHOW_SCALE_BAR), at the right end of the row: a white line with a
-    % tick at each end, up to 100 pixels long, and the distance it stands for written
-    % above it, in an axes of its own, 104 by 42 pixels, whose data units are its
-    % pixels. show_frame redraws it on every draw. Its handle is hidden, and the frame's
-    % axes made current again, so the frame's axes stay the figure's current axes.
-    scale_axes = axes(fig, 'Units', 'pixels', 'Position', [1, 8, 104, 42], ...
-        'XLim', [0, 104], 'YLim', [0, 42], 'Visible', 'off', ...
+    % The scale bar (SHOW_SCALE_BAR), at the right end of the row: a light line with a
+    % tick at each end, up to 100 pixels long, level with the middle of the controls,
+    % and the distance it stands for written above it, in an axes of its own, 104 by 38
+    % pixels, whose data units are its pixels. show_frame redraws it on every draw. Its
+    % handle is hidden, and the frame's axes made current again, so the frame's axes
+    % stay the figure's current axes.
+    scale_axes = axes(fig, 'Units', 'pixels', 'Position', [1, 8, 104, 38], ...
+        'XLim', [0, 104], 'YLim', [0, 38], 'Visible', 'off', ...
         'HitTest', 'off', 'PickableParts', 'none', 'HandleVisibility', 'off');
-    line(scale_axes, NaN, NaN, 'Color', 'white', 'LineWidth', 1.5, ...
+    line(scale_axes, NaN, NaN, 'Color', theme.text, 'LineWidth', 1, ...
         'Tag', 'scale_bar_line', 'HitTest', 'off');
-    text(scale_axes, 52, 40, '', 'Color', 'white', 'FontWeight', 'bold', ...
+    text(scale_axes, 52, 36, '', 'Color', theme.text, 'FontName', ui_font(), ...
         'FontSize', 8, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'top', ...
         'Interpreter', 'tex', 'Tag', 'scale_bar_label', 'HitTest', 'off');
     fig.CurrentAxes = frame_axes;
     state.scale_bar = scale_axes;
 
+    % The panel's thin rules, in PANEL_THEME's rule colour: one along its top edge,
+    % between it and the frame, and one between each group of the row and the next,
+    % which lay_out_row places, and hides at the start of a line.
+    rule = @(tag) uipanel(fig, 'Units', 'pixels', 'Position', [1, 8, 1, 36], ...
+        'BorderType', 'none', 'BackgroundColor', theme.rule, 'Tag', tag);
+    top_rule = rule('panel_top_rule');
+    group_rules = [rule('panel_group_rule'), rule('panel_group_rule'), ...
+        rule('panel_group_rule')];
+
     % The row's items, left to right, each a group of controls laid out together: the
     % controls, each one's offset [across up] in pixels from the item's left edge and
-    % its line's bottom, and the modes it is shown in (lay_out_row). The scale bar comes
-    % last, and goes to the right end of the row.
+    % its line's bottom, the modes each is shown in, and the rule before the item if it
+    % starts a group (lay_out_row). The groups: the view (home, the centre boxes and,
+    % in explore mode, the zoom menu); the colours (colormap, colour scale and colour
+    % levels); the computation (max depth, resolution and GPU); and the output (the
+    % screenshot and Zoom Movie buttons and, in movie mode, the movie controls just
+    % right of Zoom Movie). The scale bar comes last, and goes to the right end of the
+    % row.
+    both = {'explore', 'movie'};
     plus_across = show_x_center.Position(3) + 3;
     y_across = plus_across + plus_i_text.Position(3) + 3;
+    make_movie_across = 2 * (28 + 6);
+    time_across = make_movie_across + make_movie_holder.Position(3) + 6;
     row_items = [ ...
-        row_item([home_button, camera_button, zoom_movie_button], ...
-        [0, 8; 41, 8; 82, 8], {'explore', 'movie'}), ...
-        row_item([make_movie_button, movie_time, movie_time_label], ...
-        [0, 31; 0, 8; movie_time.Position(3) + 3, 8], {'movie'}), ...
+        row_item(home_holder, [0, 4], both), ...
         row_item([show_x_center, current_center_text, set_center_text, plus_i_text, ...
-        show_y_center], [0, 8; 0, 31; 0, 31; plus_across, 8; y_across, 8], ...
-        {'explore', 'movie'}), ...
-        row_item([zoom_menu, zoom_label], [0, 8; 0, 31], {'explore'}), ...
-        row_item(color_mode, [0, 1], {'explore', 'movie'}), ...
-        row_item([resolution_menu, resolution_label], [0, 8; 0, 31], {'explore', 'movie'}), ...
-        row_item([cmap_menu, cmap_label], [0, 8; 0, 31], {'explore', 'movie'}), ...
-        row_item([levels_box, levels_label], [0, 8; 0, 31], {'explore', 'movie'}), ...
-        row_item([depth_box, depth_label], [0, 8; 0, 31], {'explore', 'movie'}), ...
-        row_item(gpu_mode, [0, 8], {'explore', 'movie'}), ...
-        row_item(scale_axes, [0, 8], {'explore', 'movie'})];
+        show_y_center], [0, 6; 0, 30; 0, 30; plus_across, plus_i_bottom; y_across, 6], ...
+        both), ...
+        row_item([zoom_menu, zoom_label], [0, 6; 0, 30], {'explore'}), ...
+        row_item([cmap_menu, cmap_label], [0, 6; 0, 30], both, group_rules(1)), ...
+        row_item([colour_mode_menu, colour_mode_label], [0, 6; 0, 30], both), ...
+        row_item([levels_box, levels_label], [0, 6; 0, 30], both), ...
+        row_item([depth_box, depth_label], [0, 6; 0, 30], both, group_rules(2)), ...
+        row_item([resolution_menu, resolution_label], [0, 6; 0, 30], both), ...
+        row_item(gpu_mode, [0, 6], both), ...
+        row_item([camera_holder, zoom_movie_holder, make_movie_holder, movie_time, ...
+        movie_time_label], [0, 4; 28 + 6, 4; make_movie_across, 6; time_across, 6; ...
+        time_across, 30], {both, both, {'movie'}, {'movie'}, {'movie'}}, ...
+        group_rules(3)), ...
+        row_item(scale_axes, [0, 8], both)];
     layout_width = state.resolution(1);  % the frame width the row was last laid out for
 
     % The figure is the frame with the control row below it, as wide as the wider of the
@@ -909,33 +934,30 @@ function mandelbrot_gui(options)
     %%%%%% Program the Functionality of Features %%%%%%
 
     % Arguments of every nested callback below:
-    %   src      handle of the control whose callback fired (for the Colours group's
-    %            SelectionChangedFcn, the button group itself)
-    %   event    event data; for SelectionChangedFcn a structure with the fields
-    %              EventName  'SelectionChanged' (read only)
-    %              OldValue   handle of the previously selected object, or empty
-    %              NewValue   handle of the currently selected object
+    %   src      handle of the control whose callback fired
+    %   event    event data, empty for a uicontrol's Callback; a KeyPressFcn's is the
+    %            key data, with the fields Key, Character and Modifier
     %   A callback that does not read src or event takes ~ in its place; each callback is
     %   called with these two arguments only.
 
-    % The launch hint: 'Left-click to zoom in, right-click to zoom out' in white, on a
-    % semi-transparent black box, centred across the frame near its top, in the frame's
-    % own axes. It is not a dialog: it takes no click (HitTest off, PickableParts none),
-    % so a click on it zooms as anywhere on the frame. It goes after 5 s (a single-shot
-    % timer) or on the first mouse press in the window (a WindowMousePress listener),
-    % whichever comes first, and with any redraw, whose IMAGESC clears the axes. Being
-    % drawn over the frame, not in it, it is never in a screenshot, drawn from
-    % depth_map, nor in a movie frame, computed afresh.
+    % The launch hint: 'Left-click to zoom in, right-click to zoom out' in white, in the
+    % panel's font, on a semi-transparent box of the panel's charcoal, centred across
+    % the frame near its top, in the frame's own axes. It is not a dialog: it takes no
+    % click (HitTest off, PickableParts none), so a click on it zooms as anywhere on the
+    % frame. It goes after 5 s (a single-shot timer) or on the first mouse press in the
+    % window (a WindowMousePress listener), whichever comes first, and with any redraw,
+    % whose IMAGESC clears the axes. Being drawn over the frame, not in it, it is never
+    % in a screenshot, drawn from depth_map, nor in a movie frame, computed afresh.
     function show_launch_hint()
         shown = getpixelposition(frame_axes);
         per_pixel = state.resolution(1) / shown(3);  % frame pixels per screen pixel
         across = (state.resolution(1) + 1) / 2;
-        box = patch(frame_axes, NaN(1, 4), NaN(1, 4), [0, 0, 0], 'FaceAlpha', 0.6, ...
+        box = patch(frame_axes, NaN(1, 4), NaN(1, 4), theme.panel, 'FaceAlpha', 0.75, ...
             'EdgeColor', 'none', 'HitTest', 'off', 'PickableParts', 'none', ...
             'Clipping', 'on', 'Tag', 'launch_hint');
         words = text(frame_axes, across, 0.5 + 36 * per_pixel, ...
             'Left-click to zoom in, right-click to zoom out', 'Color', 'white', ...
-            'FontSize', 12, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', ...
+            'FontName', ui_font(), 'FontSize', 12, 'HorizontalAlignment', 'center', ...
             'VerticalAlignment', 'middle', 'HitTest', 'off', 'PickableParts', 'none', ...
             'Clipping', 'on', 'Tag', 'launch_hint');
         extent = words.Extent;  % data units, the frame's pixels
@@ -1135,16 +1157,18 @@ function mandelbrot_gui(options)
     % Show the movie controls and make the centre boxes hold the movie centre (in_movie
     % true), or hide them and turn the boxes back into readouts that go where a
     % coordinate typed in them says (false), leaving the controls as they are at launch
-    % (B2.23). The movie-only controls are the 'Center:' label, Make Movie, the
-    % movie-time box and its 's' label; 'Position:' and the zoom menu and its
-    % label are shown only in explore mode, and the home button is enabled only there.
-    % The row is then laid out again for the mode (lay_out_row), at the same size.
-    % Either way the centre boxes have a tooltip saying what they set (B2.34), and
-    % neither box's readout is paused. In movie mode Make Movie's tooltip gives the
-    % movie's range, and the movie-time box the automatic length if movie_seconds is
-    % empty; back in explore mode both are as at launch.
+    % (B2.23). The movie-only controls are the 'Center' caption, Make Movie, the
+    % movie-time box and its 'Seconds' caption; 'Position' and the zoom menu and its
+    % caption are shown only in explore mode, and the home button works only there: in
+    % movie mode it is inactive, its icon dimmed, rather than disabled, which would draw
+    % it as a grey square. The row is then laid out again for the mode (lay_out_row), at
+    % the same size. Either way the centre boxes have a tooltip saying what they set
+    % (B2.34), and neither box's readout is paused. In movie mode Make Movie's tooltip
+    % gives the movie's range, and the movie-time box the automatic length if
+    % movie_seconds is empty; back in explore mode both are as at launch.
     function set_movie_controls(in_movie)
-        movie_only = [set_center_text, make_movie_button, movie_time_label, movie_time];
+        movie_only = [set_center_text, make_movie_holder, make_movie_button, ...
+            movie_time_label, movie_time];
         explore_only = [current_center_text, zoom_menu, zoom_label];
         if in_movie
             set(movie_only, 'Visible', 'on');
@@ -1154,7 +1178,9 @@ function mandelbrot_gui(options)
                 'width %g to %g, %.3g decades'], make_movie_tip, ...
                 state.movie_start_width, state.width, zoom_exponent));
             show_movie_seconds()
-            home_button.Enable = 'off';  % the view stays the movie's last frame
+            % the view stays the movie's last frame
+            set(home_button, 'Enable', 'inactive', ...
+                'CData', button_icon('home', theme.dimmed, theme.panel));
             state.readout_paused = [false, false];
             set(uicontrol(show_x_center), 'Style', 'edit', 'Callback', @enter_x_callback, ...
                 'TooltipString', ['Real part of the movie''s centre, which Make Movie ', ...
@@ -1167,7 +1193,8 @@ function mandelbrot_gui(options)
             set(make_movie_button, 'TooltipString', make_movie_tip);
             set(movie_time, 'String', setting_string(state.movie_seconds));
             set(explore_only, 'Visible', 'on');
-            home_button.Enable = 'on';
+            set(home_button, 'Enable', 'on', ...
+                'CData', button_icon('home', theme.icon, theme.panel));
             state.readout_paused = [false, false];
             set(uicontrol(show_x_center), 'Style', 'edit', 'Callback', @go_to_x, ...
                 'TooltipString', explore_tips{1});
@@ -1330,24 +1357,20 @@ function mandelbrot_gui(options)
         show_readouts()  % moves the rectangle too, at its new size
     end
 
-    % Colours buttons: set log_colour from the selected button's label, and redraw.
-    function set_color_mode(src, event)
-        get_color_mode = get(event.NewValue, 'String');
-        log_colour = state.log_colour;
-        if strcmp(get_color_mode, 'bright')
-            log_colour = 1;
-        elseif strcmp(get_color_mode, 'smooth')
-            log_colour = 0;
+    % Colour-scale menu: set log_colour from the chosen entry, 1 for Bright (a log scale)
+    % and 0 for Smooth (a linear one), and redraw. An entry outside the menu, which only
+    % code can make, is refused with a warning, as the other menus refuse one.
+    function set_color_mode(src, ~)
+        choice = get(src, 'Value');
+        if ~(is_positive_integer(choice) && choice <= numel(src.String))
+            set(src, 'Value', 2 - logical(state.log_colour));
+            warning('mandelbrot_gui:invalid_colour_mode', ...
+                'Ignored menu entry %s: there are %d colour scales; kept %s.', ...
+                mat2str(choice), numel(src.String), src.String{src.Value});
+            return
         end
-        draw_with_setting('log_colour', log_colour, @() select_colour_button(src));
-    end
-
-    % Select the Colours button of the state's log_colour, bright for 1 and smooth for 0;
-    % setting SelectedObject calls no callback.
-    function select_colour_button(group)
-        labels = {'smooth', 'bright'};
-        group.SelectedObject = findall(group, 'Style', 'radiobutton', ...
-            'String', labels{1 + logical(state.log_colour)});
+        draw_with_setting('log_colour', double(choice == 1), ...
+            @() set(src, 'Value', 2 - logical(state.log_colour)));
     end
 
     % Movie-time box, movie mode: store the movie's length in seconds, if valid: it must
@@ -1371,15 +1394,15 @@ function mandelbrot_gui(options)
         end
     end
 
-    % The Zoom Movie toggle button's look: its icon white on blue while it is pressed,
-    % light grey on the row's black while it is released.
+    % The Zoom Movie toggle button's look: its icon white on the accent blue while it is
+    % pressed, light grey on the panel's charcoal while it is released.
     function show_toggle_state(button)
         if get(button, 'Value')
-            set(button, 'CData', button_icon('movie', [1, 1, 1], pressed_colour), ...
-                'BackgroundColor', pressed_colour);
+            set(button, 'CData', button_icon('movie', [1, 1, 1], theme.accent), ...
+                'BackgroundColor', theme.accent, 'ForegroundColor', [1, 1, 1]);
         else
-            set(button, 'CData', button_icon('movie', icon_colour, row_colour), ...
-                'BackgroundColor', row_colour);
+            set(button, 'CData', button_icon('movie', theme.icon, theme.panel), ...
+                'BackgroundColor', theme.panel, 'ForegroundColor', theme.text);
         end
     end
 
@@ -1628,47 +1651,61 @@ function mandelbrot_gui(options)
 
     % Lay the control row out for a frame frame_width pixels wide on screen, and return
     % [width height], the figure's width and the row's height, in pixels (B2.27). The
-    % figure is as wide as the frame, or as the widest item of the row (row_items) if
-    % that is wider. The items go left to right, 6 pixels apart, from the left edge, in
-    % the order of row_items, each mode showing its own (the movie controls in movie
-    % mode, the zoom menu in explore mode); an item that would pass the figure's right
-    % edge starts a new line below, so the row wraps rather than widen the figure. The
-    % scale bar goes flush with the right edge, on the last line, or on a line of its
-    % own if the last has no room. Each line is 56 pixels tall, and the row has as many
-    % as the mode that needs more, in either mode, so a switch of mode moves controls
-    % but never the frame. An item hidden in the current mode is placed where the other
-    % mode shows it. The frame width is kept in layout_width for a switch of mode. With
-    % apply false, nothing is placed or kept: only the extent is returned, for a resize
-    % by hand to measure the row before its frame is computed.
+    % figure is as wide as the frame, or as the widest item of the row (row_items) with
+    % its margins if that is wider. The items go left to right, from 6 pixels in from
+    % the left edge, in the order of row_items, each showing the controls of the mode
+    % (the movie controls in movie mode, the zoom menu in explore mode): 6 pixels apart
+    % within a group, and 13 apart between one group and the next, with the group's
+    % rule in the middle of those 13. An item that would come nearer than 6 pixels to
+    % the figure's right edge starts a new line below, so the row wraps rather than
+    % widen the figure, and a rule at the start of a line is hidden. The scale bar goes
+    % 6 pixels in from the right edge, on the last line, or on a line of its own if the
+    % last has no room. Each line is 50 pixels tall, and the row has as many as the
+    % mode that needs more, in either mode, so a switch of mode moves controls but never
+    % the frame; the top rule runs along the row's top edge, across the figure. A
+    % control hidden in the current mode is placed where the other mode shows it. The
+    % frame width is kept in layout_width for a switch of mode. With apply false,
+    % nothing is placed or kept: only the extent is returned, for a resize by hand to
+    % measure the row before its frame is computed.
     function extent = lay_out_row(frame_width, apply)
         if nargin < 2 || apply
             layout_width = frame_width;
         end
+        margin = 6;
         gap = 6;
-        line_height = 56;
-        widths = arrayfun(@item_width, row_items);
-        figure_width = max([frame_width, widths]);
+        group_gap = 13;
+        line_height = 50;
         modes = {'explore', 'movie'};
+        n_items = numel(row_items);
+        widths = zeros(n_items, 2);  % each item's width in each mode, 0 if not shown
+        for m = 1:2
+            widths(:, m) = arrayfun(@(item) item_width(item, modes{m}), row_items);
+        end
+        figure_width = max([frame_width, max(widths(:)) + 2 * margin]);
+        right = figure_width - margin;  % the rightmost pixel an item may cover
         places = cell(1, 2);  % for each mode, each item's [left line], NaN if not shown
         lines = [1, 1];
         for m = 1:2
-            place = nan(numel(row_items), 2);
-            left = 1;
-            for k = find(cellfun(@(shown) any(strcmp(shown, modes{m})), ...
-                    {row_items.modes}))
-                if k == numel(row_items)  % the scale bar, flush right
-                    if figure_width - widths(k) + 1 < left
+            place = nan(n_items, 2);
+            next = 1 + margin;  % the first pixel past the line's last item
+            for k = find(widths(:, m) > 0)'
+                if k == n_items  % the scale bar, at the right end
+                    if right - widths(k, m) + 1 < next + gap
                         lines(m) = lines(m) + 1;
                     end
-                    place(k, :) = [figure_width - widths(k) + 1, lines(m)];
+                    place(k, :) = [right - widths(k, m) + 1, lines(m)];
                     continue
                 end
-                if left > 1 && left + widths(k) - 1 > figure_width
-                    lines(m) = lines(m) + 1;
-                    left = 1;
+                left = next;
+                if next > 1 + margin  % not the first on its line
+                    left = next + gap + (group_gap - gap) * ~isempty(row_items(k).rule);
+                    if left + widths(k, m) - 1 > right
+                        lines(m) = lines(m) + 1;
+                        left = 1 + margin;
+                    end
                 end
                 place(k, :) = [left, lines(m)];
-                left = left + widths(k) + gap;
+                next = left + widths(k, m);
             end
             places{m} = place;
         end
@@ -1678,74 +1715,161 @@ function mandelbrot_gui(options)
         if nargin > 1 && ~apply
             return
         end
-        for k = 1:numel(row_items)
-            place = places{current}(k, :);
-            if isnan(place(1))
-                place = places{3 - current}(k, :);
-            end
-            bottom = (n_lines - place(2)) * line_height;
+        on_off = {'off', 'on'};
+        for k = 1:n_items
             item = row_items(k);
             for c = 1:numel(item.controls)
-                item.controls(c).Position(1:2) = [place(1), bottom] + item.offsets(c, :);
+                % where the current mode shows the control, or else where the other does
+                m = current;
+                if ~any(strcmp(item.modes{c}, modes{m}))
+                    m = 3 - m;
+                end
+                bottom = (n_lines - places{m}(k, 2)) * line_height;
+                item.controls(c).Position(1:2) = [places{m}(k, 1), bottom] + ...
+                    item.offsets(c, :);
+            end
+            if ~isempty(item.rule)
+                place = places{current}(k, :);
+                shown = ~isnan(place(1)) && place(1) > 1 + margin;
+                if shown
+                    item.rule.Position = [place(1) - ceil(group_gap / 2), ...
+                        (n_lines - place(2)) * line_height + 8, 1, 36];
+                else  % hidden, at the left margin, so it stays on the figure
+                    item.rule.Position = [1, 8, 1, 36];
+                end
+                item.rule.Visible = on_off{1 + shown};
             end
         end
+        top_rule.Position = [1, n_lines * line_height, figure_width, 1];
     end
 end
 
-function width = item_width(item)
-% ITEM_WIDTH  How wide a row item is: the right edge of its rightmost control, in pixels.
-%   width = item_width(item)
+function width = item_width(item, mode)
+% ITEM_WIDTH  How wide a row item is in a mode: the right edge of its rightmost control shown.
+%   width = item_width(item, mode)
 %
 % Inputs
 %   item   a row item, ROW_ITEM's struct
+%   mode   'explore' or 'movie'
 % Output
-%   width  pixels
+%   width  pixels, 0 if the item shows no control in that mode
 %
 % See also ROW_ITEM
 
     width = 0;
     for c = 1:numel(item.controls)
-        width = max(width, item.offsets(c, 1) + item.controls(c).Position(3));
+        if any(strcmp(item.modes{c}, mode))
+            width = max(width, item.offsets(c, 1) + item.controls(c).Position(3));
+        end
     end
 end
 
-function item = row_item(controls, offsets, modes)
+function item = row_item(controls, offsets, modes, rule)
 % ROW_ITEM  One item of the control row: controls MANDELBROT_GUI's lay_out_row places together.
 %   item = row_item(controls, offsets, modes)
+%   item = row_item(controls, offsets, modes, rule)
 %
 % Inputs
-%   controls  1-by-n graphics handles, uicontrols, a button group or an axes, each in
-%             pixels, its width and height already set
+%   controls  1-by-n graphics handles, uicontrols, uipanels holding a flat button
+%             (FLAT_BUTTON) or an axes, each in pixels, its width and height already set
 %   offsets   n-by-2 [across up], pixels: each control's lower-left corner from the
 %             item's left edge and its line's bottom
-%   modes     the modes the item is shown in, a cell array of 'explore' and 'movie'
+%   modes     the modes the controls are shown in: one cell array of 'explore' and
+%             'movie' for them all, or a 1-by-n cell array of such, one per control
+%   rule      optional: the uipanel of the rule before the item, if it starts a group;
+%             default none
 % Output
-%   item      scalar struct with the fields controls, offsets and modes
+%   item      scalar struct with the fields controls, offsets, modes (one cell array
+%             per control) and rule
 %
 % See also ITEM_WIDTH
 
-    item = struct('controls', controls, 'offsets', offsets, 'modes', {modes});
+    if ~iscell(modes{1})
+        modes = repmat({modes}, 1, numel(controls));
+    end
+    if nargin < 4
+        rule = gobjects(0);
+    end
+    item = struct('controls', controls, 'offsets', offsets, 'modes', {modes}, ...
+        'rule', rule);
 end
 
-function label = row_label(fig, text)
-% ROW_LABEL  A label of the control row: bold white text on black, as wide as its text.
-%   label = row_label(fig, text)
+function label = row_caption(fig, text)
+% ROW_CAPTION  A caption of the control row: small grey text, as big as its text.
+%   label = row_caption(fig, text)
 %
-%   19 pixels tall, the height of its text, and as wide as its Extent (B2.32);
-%   MANDELBROT_GUI's lay_out_row places it.
+%   In the figure's font at 8 points, in PANEL_THEME's caption grey on the panel, left
+%   aligned, and as wide and as tall as its Extent (B2.32), 19 pixels;
+%   MANDELBROT_GUI's lay_out_row places it, above the control it names.
 %
 % Inputs
 %   fig    the figure
-%   text   the label, char
+%   text   the caption, char
 % Output
 %   label  handle of the text uicontrol
 %
+% See also MANDELBROT_GUI, PANEL_THEME
+
+    theme = panel_theme();
+    label = uicontrol(fig, ...
+        'Style', 'text', 'String', text, 'ForegroundColor', theme.caption, ...
+        'FontSize', 8, 'HorizontalAlignment', 'left', 'Position', [1, 30, 10, 19]);
+    label.Position(3:4) = ceil(label.Extent(3:4));
+end
+
+function [button, holder] = flat_button(fig, holder_size, varargin)
+% FLAT_BUTTON  A push or toggle button drawn flat, its border clipped away by a holder.
+%   [button, holder] = flat_button(fig, holder_size, name, value, ...)
+%
+%   A button given a BackgroundColor is drawn in that colour, but with a raised border
+%   2 pixels wide, light on a dark background, which looks dated. So the button is put
+%   in a holder, a borderless uipanel of the panel's colour, and made 2 pixels bigger
+%   than it on every side: a panel clips what of its children lies outside it, so only
+%   the button's face shows, its colour and its icon (CData), centred, or its text. A
+%   28-pixel icon on a 28-pixel holder shows whole. The holder is what is placed and
+%   shown or hidden; a change of the button's size must be made to both.
+%
+% Inputs
+%   fig          the figure
+%   holder_size  [width height] of the holder, the button as seen, pixels
+%   name, value  the button's properties, as for UICONTROL: its Style, String or CData,
+%                TooltipString, Callback and any colours
+% Output
+%   button       handle of the uicontrol
+%   holder       handle of its uipanel
+%
+% See also MANDELBROT_GUI, PANEL_THEME
+
+    theme = panel_theme();
+    holder = uipanel(fig, 'Units', 'pixels', 'Position', [1, 1, holder_size], ...
+        'BorderType', 'none', 'BackgroundColor', theme.panel);
+    button = uicontrol(holder, varargin{:}, 'Units', 'pixels', ...
+        'Position', [-1, -1, holder_size + 4]);
+end
+
+function name = ui_font()
+% UI_FONT  The control panel's one font: Segoe UI where the system has it, else the default.
+%   name = ui_font()
+%
+%   Segoe UI is the Windows interface font; where it is missing, as on most Linux and
+%   macOS systems, the panel keeps MATLAB's default uicontrol font. The answer is kept
+%   for the session, since listing the system's fonts takes a moment.
+%
+% Inputs
+%   none
+% Output
+%   name  the font's name, char
+%
 % See also MANDELBROT_GUI
 
-    label = uicontrol(fig, ...
-        'Style', 'text', 'BackgroundColor', 'black', 'ForegroundColor', 'white', ...
-        'FontWeight', 'bold', 'Position', [1, 31, 10, 19], 'String', text);
-    label.Position(3) = ceil(label.Extent(3));
+    persistent font
+    if isempty(font)
+        font = 'Segoe UI';
+        if ~any(strcmpi(listfonts, font))
+            font = char(get(groot, 'DefaultUicontrolFontName'));
+        end
+    end
+    name = font;
 end
 
 function width = menu_width(menu)
@@ -2034,9 +2158,10 @@ function mark_max_depth_typed(box, event)
 %
 %   A key with a character other than Tab, Enter or Escape, a digit, a letter,
 %   Backspace or Delete, sets the field edited of the box's UserData (SHOW_MAX_DEPTH)
-%   and draws its text black, as a value typed; a key without one, such as an arrow, or
-%   Enter, which enters the box as it is, changes nothing. So the automatic cap's grey
-%   number entered unchanged stays automatic, and the same number typed is fixed.
+%   and draws its text in PANEL_THEME's text colour, as a value typed; a key without
+%   one, such as an arrow, or Enter, which enters the box as it is, changes nothing. So
+%   the automatic cap's grey number entered unchanged stays automatic, and the same
+%   number typed is fixed.
 %
 % Inputs
 %   box    handle of the max-depth box
@@ -2049,7 +2174,8 @@ function mark_max_depth_typed(box, event)
     typed = char(event.Character);
     if ~isempty(typed) && ~any(typed(1) == char([9, 13, 27]))
         box.UserData.edited = true;
-        box.ForegroundColor = [0, 0, 0];
+        theme = panel_theme();
+        box.ForegroundColor = theme.text;
     end
 end
 
