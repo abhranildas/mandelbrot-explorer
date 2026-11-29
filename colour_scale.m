@@ -18,6 +18,17 @@ function [n_colours, colour_limits] = colour_scale(depth_map)
 %   deepest, closest values still get a row each. NaN pixels, the interior, are
 %   ignored. A frame with fewer than two distinct escape values gets one row.
 %
+%   n_colours is at most 4096. A continuous map (GENERATE_FRAME's smooth_map, which
+%   MANDELBROT_GUI draws) has nearly as many distinct values as pixels, and gets 4096
+%   rows, so its colours are the colormap read at 4096 points: a row is 1/4095 of the
+%   escape range, finer than one 8-bit step of any of the app's colormaps, which have
+%   at most 1528 distinct 8-bit colours from end to end (hsv; hot has 765), so the
+%   colours run as smoothly as 8 bits can show them. Neighbouring values of such a map then share a
+%   row; values a row or more apart never do. Below the cap, n_colours is as above. The
+%   values are not sorted to find the smallest gap: each is put in its row of a
+%   4096-row map, and if any row gets two distinct values, the map needs more rows than
+%   4096; if none does, the distinct values are one to a row, in order.
+%
 %   On a frame from GENERATE_FRAME, whose depths span at most depth_levels integers,
 %   n_colours is at most depth_levels without log colour, and with it at most about
 %   depth_levels * log(depth_levels), when the shallowest escape is depth 0, falling
@@ -32,24 +43,37 @@ function [n_colours, colour_limits] = colour_scale(depth_map)
 %
 % Inputs
 %   depth_map  escape depths, iterations (or log(depth + 1) if log_colour), NaN for the
-%              interior; the array GENERATE_FRAME returns
+%              interior; either array GENERATE_FRAME returns
 % Output
 %   n_colours      colormap length, a positive integer, one row per colour level
 %   colour_limits  1-by-2 colour limits [low high] for a scaled image, depth_map's units
 %
 % See also SHOW_FRAME, DEPTH_TO_RGB, ESCAPE_COLORMAP, GENERATE_FRAME
 
-    escapes = unique(double(depth_map(~isnan(depth_map))));  % sorted, distinct
-    if numel(escapes) < 2
-        n_colours = 1;
-        step = 1;
-    else
-        escape_range = escapes(end) - escapes(1);
-        n_colours = ceil(escape_range / min(diff(escapes))) + 1;
+    max_colours = 4096;
+    escapes = double(depth_map(~isnan(depth_map)));
+    escapes = escapes(:);  % a column, as ACCUMARRAY takes it
+    low = min(escapes);
+    high = max(escapes);
+    if isempty(escapes)
+        [low, high] = deal(0);  % no escape: any limits will do, since every row is the one
+    end
+    n_colours = 1;
+    step = 1;
+    if high > low
+        escape_range = high - low;
+        % each value's row in a map of max_colours rows; two distinct values in one row
+        % are closer than a row apart, and need more rows than that
+        rows = floor((escapes - low) / escape_range * (max_colours - 1)) + 1;
+        row_low = accumarray(rows, escapes, [max_colours, 1], @min, NaN);
+        row_high = accumarray(rows, escapes, [max_colours, 1], @max, NaN);
+        if any(row_high > row_low)
+            n_colours = max_colours;
+        else  % one distinct value to a row: they are these, in order
+            distinct = row_low(~isnan(row_low));
+            n_colours = min(ceil(escape_range / min(diff(distinct))) + 1, max_colours);
+        end
         step = escape_range / (n_colours - 1);
     end
-    if isempty(escapes)
-        escapes = 0;  % no escape: any limits will do, since every row is the one row
-    end
-    colour_limits = [escapes(1) - step / 2, escapes(end) + step / 2];
+    colour_limits = [low - step / 2, high + step / 2];
 end

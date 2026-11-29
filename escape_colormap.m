@@ -22,11 +22,11 @@ function cmap = escape_colormap(cmap_name, n_colours)
 %   other rows are left as they are, so a map with no such row, hot(n_colours) for any
 %   n_colours below 683, is returned unchanged. The map keeps n_colours rows, and in
 %   every channel in which it brightens row by row, its 8-bit levels still do (checked
-%   for the menu's 13 maps, n_colours from 1 to 2000). Several raised rows take the
-%   same 8-bit colour, as neighbouring rows often do: a long map can have more rows
-%   than it has 8-bit colours (B2.35). A map that would still have a pure black row
-%   errors (escape_colormap:black_row); none of the menu's 13 does, for any n_colours
-%   from 1 to 2000.
+%   for the menu's 13 maps, n_colours from 1 to 2000, and 4096, COLOUR_SCALE's most).
+%   Several raised rows take the same 8-bit colour, as neighbouring rows often do: a
+%   long map can have more rows than it has 8-bit colours (B2.35). A map that would
+%   still have a pure black row errors (escape_colormap:black_row); none of the menu's
+%   13 does, for any n_colours from 1 to 2000, nor 4096.
 %
 % Inputs
 %   cmap_name  name of a MATLAB colormap function, char, e.g. 'hot', 'jet', 'gray'

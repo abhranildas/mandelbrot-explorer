@@ -9,8 +9,9 @@ classdef test_explore_click < mandelbrot_test_case
 %   WindowButtonDownFcn that show_frame installed. A normal click must divide the width
 %   by 1 / zoom_rect_frac, an alt click multiply it, and any other click keep it; every
 %   click must recentre on the complex point under the pointer and draw the frame
-%   GENERATE_FRAME gives there (B2.2). The state belongs to the test's own figure, which
-%   is closed when each test ends, so nothing is left to restore. The GPU tests need
+%   GENERATE_FRAME gives there, as its continuous depths (SMOOTH_FRAME) (B2.2). The
+%   state belongs to the test's own figure, which is closed when each test ends, so
+%   nothing is left to restore. The GPU tests need
 %   canUseGPU() and are filtered without it. They check the zoom hint the GPU branch
 %   reads from depth_map (B2.10): depth_map must be the frame on screen after every draw,
 %   from an empty state and from one holding a stale frame, and after a colour-mode
@@ -25,7 +26,7 @@ classdef test_explore_click < mandelbrot_test_case
 %   zoom from them (B2.39).
 %
 % See also EXPLORE_CLICK, SHOW_FRAME, EXPLORER_STATE, COMPLEX_AT_PIXEL, GENERATE_FRAME,
-%          MANDELBROT_TEST_CASE
+%          SMOOTH_FRAME, MANDELBROT_TEST_CASE
 
     properties (TestParameter)
         % SelectionType of the click, and the factor it must apply to the width
@@ -66,7 +67,7 @@ classdef test_explore_click < mandelbrot_test_case
             state.width = 3e-10;
             state.center = -0.743643887037151 + 0.131825904205330i;
             state.depth_levels = 20;
-            show_frame(state, generate_frame(state.width, state.center, state.resolution, ...
+            show_frame(state, smooth_frame(state.width, state.center, state.resolution, ...
                 state.depth_levels, state.log_colour, 'cpu', [], 3000));
             test_case.verifyClass(state.center, 'double', 'after a draw at width 3e-10');
             % {SelectionType, figure point, new width, class of center after the click}
@@ -85,7 +86,7 @@ classdef test_explore_click < mandelbrot_test_case
                 [~, expected_value] = center_parts(expected_center);
                 [~, value] = center_parts(state.center);
                 test_case.verifyEqual(value, expected_value, label);
-                test_case.verifyEqual(state.depth_map, generate_frame(state.width, ...
+                test_case.verifyEqual(state.depth_map, smooth_frame(state.width, ...
                     state.center, state.resolution, state.depth_levels, state.log_colour, ...
                     'cpu', [], 3000), label);
             end
@@ -103,7 +104,7 @@ classdef test_explore_click < mandelbrot_test_case
             state.center = "-0.743643887037158704752191506114774 + " + ...
                 "0.131825904205311970493132056385139i";
             start = center_parts(state.center);
-            show_frame(state, generate_frame(state.width, state.center, state.resolution, ...
+            show_frame(state, smooth_frame(state.width, state.center, state.resolution, ...
                 state.depth_levels, state.log_colour, 'cpu', [], 3000));
             moves = {[0.3, 0.6], 1e-20; [0.7, 0.25], 1e-21};
             for k = 1:size(moves, 1)
@@ -201,7 +202,7 @@ classdef test_explore_click < mandelbrot_test_case
             [fig, state] = start_explorer(test_case, 'gpu');
             for new_mode = [false, true]
                 state.log_colour = new_mode;
-                show_frame(state, generate_frame(state.width, state.center, ...
+                show_frame(state, smooth_frame(state.width, state.center, ...
                     state.resolution, state.depth_levels, state.log_colour, 'gpu'));
                 label = sprintf('after switching log_colour to %d', new_mode);
                 verify_frame_stored(test_case, state, 'gpu', label);
@@ -239,7 +240,7 @@ function [fig, state] = start_explorer(test_case, device, earlier_map)
     state.show_x_center = uicontrol(fig, 'Style', 'text');
     state.show_y_center = uicontrol(fig, 'Style', 'text');
     fig.Units = 'normalized';  % as mandelbrot_gui leaves it; CurrentPoint is then in [0 1]
-    show_frame(state, generate_frame(state.width, state.center, state.resolution, ...
+    show_frame(state, smooth_frame(state.width, state.center, state.resolution, ...
         state.depth_levels, state.log_colour, device));
 end
 
@@ -262,7 +263,7 @@ function check_click(test_case, fig, state, figure_point, selection_type, width_
     label = sprintf('%s click at pixel [%g %g]', selection_type, pixel);
     test_case.verifyEqual(state.width, expected_width, 'RelTol', 4 * eps, label);
     test_case.verifyEqual(state.center, expected_center, label);
-    expected_map = generate_frame(state.width, state.center, state.resolution, ...
+    expected_map = smooth_frame(state.width, state.center, state.resolution, ...
         state.depth_levels, state.log_colour, device);
     test_case.verifyEqual(state.depth_map, expected_map, label);
     images = findobj(ax, 'Type', 'image');
@@ -273,7 +274,7 @@ end
 
 function verify_frame_stored(test_case, state, device, label)
 % VERIFY_FRAME_STORED  depth_map must be the frame on screen, the current view's frame.
-    expected_map = generate_frame(state.width, state.center, state.resolution, ...
+    expected_map = smooth_frame(state.width, state.center, state.resolution, ...
         state.depth_levels, state.log_colour, device);
     test_case.verifyEqual(state.depth_map, expected_map, ['depth_map ', label]);
 end
