@@ -2,7 +2,7 @@ classdef test_escape_colormap < mandelbrot_test_case
 % TEST_ESCAPE_COLORMAP  Unit tests for ESCAPE_COLORMAP, the escapes' colormap, never black.
 %   results = runtests('tests/test_escape_colormap.m')
 %
-%   No row of any of the GUI's 13 maps is black, in double precision or in the 8 bits
+%   No row of any of the GUI's 18 maps is black, in double precision or in the 8 bits
 %   the screen and IM2FRAME round down to, for any length from 1 to 2000; a map with no
 %   row that 8 bits draw black is returned exactly as its colormap function gives it;
 %   a row that 8 bits would draw black is raised, in its own hue, to one 8-bit step, and
@@ -14,8 +14,9 @@ classdef test_escape_colormap < mandelbrot_test_case
 
     properties (Constant)
         % the GUI's colormap menu
-        names = {'jet', 'hsv', 'hot', 'cool', 'spring', 'summer', 'autumn', 'winter', ...
-            'gray', 'bone', 'copper', 'pink', 'lines'}
+        names = {'lagoon', 'ember', 'aurora', 'opal', 'frost', 'jet', 'hsv', 'hot', ...
+            'cool', 'spring', 'summer', 'autumn', 'winter', 'gray', 'bone', 'copper', ...
+            'pink', 'lines'}
     end
 
     methods (Test)

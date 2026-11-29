@@ -208,7 +208,10 @@ function mandelbrot_gui(options)
 %                        and copper, which start at black, lose that first row, and no
 %                        offered map has a black row anywhere else. The cmap_name input
 %                        is selected at launch: by default Hot, the colouring before the
-%                        menu worked.
+%                        menu worked. Its entries are the explorer's own multi-colour
+%                        palettes first, Lagoon, Ember, Aurora, Opal (which cycles three
+%                        times) and Frost (PALETTE_COLORMAP), then MATLAB's 13 maps
+%                        (COLORMAP_NAMES).
 %     colour levels      enter_color_levels sets depth_levels, how many steps past the
 %                        frame's shallowest escape to keep iterating, to the number typed,
 %                        a positive integer, and redraws the current view. The box starts
@@ -423,8 +426,10 @@ function mandelbrot_gui(options)
 %                     step, in any case (COLOUR_MODES); default 'smooth'. It replaced
 %                     log_colour: the linear colour scale is gone, both modes are log
 %   cmap_name         the escapes' colormap: one of the colormap menu's names, in any
-%                     case (Jet, HSV, Hot, Cool, Spring, Summer, Autumn, Winter, Gray,
-%                     Bone, Copper, Pink, Lines); default 'hot'
+%                     case (the explorer's own Lagoon, Ember, Aurora, Opal and Frost,
+%                     PALETTE_COLORMAP, then MATLAB's Jet, HSV, Hot, Cool, Spring,
+%                     Summer, Autumn, Winter, Gray, Bone, Copper, Pink and Lines);
+%                     default 'hot'
 %   computation_mode  'cpu' or 'gpu', in any case; default 'gpu' if canUseGPU() is
 %                     true, else 'cpu'. 'gpu' without a usable GPU warns
 %                     (mandelbrot_gui:no_gpu) and launches on the CPU
@@ -738,7 +743,7 @@ function mandelbrot_gui(options)
     zoom_label = row_caption(fig, ['Zoom ', char(215)]);
     zoom_menu.Position(3) = max(menu_width(zoom_menu), zoom_label.Position(3));
 
-    % the colormap menu, as wide as its widest entry, 'Summer', with the 19 pixels for
+    % the colormap menu, as wide as its widest entry, with the 19 pixels for
     % the arrow (B2.32)
     cmap_list = colormap_names();  % the menu's entries, which cmap_name must be one of
     cmap_menu = uicontrol(fig, ...
@@ -2289,15 +2294,17 @@ function names = colormap_names()
 % COLORMAP_NAMES  The colormap menu's entries, as it shows them, which cmap_name must be one of.
 %   names = colormap_names()
 %
-%   Each name, lower-cased, is a colormap function that ESCAPE_COLORMAP calls.
+%   First the explorer's own palettes, multi-colour maps made for the fractal
+%   (PALETTE_COLORMAP), then MATLAB's colormap functions. ESCAPE_COLORMAP takes each
+%   name, lower-cased.
 %
 % Inputs
 %   none
 % Output
-%   names  13-by-1 cell array of char
+%   names  18-by-1 cell array of char
 
-    names = {'Jet', 'HSV', 'Hot', 'Cool', 'Spring', 'Summer', 'Autumn', ...
-        'Winter', 'Gray', 'Bone', 'Copper', 'Pink', 'Lines'}';
+    names = [palette_colormap(); {'Jet'; 'HSV'; 'Hot'; 'Cool'; 'Spring'; 'Summer'; ...
+        'Autumn'; 'Winter'; 'Gray'; 'Bone'; 'Copper'; 'Pink'; 'Lines'}];
 end
 
 function center = whole_set_center()

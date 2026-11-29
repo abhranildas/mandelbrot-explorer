@@ -264,6 +264,11 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             [fig, state] = start_gui(test_case);
             menu = find_control(fig, 'set_color_map');
             names = menu.String;
+            test_case.verifyEqual(names(1:5), palette_colormap(), ...
+                'the explorer''s own palettes first');
+            test_case.verifyEqual(names(6:end), {'Jet'; 'HSV'; 'Hot'; 'Cool'; 'Spring'; ...
+                'Summer'; 'Autumn'; 'Winter'; 'Gray'; 'Bone'; 'Copper'; 'Pink'; 'Lines'}, ...
+                'then MATLAB''s');
             test_case.verifyEqual(names{menu.Value}, 'Hot', 'Hot is selected at launch');
             test_case.verifyEqual(state.cmap_name, 'hot', 'cmap_name at launch');
             frame = state.depth_map;

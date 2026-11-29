@@ -3,7 +3,8 @@ function cmap = escape_colormap(cmap_name, n_colours)
 %   cmap = escape_colormap(cmap_name, n_colours)
 %
 %   Builds the colormap cmap_name(n_colours), one of MATLAB's colormap functions, such
-%   as 'hot' or 'gray', for colouring the escaped pixels of a frame. The interior of the
+%   as 'hot' or 'gray', or PALETTE_COLORMAP(cmap_name, n_colours), one of the explorer's
+%   own palettes, such as 'lagoon', for colouring the escaped pixels of a frame. The interior of the
 %   set is drawn pure black, [0 0 0] (SHOW_FRAME, DEPTH_TO_RGB), so no escape may take
 %   that colour, or the shallowest escapes could not be told from the interior (B1.4).
 %   A map that starts at pure black, as gray and copper do, is built one row longer and
@@ -22,22 +23,29 @@ function cmap = escape_colormap(cmap_name, n_colours)
 %   other rows are left as they are, so a map with no such row, hot(n_colours) for any
 %   n_colours below 683, is returned unchanged. The map keeps n_colours rows, and in
 %   every channel in which it brightens row by row, its 8-bit levels still do (checked
-%   for the menu's 13 maps, n_colours from 1 to 2000, and 4096, COLOUR_SCALE's most).
+%   for the menu's 18 maps, n_colours from 1 to 2000, and 4096, COLOUR_SCALE's most).
 %   Several raised rows take the same 8-bit colour, as neighbouring rows often do: a
 %   long map can have more rows than it has 8-bit colours (B2.35). A map that would
 %   still have a pure black row errors (escape_colormap:black_row); none of the menu's
-%   13 does, for any n_colours from 1 to 2000, nor 4096.
+%   18 does, for any n_colours from 1 to 2000, nor 4096; the palettes have no dark row
+%   to raise: each row has a channel of 40/255 or more.
 %
 % Inputs
-%   cmap_name  name of a MATLAB colormap function, char, e.g. 'hot', 'jet', 'gray'
+%   cmap_name  name of a MATLAB colormap function, char, e.g. 'hot', 'jet', 'gray', or
+%              of a palette of PALETTE_COLORMAP's, in any case, e.g. 'lagoon'
 %   n_colours  number of rows, a positive integer, one per colour level
 % Output
 %   cmap  n_colours-by-3 colormap, RGB in [0, 1], in which no row is [0 0 0], nor
 %         drawn [0 0 0] in 8 bits
 %
-% See also SHOW_FRAME, DEPTH_TO_RGB, COLOUR_SCALE, MANDELBROT_GUI, COLORMAP, IM2FRAME
+% See also SHOW_FRAME, DEPTH_TO_RGB, COLOUR_SCALE, MANDELBROT_GUI, PALETTE_COLORMAP,
+%          COLORMAP, IM2FRAME
 
-    colormap_function = str2func(cmap_name);
+    if any(strcmpi(palette_colormap(), cmap_name))
+        colormap_function = @(n) palette_colormap(cmap_name, n);  % the explorer's own
+    else
+        colormap_function = str2func(cmap_name);
+    end
     cmap = colormap_function(n_colours + 1);
     if all(cmap(1, :) == 0)
         cmap = cmap(2:end, :);  % drop the black end
