@@ -2470,17 +2470,17 @@ function count_generate_frame(test_case)
     folder = test_case.applyFixture( ...
         matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
     code = fileread(which('generate_frame'));
-    code = regexprep(code, '^function depth_map = generate_frame\(', ...
-        'function depth_map = real_generate_frame(', 'once');
+    code = regexprep(code, '^function (\[[^\]]*\]) = generate_frame\(', ...
+        'function $1 = real_generate_frame(', 'once');
     file_id = fopen(fullfile(folder, 'real_generate_frame.m'), 'w');
     fwrite(file_id, code);
     fclose(file_id);
     lines = {
-        'function depth_map = generate_frame(varargin)'
+        'function varargout = generate_frame(varargin)'
         '% Stand-in written by COUNT_GENERATE_FRAME: count the call, then compute.'
         '    setappdata(groot, ''generate_frame_calls'', ...'
         '        getappdata(groot, ''generate_frame_calls'') + 1);'
-        '    depth_map = real_generate_frame(varargin{:});'
+        '    [varargout{1:max(nargout, 1)}] = real_generate_frame(varargin{:});'
         'end'};
     file_id = fopen(fullfile(folder, 'generate_frame.m'), 'w');
     fprintf(file_id, '%s\n', lines{:});
