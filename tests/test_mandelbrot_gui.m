@@ -1324,7 +1324,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             toggle = find_control(fig, 'set_app_mode');
             test_case.verifyEqual(toggle.Style, 'togglebutton', 'a toggle button');
             test_case.verifyEqual(toggle.String, '', 'an icon, no text');
-            test_case.verifySize(toggle.CData, [28, 28, 3], 'a 28-pixel RGB icon');
+            test_case.verifySize(toggle.CData, [24, 24, 3], 'a 24-pixel RGB icon');
             test_case.verifyEqual(char(toggle.TooltipString), 'Zoom movie', 'its tooltip');
             test_case.verifyEqual(toggle.Value, 0, 'released at launch');
             released = {toggle.CData, toggle.BackgroundColor};
@@ -1446,7 +1446,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'screenshot_folder', 'shots', 'cmap_name', 'jet');
             camera = find_control(fig, 'save_screenshot');
             test_case.verifyEqual(camera.String, '', 'an icon, no text');
-            test_case.verifySize(camera.CData, [28, 28, 3], 'a 28-pixel RGB icon');
+            test_case.verifySize(camera.CData, [24, 24, 3], 'a 24-pixel RGB icon');
             test_case.verifyFalse(isfolder('shots'), 'no folder before the first click');
             printed = fire_capturing_output(test_case, fig, camera, '');
             first = fullfile(pwd, 'shots', 'screenshot_001.png');
@@ -1903,7 +1903,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.assertClass(state.center, 'string', 'a deep launch keeps its text');
             home = find_control(fig, 'go_home');
             test_case.verifyEqual(home.String, '', 'an icon, no text');
-            test_case.verifySize(home.CData, [28, 28, 3], 'a 28-pixel RGB icon');
+            test_case.verifySize(home.CData, [24, 24, 3], 'a 24-pixel RGB icon');
             test_case.verifyEqual(char(home.TooltipString), 'Whole set', 'its tooltip');
             seen = getpixelposition(home.Parent);  % its holder, the button as seen
             test_case.verifyEqual(seen(1), 7, 'at the left end of the row, 6 pixels in');

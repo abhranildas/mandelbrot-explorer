@@ -341,13 +341,13 @@ function mandelbrot_gui(options)
 %   middle of the gap between one group and the next on a line, and is hidden at the
 %   start of a line; another runs along the panel's top edge, between it and the frame.
 %   The menus, boxes and checkbox are 24 pixels tall, from 6 up in their line, and the
-%   three icon buttons 28 square, from 4 up, each icon 28 pixels. Each box and menu has
-%   a caption above it, 19 pixels tall, from 30 up, as wide as its text (ROW_CAPTION):
-%   'Position' or 'Center', 'Zoom x' (with a multiplication sign), 'Colormap',
-%   'Colours', 'Levels', 'Max depth', 'Resolution' and 'Seconds'; each menu is as wide
-%   as its widest entry with its arrow (MENU_WIDTH), and the colour-levels and
-%   max-depth boxes as their captions, at least 44. The scale bar's line is level with
-%   the controls' middle, and its distance written above it.
+%   three icon buttons 24 square, from 6 up, each a thin-stroke icon (BUTTON_ICON). Each
+%   box and menu has a caption above it, 19 pixels tall, from 30 up, as wide as its text
+%   (ROW_CAPTION): 'Position' or 'Center', 'Zoom x' (with a multiplication sign),
+%   'Colormap', 'Colours', 'Levels', 'Max depth', 'Resolution' and 'Seconds'; each menu
+%   is as wide as its widest entry with its arrow (MENU_WIDTH), and the colour-levels
+%   and max-depth boxes as their captions, at least 44. The scale bar's line is level
+%   with the controls' middle, and its distance written above it.
 %   The look (PANEL_THEME): the panel and the figure are charcoal, #1b1b1f, rather than
 %   black; every control is in one font, Segoe UI 9 where the system has it, else
 %   MATLAB's default (UI_FONT), at a normal weight, and each caption in it at 8 points,
@@ -618,25 +618,26 @@ function mandelbrot_gui(options)
         'DefaultUicontrolBackgroundColor', theme.panel, ...
         'DefaultUicontrolForegroundColor', theme.text);
 
-    % The home, screenshot and Zoom Movie buttons, 28 pixels square, each an icon drawn
-    % here (BUTTON_ICON) on a flat button (FLAT_BUTTON), which clips away the raised
-    % border a coloured button is drawn with, so only the icon on the panel's charcoal
-    % shows. The home button goes back to the whole set (go_home); in movie mode, where
-    % the view is the movie's last frame and clicks do not move it either, it is
-    % inactive and its icon dimmed (set_movie_controls). The Zoom Movie toggle button
-    % switches to movie mode when pressed, and back to explore mode when released
-    % (set_app_mode); show_toggle_state draws it white on the accent blue while pressed.
-    [home_button, home_holder] = flat_button(fig, [28, 28], ...
+    % The home, screenshot and Zoom Movie buttons, 24 pixels square, each a thin-stroke,
+    % anti-aliased icon, an 18-pixel glyph (BUTTON_ICON), on a flat button
+    % (FLAT_BUTTON), which clips away the raised border a coloured button is drawn with,
+    % so only the icon on the panel's charcoal shows. The home button goes back to the
+    % whole set (go_home); in movie mode, where the view is the movie's last frame and
+    % clicks do not move it either, it is inactive and its icon dimmed
+    % (set_movie_controls). The Zoom Movie toggle button switches to movie mode when
+    % pressed, and back to explore mode when released (set_app_mode); show_toggle_state
+    % draws it white on a rounded plate of the accent blue while pressed.
+    [home_button, home_holder] = flat_button(fig, [24, 24], ...
         'Style', 'pushbutton', 'String', '', ...
         'CData', button_icon('home', theme.icon, theme.panel), ...
         'TooltipString', 'Whole set', 'Callback', @go_home);
 
-    [~, camera_holder] = flat_button(fig, [28, 28], ...
+    [~, camera_holder] = flat_button(fig, [24, 24], ...
         'Style', 'pushbutton', 'String', '', ...
         'CData', button_icon('camera', theme.icon, theme.panel), ...
         'TooltipString', 'Save screenshot', 'Callback', @save_screenshot);
 
-    [zoom_movie_button, zoom_movie_holder] = flat_button(fig, [28, 28], ...
+    [zoom_movie_button, zoom_movie_holder] = flat_button(fig, [24, 24], ...
         'Style', 'togglebutton', 'String', '', 'Value', 0, ...
         'TooltipString', 'Zoom movie', 'Callback', @set_app_mode);
     show_toggle_state(zoom_movie_button)
@@ -857,10 +858,10 @@ function mandelbrot_gui(options)
     both = {'explore', 'movie'};
     plus_across = show_x_center.Position(3) + 3;
     y_across = plus_across + plus_i_text.Position(3) + 3;
-    make_movie_across = 2 * (28 + 6);
+    make_movie_across = 2 * (24 + 6);
     time_across = make_movie_across + make_movie_holder.Position(3) + 6;
     row_items = [ ...
-        row_item(home_holder, [0, 4], both), ...
+        row_item(home_holder, [0, 6], both), ...
         row_item([show_x_center, current_center_text, set_center_text, plus_i_text, ...
         show_y_center], [0, 6; 0, 30; 0, 30; plus_across, plus_i_bottom; y_across, 6], ...
         both), ...
@@ -872,7 +873,7 @@ function mandelbrot_gui(options)
         row_item([resolution_menu, resolution_label], [0, 6; 0, 30], both), ...
         row_item(gpu_mode, [0, 6], both), ...
         row_item([camera_holder, zoom_movie_holder, make_movie_holder, movie_time, ...
-        movie_time_label], [0, 4; 28 + 6, 4; make_movie_across, 6; time_across, 6; ...
+        movie_time_label], [0, 6; 24 + 6, 6; make_movie_across, 6; time_across, 6; ...
         time_across, 30], {both, both, {'movie'}, {'movie'}, {'movie'}}, ...
         group_rules(3)), ...
         row_item(scale_axes, [0, 8], both)];
@@ -1402,11 +1403,12 @@ function mandelbrot_gui(options)
         end
     end
 
-    % The Zoom Movie toggle button's look: its icon white on the accent blue while it is
-    % pressed, light grey on the panel's charcoal while it is released.
+    % The Zoom Movie toggle button's look: its icon white on a rounded plate of the
+    % accent blue while it is pressed, light grey on the panel's charcoal while it is
+    % released.
     function show_toggle_state(button)
         if get(button, 'Value')
-            set(button, 'CData', button_icon('movie', [1, 1, 1], theme.accent), ...
+            set(button, 'CData', button_icon('movie', [1, 1, 1], theme.panel, theme.accent), ...
                 'BackgroundColor', theme.accent, 'ForegroundColor', [1, 1, 1]);
         else
             set(button, 'CData', button_icon('movie', theme.icon, theme.panel), ...
@@ -1836,7 +1838,7 @@ function [button, holder] = flat_button(fig, holder_size, varargin)
 %   in a holder, a borderless uipanel of the panel's colour, and made 2 pixels bigger
 %   than it on every side: a panel clips what of its children lies outside it, so only
 %   the button's face shows, its colour and its icon (CData), centred, or its text. A
-%   28-pixel icon on a 28-pixel holder shows whole. The holder is what is placed and
+%   24-pixel icon on a 24-pixel holder shows whole. The holder is what is placed and
 %   shown or hidden; a change of the button's size must be made to both.
 %
 % Inputs
@@ -2092,55 +2094,6 @@ function file_name = next_screenshot_file(folder)
     while isfile(file_name)
         next = next + 1;
         file_name = fullfile(folder, sprintf('screenshot_%03d.png', next));
-    end
-end
-
-function cdata = button_icon(name, colour, background)
-% BUTTON_ICON  A 28-by-28 icon for a button, drawn here: a camera, a movie camera or a house.
-%   cdata = button_icon(name, colour, background)
-%
-%   The icon's shapes, rectangles, discs and a triangle, are drawn at 4 by 4 samples a
-%   pixel and averaged, so their edges are smoothed, and each pixel is the colour
-%   mixed with the background by that coverage. No image file or toolbox is needed.
-%   'camera' is a still camera, a body with a bump on top and a ring for the lens;
-%   'movie' a movie camera, two reels on a body with a lens hood to its right; 'home' a
-%   house, a roof with a chimney over a wall with a door.
-%
-% Inputs
-%   name        'camera', 'movie' or 'home'
-%   colour      the icon's colour, RGB in [0, 1]
-%   background  the colour around it, RGB in [0, 1]
-% Output
-%   cdata       28-by-28-by-3 RGB in [0, 1], a uicontrol's CData
-
-    pixels = 28;
-    samples = 4;  % per pixel, across and down
-    [x, y] = meshgrid(((1:pixels * samples) - 0.5) / samples);
-    switch name
-        case 'camera'
-            body = x >= 3 & x <= 25 & y >= 9 & y <= 23;
-            bump = x >= 9 & x <= 17 & y >= 5.5 & y <= 9.5;
-            lens = hypot(x - 14, y - 16);
-            flash = x >= 20.5 & x <= 23 & y >= 10.5 & y <= 12.5;
-            shape = (body | bump) & ~(lens <= 5.2 & lens >= 3.4) & ~flash;
-        case 'movie'
-            body = x >= 3 & x <= 18 & y >= 12 & y <= 23;
-            reels = hypot(x - 7, y - 7.5) <= 4 | hypot(x - 15, y - 7.5) <= 4;
-            hubs = hypot(x - 7, y - 7.5) <= 1.3 | hypot(x - 15, y - 7.5) <= 1.3;
-            hood = x >= 18 & x <= 25 & abs(y - 17.5) <= (x - 18) * 0.75 + 1.5;
-            shape = (body | reels | hood) & ~hubs;
-        case 'home'
-            roof = y >= 3.5 & y <= 14 & abs(x - 14) <= (y - 3.5) * 12 / 10.5 + 0.5;
-            chimney = x >= 18.5 & x <= 21 & y >= 5 & y <= 10;
-            wall = x >= 7 & x <= 21 & y >= 13 & y <= 24.5;
-            door = x >= 12 & x <= 16 & y >= 17.5 & y <= 24.5;
-            shape = (roof | chimney | wall) & ~door;
-    end
-    coverage = squeeze(mean(mean(reshape(double(shape), samples, pixels, samples, ...
-        pixels), 1), 3));
-    cdata = zeros(pixels, pixels, 3);
-    for k = 1:3
-        cdata(:, :, k) = background(k) + coverage * (colour(k) - background(k));
     end
 end
 
