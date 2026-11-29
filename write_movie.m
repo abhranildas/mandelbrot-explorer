@@ -17,9 +17,19 @@ function [file_path, frames_written] = write_movie(file_name, frame_rate, n_fram
 %
 %   With 'H.264 (ffmpeg)' the frames are streamed, as raw 8-bit RGB, into the standard
 %   input of an ffmpeg process (java.lang.ProcessBuilder), which encodes them with
-%   libx264 at CRF 10, preset slow, as yuv420p, the pixel format every player decodes,
-%   and with the index at the front of the file (+faststart) so it plays as it
-%   downloads. Its colour matrix is the one decoders assume for the frame's size, so
+%   libx264 at CRF 10, preset slow, adaptive quantisation mode 3 (aq-mode 3), as
+%   yuv420p, the pixel format every player decodes, and with the index at the front of
+%   the file (+faststart) so it plays as it downloads. aq-mode 3 spends more bits on
+%   dark, flat areas, where x264 would otherwise flatten the fine grain of
+%   DITHER_FRAME, which frames in continuous colour are rounded to 8 bits with, back
+%   into bands. On a dark Ember gradient in Seahorse Valley the bands' blurred luma
+%   error, against the frames before rounding, fell from 0.21 levels, rounded, to 0.16
+%   dithered and 0.154 with aq-mode 3, where near-lossless coding (CRF 1) keeps 0.14;
+%   the file grew 1.7 times for the grain, and aq-mode 3 1.14 times more, nothing on a
+%   busy deep zoom, which the grain grew 1.16 times. -tune grain gave 0.148 but grew
+%   the files 1.35 times more; the rest is the rounding of RGB to 8-bit YUV, which only
+%   ffmpeg's zscale could dither, and not every build has it. Its colour matrix is the
+%   one decoders assume for the frame's size, so
 %   the colours come back as they were: BT.709, tagged as such, for a frame more than
 %   576 pixels tall, and ffmpeg's default, BT.601, untagged, for a smaller one.
 %   Windows' own decoder, which VideoReader uses, decodes a 601 tag wrongly, and ignores
@@ -211,7 +221,8 @@ function writer = ffmpeg_writer(ffmpeg, file_path, frame_rate)
             '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', sprintf('%dx%d', width, height), ...
             '-framerate', sprintf('%g', frame_rate), '-i', '-', ...
             '-vf', filters, ...
-            '-c:v', 'libx264', '-preset', 'slow', '-crf', '10', '-pix_fmt', 'yuv420p'}, ...
+            '-c:v', 'libx264', '-preset', 'slow', '-crf', '10', '-aq-mode', '3', ...
+            '-pix_fmt', 'yuv420p'}, ...
             colour, {'-movflags', '+faststart', file_path}];
         builder = java.lang.ProcessBuilder(command);
         builder.redirectErrorStream(true);
@@ -264,7 +275,9 @@ function frames = render_block(render_frame, first, last, in_client)
 %
 %   frames is new on every call, so a short block never carries frames over from a
 %   longer one before it. With in_client, the frames are rendered in the client, one
-%   after another, in order.
+%   after another, in order. A frame rendered in continuous colour, double or
+%   single, is rounded to 8 bits with DITHER_FRAME's grain, seeded with its number,
+%   in the client; an 8-bit one is kept as it is.
 %
 % Inputs
 %   render_frame  function handle, k -> the image of frame k (see WRITE_MOVIE)
@@ -273,15 +286,20 @@ function frames = render_block(render_frame, first, last, in_client)
 % Output
 %   frames        1-by-(last - first + 1) struct array from IM2FRAME, frame first first
 
+    images = cell(1, last - first + 1);
     if in_client
-        frames = repmat(struct('cdata', [], 'colormap', []), 1, last - first + 1);
         for offset = 1:last - first + 1
-            frames(offset) = im2frame(render_frame(first + offset - 1));
+            images{offset} = render_frame(first + offset - 1);
         end
-        return
+    else
+        parfor offset = 1:last - first + 1
+            images{offset} = render_frame(first + offset - 1);  %#ok<PFBNS> one handle
+        end
     end
-    parfor offset = 1:last - first + 1
-        frames(offset) = im2frame(render_frame(first + offset - 1));  %#ok<PFBNS> one handle
+    % in the client, so the workers need no function of the repo's
+    frames = repmat(struct('cdata', [], 'colormap', []), 1, numel(images));
+    for offset = 1:numel(images)
+        frames(offset) = im2frame(dither_frame(images{offset}, first + offset - 1));
     end
 end
 
