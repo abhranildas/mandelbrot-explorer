@@ -85,7 +85,14 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   on one line, 50 pixels tall, from 1100x600 up in both modes and wrapping onto more
 %   below; pressed, Zoom Movie must show the movie controls just right of it on its
 %   line, Make Movie and then the movie-time box with its 'Seconds' caption, and
-%   released, put every control back where it was. There is no max-depth box. A
+%   released, put every control back where it was. There is no max-depth box. The
+%   full-screen button, first in the output group, must put the shown window in full
+%   screen, the frame filling the screen above the row at the same view, laid out and
+%   drawn, the menu showing its size and a screenshot that size, its icon turned to
+%   corners pointing in; Escape on the frame or a control other than an edit box, or
+%   the button again, in either mode, must put the window and frame back as they
+%   were, while Escape in a centre box only abandons the typing; and a resolution
+%   entry chosen in full screen must leave it. A
 %   launch must start INSTALL_FFMPEG, a stand-in, only when
 %   FIND_FFMPEG, another, finds no ffmpeg and install_ffmpeg is true, and say how it
 %   went in the window's title; start_gui launches with install_ffmpeg false. The scale
@@ -216,7 +223,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 end
                 buttons = controls(ismember(get(controls, 'Style'), ...
                     {'pushbutton', 'togglebutton'}));
-                test_case.verifyNumElements(buttons, 3 + strcmp(label, 'Movie'), ...
+                test_case.verifyNumElements(buttons, 4 + strcmp(label, 'Movie'), ...
                     [label, ': the buttons']);
                 for button = buttons'
                     holder = button.Parent;
@@ -476,6 +483,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'make_movie_callback', {'asks where', 'movie.mp4', 'current folder', ...
                 'movie.avi', 'whole set', 'from width 5 to 5, 0 decades'};
                 'save_screenshot', {'Save screenshot'};
+                'toggle_full_screen', {'Full screen', 'Esc'};
                 'set_app_mode', {'Zoom movie'};
                 'enter_color_levels', {'shallowest escape', 'positive integer'};
                 'set_color_mode', {'Smooth: continuous colours', ...
@@ -2181,6 +2189,112 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyNotEqual(expected, whole, 'half size: another distance');
             test_case.verifyEqual(findall(state.scale_bar, 'Tag', ...
                 'scale_bar_label').String, text, 'half size: its label');
+        end
+
+        function full_screen_button_fills_the_screen_and_goes_back(test_case)
+            % The full-screen button, first in the output group, right of the GPU
+            % checkbox and just left of the screenshot button, puts the window in full
+            % screen: the frame takes the screen's width, and its height less the row's,
+            % at the same centre and width, drawn and laid out with its scale bar, the
+            % menu showing the size, and the icon turns to corners pointing in; a
+            % screenshot is then that size. Escape in a centre box only abandons the
+            % typing; Escape on the frame, or on a button, leaves full screen, and the
+            % window and frame are as they were, the icon as at launch. Pressed again,
+            % in movie mode, the button leaves it the same way; and a resolution entry
+            % chosen in full screen leaves it for a window of that size.
+            test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            [fig, state] = start_gui(test_case, 'resolution', [600, 400], ...
+                'screenshot_folder', 'shots');
+            fig.Visible = 'on';
+            drawnow
+            await_resize(fig);
+            theme = panel_theme();
+            button = find_control(fig, 'toggle_full_screen');
+            seen = getpixelposition(button.Parent);
+            gpu = getpixelposition(find_control(fig, 'set_gpu_mode'));
+            camera = getpixelposition(find_control(fig, 'save_screenshot').Parent);
+            test_case.verifyGreaterThan(seen(1), gpu(1) + gpu(3), 'right of the GPU checkbox');
+            beside = camera(1) - (seen(1) + seen(3));
+            test_case.verifyGreaterThanOrEqual(beside, 0, 'left of the screenshot button');
+            test_case.verifyLessThanOrEqual(beside, 8, 'just left of it');
+            test_case.verifyEqual(button.CData, button_icon('full_screen', theme.icon, ...
+                theme.panel), 'the icon at launch: corners pointing out');
+            test_case.verifySubstring(char(button.TooltipString), 'Full screen');
+            windowed = {state.resolution, getpixelposition(fig), button.CData};
+            view = {state.center, state.width};
+            for round = 1:2
+                label = sprintf('full screen %d', round);
+                if round == 2
+                    switch_mode(fig, 'Movie');
+                    drawnow
+                end
+                fire(test_case, fig, button, '');
+                await_resize(fig);
+                test_case.verifyEqual(fig.WindowState, 'fullscreen', label);
+                window = getpixelposition(fig);
+                monitors = get(groot, 'MonitorPositions');
+                test_case.verifyTrue(ismember(window(3:4), monitors(:, 3:4), 'rows'), ...
+                    [label, ': the window is a whole screen']);
+                row = control_row(fig);
+                test_case.verifyEqual(state.resolution, [window(3), window(4) - row(2)], ...
+                    [label, ': the frame fills the screen above the row']);
+                test_case.verifyEqual({state.center, state.width}, view, ...
+                    [label, ': the view kept']);
+                test_case.verifyEqual(button.CData, button_icon('exit_full_screen', ...
+                    theme.icon, theme.panel), [label, ': corners pointing in']);
+                test_case.verifySubstring(char(button.TooltipString), 'Esc', label);
+                verify_drawn_frame(test_case, fig, label);
+                verify_frame_fits_figure(test_case, fig, label, '');
+                verify_row_layout(test_case, fig, label);
+                verify_custom_entry(test_case, fig, label);
+                if round == 1
+                    fire_capturing_output(test_case, fig, ...
+                        find_control(fig, 'save_screenshot'), '');
+                    test_case.verifySize(imread(fullfile('shots', 'screenshot_001.png')), ...
+                        [flip(state.resolution), 3], [label, ': the screenshot']);
+                    press_key(state.show_x_center, '7');
+                    press_key(state.show_x_center, 'escape');
+                    test_case.verifyEqual(fig.WindowState, 'fullscreen', ...
+                        [label, ': Escape in a centre box']);
+                    test_case.verifyEqual(state.readout_paused, [false, false], ...
+                        [label, ': Escape in a centre box abandons the typing']);
+                    press_key(fig, 'a');
+                    test_case.verifyEqual(fig.WindowState, 'fullscreen', ...
+                        [label, ': another key']);
+                    press_key(fig, 'escape');
+                else
+                    fire(test_case, fig, button, '');
+                end
+                await_resize(fig);
+                label = sprintf('left full screen %d', round);
+                test_case.verifyEqual(fig.WindowState, 'normal', label);
+                test_case.verifyEqual({state.resolution, getpixelposition(fig), ...
+                    button.CData}, windowed, [label, ': as it was']);
+                test_case.verifyEqual({state.center, state.width}, view, ...
+                    [label, ': the view kept']);
+                verify_drawn_frame(test_case, fig, label);
+                verify_row_layout(test_case, fig, label);
+                verify_custom_entry(test_case, fig, label);
+            end
+            switch_mode(fig, 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
+
+            fire(test_case, fig, button, '');
+            await_resize(fig);
+            press_key(find_control(fig, 'set_color_map'), 'escape');  % the focus on a menu
+            await_resize(fig);
+            test_case.verifyEqual(fig.WindowState, 'normal', 'Escape on a menu');
+            fire(test_case, fig, button, '');
+            await_resize(fig);
+            menu = find_control(fig, 'set_resolution');
+            menu.Value = find(strcmp(menu.String, '858x480'));
+            fire(test_case, fig, menu, '');
+            await_resize(fig);
+            test_case.verifyEqual(fig.WindowState, 'normal', 'a menu entry leaves it');
+            test_case.verifyEqual(state.resolution, [858, 480], 'the entry''s size');
+            verify_frame_fits_figure(test_case, fig, 'the entry', '');
+            test_case.verifyEqual(button.CData, windowed{3}, 'the entry: the icon');
+            check_click_zooms(test_case, fig, 'after full screen');
         end
     end
 end

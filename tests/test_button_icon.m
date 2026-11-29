@@ -2,19 +2,19 @@ classdef test_button_icon < mandelbrot_test_case
 % TEST_BUTTON_ICON  Unit tests for BUTTON_ICON, the panel's thin-stroke button icons.
 %   results = runtests('tests/test_button_icon.m')
 %
-%   Each icon, home, camera and movie, is a 24-by-24 RGB image whose every pixel is the
-%   glyph's colour mixed with the background's by one coverage, alpha, the same in each
-%   channel; it is anti-aliased, with many pixels of partial coverage, more than of
+%   Each icon, home, camera, movie, full_screen and exit_full_screen, is a 24-by-24 RGB
+%   image whose every pixel is the glyph's colour mixed with the background's by one
+%   coverage, alpha, the same in each channel; it is anti-aliased, with many pixels of partial coverage, more than of
 %   full, as a 1.5-pixel stroke has; and its glyph is about 18 pixels across, centred,
 %   with a margin of background all round. With a plate colour, the glyph is drawn on
-%   a rounded plate of that colour, the background left only at its corners. The three
+%   a rounded plate of that colour, the background left only at its corners. The five
 %   glyphs differ, and an unknown name errors. The buttons that show them are tested in
 %   TEST_MANDELBROT_GUI.
 %
 % See also BUTTON_ICON, MANDELBROT_GUI, PANEL_THEME, MANDELBROT_TEST_CASE
 
     properties (TestParameter)
-        name = {'home', 'camera', 'movie'}
+        name = {'home', 'camera', 'movie', 'full_screen', 'exit_full_screen'}
     end
 
     methods (Test)
@@ -73,11 +73,15 @@ classdef test_button_icon < mandelbrot_test_case
 
         function glyphs_differ_and_unknown_errors(test_case)
             theme = panel_theme();
-            icons = cellfun(@(name) button_icon(name, theme.icon, theme.panel), ...
-                {'home', 'camera', 'movie'}, 'UniformOutput', false);
-            test_case.verifyNotEqual(icons{1}, icons{2});
-            test_case.verifyNotEqual(icons{2}, icons{3});
-            test_case.verifyNotEqual(icons{1}, icons{3});
+            names = {'home', 'camera', 'movie', 'full_screen', 'exit_full_screen'};
+            icons = cellfun(@(name) button_icon(name, theme.icon, theme.panel), names, ...
+                'UniformOutput', false);
+            for a = 1:numel(icons)
+                for b = a + 1:numel(icons)
+                    test_case.verifyNotEqual(icons{a}, icons{b}, ...
+                        sprintf('%s and %s', names{a}, names{b}));
+                end
+            end
             test_case.verifyError(@() button_icon('star', theme.icon, theme.panel), ...
                 'button_icon:unknown');
         end

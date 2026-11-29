@@ -34,6 +34,22 @@ function mandelbrot_gui(options)
 %                        last frame and a click does not move it either, it is inactive
 %                        and its icon dimmed (it was disabled, which draws a flat button
 %                        as a grey square).
+%     full screen        a flat button with an icon of four corners pointing out, its
+%                        tooltip saying what it does; toggle_full_screen puts the window in
+%                        full screen (its WindowState 'fullscreen'), and the icon turns
+%                        to four corners pointing in, tooltip 'Leave full screen (Esc)'
+%                        (show_full_screen_button). The frame then fills the screen's
+%                        width, and its height less the control row's, computed at that
+%                        size by the path a resize by hand takes (Resizing by hand,
+%                        below), so the resolution menu shows the new size, a custom
+%                        entry, and the scale bar measures it; the movie, a screenshot
+%                        and a supersampled movie frame are made at it. Pressed again,
+%                        or Escape pressed anywhere in the window but an edit box,
+%                        where Escape abandons the typing as before (escape_full_screen),
+%                        it puts the window back where and as big as it was, and the
+%                        frame back to the size it had, computed first. A resolution
+%                        menu entry chosen in full screen leaves it, for a window of
+%                        that size. It works in both modes.
 %     screenshot         a flat button with a camera icon; save_screenshot
 %                        saves the frame on screen as a PNG image, at frame resolution,
 %                        coloured exactly as it is drawn (DEPTH_TO_RGB with the state's
@@ -319,8 +335,8 @@ function mandelbrot_gui(options)
 %   right, 6 pixels in from either edge, 6 pixels apart within a group and 21 between
 %   groups (13 until the icons shrank and the GPU checkbox took a caption), and an item
 %   that would pass the right margin starts a new line below, so at 1100x600 and wider
-%   the row is one line in both modes, its items reaching 808 pixels in explore mode and
-%   900 in movie mode with 'RTX 4080', left of the scale bar at 991, while 858x480 takes
+%   the row is one line in both modes, its items reaching 838 pixels in explore mode and
+%   930 in movie mode with 'RTX 4080', left of the scale bar at 991, while 858x480 takes
 %   two lines and 480x360 and 352x240 three or more. The row has as many lines as the
 %   mode that needs more, so a switch of mode moves controls but not the frame; a frame
 %   scaled down to fit the screen is laid out for its width on screen.
@@ -329,14 +345,16 @@ function mandelbrot_gui(options)
 %   between them, and in explore mode the zoom menu; the colours, the colormap menu,
 %   the colour-mode menu and the colour-levels box; the computation, the resolution
 %   menu and the GPU checkbox, as wide as its label needs, up to 96; the output, the
-%   screenshot and Zoom Movie buttons and, in movie mode, the movie controls just
-%   right of Zoom Movie, Make Movie and then the movie-time box;
+%   full-screen, screenshot and Zoom Movie buttons and, in movie mode, the movie
+%   controls just right of Zoom Movie, Make Movie and then the movie-time box (the
+%   full-screen button comes first, so that it stays put in both modes and the movie
+%   controls stay beside the button that shows them);
 %   and the scale bar's axes, 104 by 38, at the right margin on the last line, or on a
 %   line of its own if that line has no room. A thin rule, 1 pixel wide, stands in the
 %   middle of the gap between one group and the next on a line, and is hidden at the
 %   start of a line; another runs along the panel's top edge, between it and the frame.
 %   The menus, boxes and checkbox are 24 pixels tall, from 6 up in their line, and the
-%   three icon buttons 24 square, from 6 up, each a thin-stroke icon (BUTTON_ICON). Each
+%   four icon buttons 24 square, from 6 up, each a thin-stroke icon (BUTTON_ICON). Each
 %   box and menu has a caption above it, 19 pixels tall, from 30 up, as wide as its text
 %   (ROW_CAPTION): 'Position' or 'Center', 'Zoom x' (with a multiplication sign),
 %   'Colormap', 'Colours', 'Levels', 'Resolution', 'GPU' and 'Seconds'; each menu is
@@ -384,7 +402,10 @@ function mandelbrot_gui(options)
 %   resolution menu, and the frame and scale bar drawn. Until then the old frame is
 %   stretched with the window. A compute that fails leaves every setting as it was, puts
 %   the window back to its frame's size and warns (mandelbrot_gui:resize_failed). Movie
-%   mode, the screenshot button and Make Movie all use the new resolution.
+%   mode, the screenshot button and Make Movie all use the new resolution. Full screen
+%   takes the same path: entering it resizes the window, and its frame is the
+%   screen's width, and its height less the row's, the work area's taskbar not
+%   counting, laid out without moving the window, which the window system holds.
 %
 % Inputs
 %   Name-value arguments, all optional, checked by the arguments block below; each name
@@ -616,19 +637,28 @@ function mandelbrot_gui(options)
         'DefaultUicontrolBackgroundColor', theme.panel, ...
         'DefaultUicontrolForegroundColor', theme.text);
 
-    % The home, screenshot and Zoom Movie buttons, 24 pixels square, each a thin-stroke,
-    % anti-aliased icon, an 18-pixel glyph (BUTTON_ICON), on a flat button
+    % The home, full-screen, screenshot and Zoom Movie buttons, 24 pixels square, each a
+    % thin-stroke, anti-aliased icon, an 18-pixel glyph (BUTTON_ICON), on a flat button
     % (FLAT_BUTTON), which clips away the raised border a coloured button is drawn with,
     % so only the icon on the panel's charcoal shows. The home button goes back to the
     % whole set (go_home); in movie mode, where the view is the movie's last frame and
     % clicks do not move it either, it is inactive and its icon dimmed
     % (set_movie_controls). The Zoom Movie toggle button switches to movie mode when
     % pressed, and back to explore mode when released (set_app_mode); show_toggle_state
-    % draws it white on a rounded plate of the accent blue while pressed.
+    % draws it white on a rounded plate of the accent blue while pressed. The full-screen
+    % button puts the window in full screen and back (toggle_full_screen), its icon
+    % four corners pointing out, or in while in full screen (show_full_screen_button).
     [home_button, home_holder] = flat_button(fig, [24, 24], ...
         'Style', 'pushbutton', 'String', '', ...
         'CData', button_icon('home', theme.icon, theme.panel), ...
         'TooltipString', 'Whole set', 'Callback', @go_home);
+
+    [full_screen_button, full_screen_holder] = flat_button(fig, [24, 24], ...
+        'Style', 'pushbutton', 'String', '', 'Callback', @toggle_full_screen);
+    show_full_screen_button()  % its icon and tooltip
+    windowed_resolution = [];  % the frame's size before full screen, to go back to
+    known_borders = [];  % the window's borders, [left bottom right top], pixels
+    outer_is_stale = false;  % true once the window has left full screen (window_room)
 
     [~, camera_holder] = flat_button(fig, [24, 24], ...
         'Style', 'pushbutton', 'String', '', ...
@@ -836,14 +866,14 @@ function mandelbrot_gui(options)
     % its line's bottom, the modes each is shown in, and the rule before the item if it
     % starts a group (lay_out_row). The groups: the view (home, the centre boxes and,
     % in explore mode, the zoom menu); the colours (colormap, colour mode and colour
-    % levels); the computation (resolution and GPU); and the output (the
+    % levels); the computation (resolution and GPU); and the output (the full-screen,
     % screenshot and Zoom Movie buttons and, in movie mode, the movie controls just
     % right of Zoom Movie). The scale bar comes last, and goes to the right end of the
     % row.
     both = {'explore', 'movie'};
     plus_across = show_x_center.Position(3) + 3;
     y_across = plus_across + plus_i_text.Position(3) + 3;
-    make_movie_across = 2 * (24 + 6);
+    make_movie_across = 3 * (24 + 6);
     time_across = make_movie_across + make_movie_holder.Position(3) + 6;
     row_items = [ ...
         row_item(home_holder, [0, 6], both), ...
@@ -857,12 +887,20 @@ function mandelbrot_gui(options)
         row_item([resolution_menu, resolution_label], [0, 6; 0, 30], both, ...
         group_rules(2)), ...
         row_item([gpu_mode, gpu_caption], [0, 6; 0, 30], both), ...
-        row_item([camera_holder, zoom_movie_holder, make_movie_holder, movie_time, ...
-        movie_time_label], [0, 6; 24 + 6, 6; make_movie_across, 6; time_across, 6; ...
-        time_across, 30], {both, both, {'movie'}, {'movie'}, {'movie'}}, ...
-        group_rules(3)), ...
+        row_item([full_screen_holder, camera_holder, zoom_movie_holder, ...
+        make_movie_holder, movie_time, movie_time_label], [0, 6; 24 + 6, 6; ...
+        2 * (24 + 6), 6; make_movie_across, 6; time_across, 6; time_across, 30], ...
+        {both, both, both, {'movie'}, {'movie'}, {'movie'}}, group_rules(3)), ...
         row_item(scale_axes, [0, 8], both)];
     layout_width = state.resolution(1);  % the frame width the row was last laid out for
+
+    % Escape leaves full screen (escape_full_screen) wherever the keyboard focus is but
+    % in an edit box, where Escape abandons the typing (pause_readout): it is the
+    % figure's KeyPressFcn, for a focus on the frame, and that of every control that is
+    % not an edit box or a caption, for a focus on a button, menu or checkbox.
+    keyed = findall(fig, 'Type', 'uicontrol', '-not', 'Style', 'edit', '-not', ...
+        'Style', 'text');
+    set([fig; keyed], 'KeyPressFcn', @escape_full_screen);
 
     % The figure is the frame with the control row below it, as wide as the wider of the
     % two, and the axes show the frame above the row, centred across, one screen pixel
@@ -985,13 +1023,14 @@ function mandelbrot_gui(options)
     end
 
     % The resize timer: if the window's inside is not the size the layout last gave
-    % it, it was resized by hand, and the frame takes the new size (fit_frame_to_window).
-    % A compute that fails is reported with the warning mandelbrot_gui:resize_failed,
-    % since a timer callback has no caller to raise it to.
+    % it, it was resized by hand, or put in full screen, and the frame takes the new
+    % size (fit_frame_to_window). A compute that fails is reported with the warning
+    % mandelbrot_gui:resize_failed, since a timer callback has no caller to raise it to.
     function settle_window_size()
         if ~isgraphics(fig) || isempty(state.depth_map) || isempty(laid_out_size)
             return
         end
+        show_full_screen_button()  % as the window is, whatever put it there
         window = getpixelposition(fig);
         if all(abs(window(3:4) - laid_out_size) < 0.5)
             return
@@ -1009,18 +1048,30 @@ function mandelbrot_gui(options)
     % figure's width, and its height less the control row's for that width, at least
     % smallest_frame and at most what the monitor's work area holds with the row, at
     % the view's centre and width; the window is then laid out for it, as by the
-    % resolution menu, and the menu shows the new size (show_resolution_entry). The
-    % frame is computed first, and only then is anything written: if the compute fails
-    % or is stopped, the settings stay as they were and the window is put back to the
-    % size of its frame (B2.39).
+    % resolution menu, and the menu shows the new size (show_frame_at). In full screen
+    % the frame takes the whole screen's width, and its height less the row's, the
+    % taskbar not counting.
     function fit_frame_to_window(inside)
         hide_launch_hint()
-        inside = min(round(inside), window_room());
+        if is_full_screen()
+            inside = round(inside);
+        else
+            inside = min(round(inside), window_room());
+        end
         frame_width = max(smallest_frame(1), inside(1));
         row = lay_out_row(frame_width, false);
-        resolution = [frame_width, max(smallest_frame(2), inside(2) - row(2))];
+        show_frame_at([frame_width, max(smallest_frame(2), inside(2) - row(2))])
+    end
+
+    % Show the view at resolution, [width height] pixels, at its centre and width, the
+    % window laid out for it (fit_figure_to_frame) and the resolution menu showing it
+    % (show_resolution_entry). The frame is computed first, and only then is anything
+    % written: if the compute fails or is stopped, the settings stay as they were and
+    % the window is put back to the size of its frame (B2.39). A frame of the size on
+    % screen is not computed again: only the window is put right.
+    function show_frame_at(resolution)
         if isequal(resolution, state.resolution)
-            fit_figure_to_frame()  % the same frame: only the window to put right
+            fit_figure_to_frame()
             return
         end
         in_step = onCleanup(@() show_unless_set(state, struct('resolution', ...
@@ -1031,6 +1082,78 @@ function mandelbrot_gui(options)
         show_resolution_entry()
         fit_figure_to_frame()
         show_frame(state, frame)
+    end
+
+    % Full-screen button: put the window in full screen, or take it out.
+    function toggle_full_screen(~, ~)
+        if is_full_screen()
+            leave_full_screen()
+        else
+            enter_full_screen()
+        end
+    end
+
+    % Put the window in full screen (its WindowState), keeping the frame's size to go
+    % back to. The window system resizes it, which calls window_resized, and once it has
+    % settled the frame takes the screen, less the control row, by the path a resize by
+    % hand takes (settle_window_size); the resize timer is started here too, in case
+    % the window system calls no SizeChangedFcn.
+    function enter_full_screen()
+        hide_launch_hint()
+        window_room();  % the window's borders, measured while they can be (known_borders)
+        windowed_resolution = state.resolution;
+        fig.WindowState = 'fullscreen';
+        show_full_screen_button()
+        window_resized()
+    end
+
+    % Take the window out of full screen: the window system puts it back where and as
+    % big as it was, and the frame goes back to the size it had (show_frame_at),
+    % computed first, as for any change of size.
+    function leave_full_screen()
+        resolution = windowed_resolution;
+        if isempty(resolution)
+            resolution = state.resolution;  % put in full screen some other way
+        end
+        leave_full_screen_only()
+        show_frame_at(resolution)
+    end
+
+    % Take the window out of full screen and forget the frame's size before it, with
+    % nothing redrawn: the resolution menu then sizes the window itself.
+    function leave_full_screen_only()
+        windowed_resolution = [];
+        if is_full_screen()
+            fig.WindowState = 'normal';
+            outer_is_stale = true;  % its OuterPosition is left at the screen's (window_room)
+            drawnow  % the window back at its size, before it is laid out again
+        end
+        show_full_screen_button()
+    end
+
+    % The figure's and the controls' KeyPressFcn: Escape leaves full screen.
+    function escape_full_screen(~, event)
+        if strcmp(event.Key, 'escape') && is_full_screen()
+            leave_full_screen()
+        end
+    end
+
+    % True while the window is in full screen.
+    function full = is_full_screen()
+        full = strcmp(fig.WindowState, 'fullscreen');
+    end
+
+    % The full-screen button's icon and tooltip, for the window as it is: four corners
+    % pointing out, to enter full screen, or pointing in, to leave it.
+    function show_full_screen_button()
+        if is_full_screen()
+            set(full_screen_button, 'CData', button_icon('exit_full_screen', ...
+                theme.icon, theme.panel), 'TooltipString', 'Leave full screen (Esc)');
+        else
+            set(full_screen_button, 'CData', button_icon('full_screen', theme.icon, ...
+                theme.panel), 'TooltipString', ['Full screen: the frame fills the ', ...
+                'screen above the panel; Esc leaves it']);
+        end
     end
 
     % The resolution menu shows the state's resolution: its entry if it is on the menu,
@@ -1532,6 +1655,7 @@ function mandelbrot_gui(options)
         in_step = onCleanup(@() show_unless_set(state, struct('resolution', resolution), ...
             @() set(src, 'Value', find(ismember(resolution_list, state.resolution, 'rows')))));
         frame = view_frame(struct('resolution', resolution));  % the same centre and width
+        leave_full_screen_only()  % an entry is a window of that size, not full screen
         state.resolution = resolution;
         state.zoom_rect_size = state.zoom_rect_frac * state.resolution;
         fit_figure_to_frame()
@@ -1555,6 +1679,15 @@ function mandelbrot_gui(options)
     % small, and warn that it does not fit.
     function fit_figure_to_frame()
         row = lay_out_row(state.resolution(1));  % the figure's width, the row's height
+        if is_full_screen()
+            % the window is the screen: the frame above the row, centred across
+            window = getpixelposition(fig);
+            laid_out_size = window(3:4);
+            frame_axes.Units = 'normalized';
+            frame_axes.Position = [floor((window(3) - state.resolution(1)) / 2), row(2), ...
+                state.resolution] ./ [window(3:4), window(3:4)];
+            return
+        end
 
         [room, window, screen, border_low, border_high] = window_room();
         fig.Units = 'pixels';
@@ -1599,7 +1732,9 @@ function mandelbrot_gui(options)
     % (SCREEN_WORK_AREA) of the monitor that holds it, the one it overlaps most (B3.10),
     % with its borders and title bar, measured once the window system has drawn them;
     % and the window's inside, [left bottom width height], the work area, and its
-    % borders, [left bottom] and [right top], all in pixels.
+    % borders, [left bottom] and [right top], all in pixels. Once a window has been in
+    % full screen, R2024a leaves its OuterPosition at the screen's, so from then on the
+    % borders are those last measured before (outer_is_stale, known_borders).
     function [room, window, screen, border_low, border_high] = window_room()
         drawnow  % a window just shown takes on its real borders before they are measured
         units = fig.Units;
@@ -1607,8 +1742,15 @@ function mandelbrot_gui(options)
         window = fig.Position;  % inside the window's borders and title bar
         outer = fig.OuterPosition;
         fig.Units = units;
+        if outer_is_stale && ~isempty(known_borders)
+            outer = [window(1:2) - known_borders(1:2), ...
+                window(3:4) + known_borders(1:2) + known_borders(3:4)];
+        end
         border_low = window(1:2) - outer(1:2);  % left border, bottom border
         border_high = outer(1:2) + outer(3:4) - window(1:2) - window(3:4);  % right, top
+        if ~outer_is_stale && ~is_full_screen()
+            known_borders = [border_low, border_high];
+        end
         screen = screen_work_area(outer);  % of the monitor that holds the window (B3.10)
         room = screen(3:4) - border_low - border_high;
     end
