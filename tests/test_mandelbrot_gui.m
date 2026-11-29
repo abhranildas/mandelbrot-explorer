@@ -299,6 +299,52 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             drawnow  % the boxes turn back into text later, in Java; let that finish
         end
 
+        function launch_hint_shows_and_goes_away(test_case)
+            % At launch a hint, 'Left-click to zoom in, right-click to zoom out', is
+            % drawn over the frame near its top, centred, white on a semi-transparent
+            % box, and takes no click; no other window opens (start_gui). It is in no
+            % screenshot. It goes on the first click, and otherwise after about 5 s, and
+            % its timer goes with the window.
+            test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            [fig, state] = start_gui(test_case, 'launch_hint', true, ...
+                'resolution', [600, 300], 'screenshot_folder', 'shots');
+            hint = findall(fig, 'Tag', 'launch_hint');
+            test_case.assertNumElements(hint, 2, 'a hint, its text and its box');
+            words = findall(hint, 'Type', 'text');
+            box = findall(hint, 'Type', 'patch');
+            test_case.verifyEqual(words.String, ...
+                'Left-click to zoom in, right-click to zoom out', 'the hint''s text');
+            test_case.verifyEqual(words.Parent, state.frame_axes, 'over the frame');
+            test_case.verifyEqual(words.Position(1), 300.5, 'AbsTol', 1e-9, 'centred across');
+            test_case.verifyLessThan(words.Position(2), 75, 'near the top');
+            test_case.verifyGreaterThan(box.FaceAlpha, 0, 'the box: seen');
+            test_case.verifyLessThan(box.FaceAlpha, 1, 'the box: semi-transparent');
+            test_case.verifyEqual(arrayfun(@(h) char(h.HitTest), hint, 'UniformOutput', false), ...
+                {'off'; 'off'}, 'takes no click');
+            fire_capturing_output(test_case, fig, find_control(fig, 'save_screenshot'), '');
+            drawn = im2frame(depth_to_rgb(state.depth_map, state.cmap));
+            test_case.verifyEqual(imread(fullfile('shots', 'screenshot_001.png')), ...
+                drawn.cdata, 'the screenshot: the frame alone, no hint');
+            check_click_zooms(test_case, fig, 'the hint');
+            test_case.verifyEmpty(findall(fig, 'Tag', 'launch_hint'), 'gone on a click');
+            close(fig)
+            test_case.verifyEmpty(timerfindall('Tag', 'mandelbrot_gui_hint'), ...
+                'its timer gone with the window');
+
+            fig = start_gui(test_case, 'launch_hint', true, 'resolution', [300, 200]);
+            test_case.verifyNotEmpty(findall(fig, 'Tag', 'launch_hint'), 'shown again');
+            started = tic;
+            while ~isempty(findall(fig, 'Tag', 'launch_hint')) && toc(started) < 15
+                pause(0.1)
+            end
+            test_case.verifyEmpty(findall(fig, 'Tag', 'launch_hint'), 'gone by itself');
+            test_case.verifyGreaterThan(toc(started), 3, 'after about 5 s');
+            test_case.verifyLessThan(toc(started), 8, 'after about 5 s');
+            close(fig)
+            test_case.verifyEmpty(timerfindall('Tag', 'mandelbrot_gui_hint'), ...
+                'its timer gone with the window');
+        end
+
         function movie_time_box_stores_valid_values(test_case)
             % Empty at launch, automatic: in movie mode the box shows 1 s per decade of
             % zoom, here 5 s for a view 10^-5 as wide as the set. A positive number of
@@ -1927,7 +1973,8 @@ function [identifier, message] = launch_error(varargin)
 end
 
 function [fig, state, launch_warning] = start_gui(test_case, varargin)
-% START_GUI  Launch mandelbrot_gui, with the name-value inputs varargin if any, check it
+% START_GUI  Launch mandelbrot_gui, with the name-value inputs varargin if any, and
+%   without the launch hint unless varargin asks for it (launch_hint), check it
 %   opened one undocked figure, and hide it; return the figure, its state, the
 %   EXPLORER_STATE it keeps as application data, and the identifier of the last warning
 %   the launch gave, '' if none. The launch's output is captured, not printed. The
@@ -1936,6 +1983,10 @@ function [fig, state, launch_warning] = start_gui(test_case, varargin)
 %   above the control row.
     old_figures = findall(groot, 'Type', 'figure');
     test_case.addTeardown(@close_new_figures, old_figures);
+    if ~any(strcmpi(varargin(1:2:end), 'launch_hint'))
+        % no hint, nor its timer; read inside evalc, which Code Analyzer does not see
+        varargin = [varargin, {'launch_hint', false}];  %#ok<NASGU>
+    end
     lastwarn('', '');
     evalc('mandelbrot_gui(varargin{:})');
     [~, launch_warning] = lastwarn;

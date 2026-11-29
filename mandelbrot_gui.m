@@ -261,6 +261,14 @@ function mandelbrot_gui(options)
 %                        so it follows clicks, the home button, a go-to, a resolution
 %                        change and a switch of mode, at any depth, down to a width of
 %                        1e-290.
+%     launch hint        not a control: at launch, 'Left-click to zoom in, right-click to
+%                        zoom out', white on a semi-transparent black box, over the frame
+%                        near its top, centred (show_launch_hint). It is not a dialog
+%                        and takes no click, so the window can be used at once; it goes
+%                        after 5 s or on the first mouse press in the window, whichever
+%                        comes first, and with any redraw. It is drawn over the frame,
+%                        not into it, so no screenshot or movie frame holds it. The
+%                        launch_hint input, false, leaves it out, as the tests do.
 %
 %   A number typed in the colour-levels, max-depth or movie-time box that breaks the
 %   box's rule is refused, as a bad movie centre is: the setting keeps its previous
@@ -375,6 +383,9 @@ function mandelbrot_gui(options)
 %                     path, text, a relative one taken from the current folder when the
 %                     button is pressed; default 'screenshots', so fullfile(pwd,
 %                     'screenshots') at the time of the click
+%   launch_hint       whether to show the launch hint (above): true or false, 1 or 0;
+%                     default true. The tests launch without it, so no timer is left to
+%                     fire in the middle of one
 %   Text values may be char or string. Each value is stored as double, or as lower-case
 %   char for cmap_name and computation_mode, as char for movie_file and
 %   screenshot_folder, and center as above. The launch
@@ -459,6 +470,8 @@ function mandelbrot_gui(options)
         options.movie_seconds {must_be_movie_time} = []
         options.movie_file {mustBeTextScalar} = ''
         options.screenshot_folder {mustBeTextScalar} = 'screenshots'
+        options.launch_hint (1, 1) {mustBeNumericOrLogical, ...
+            mustBeMember(options.launch_hint, [0, 1])} = true
     end
 
     % this window's state, shared by every callback below and every helper they call
@@ -492,6 +505,12 @@ function mandelbrot_gui(options)
     icon_colour = [0.92, 0.92, 0.92];  % an icon on it, light grey
     pressed_colour = [0.16, 0.42, 0.82];  % a pressed toggle button's background, blue
 
+    % the launch hint's text and box, the timer that hides it and the listener that
+    % hides it on a click (show_launch_hint), none until it is shown
+    launch_hint = gobjects(0);
+    hint_timer = [];
+    hint_listener = [];
+
     % WindowStyle must come before Position, which cannot be set on a docked figure. An
     % earlier version set this as a root default, DefaultFigureWindowStyle; it is now set
     % on the app's own figure, so the session's defaults are untouched (B2.12). The window
@@ -499,7 +518,8 @@ function mandelbrot_gui(options)
     % menu sets its size, which Resize 'off' does not stop code from doing (B2.37).
     fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Color', 'k', ...
         'Position', [0, 0, state.resolution(1), state.resolution(2)], ...
-        'MenuBar', 'none', 'NumberTitle', 'off', 'Resize', 'off');
+        'MenuBar', 'none', 'NumberTitle', 'off', 'Resize', 'off', ...
+        'DeleteFcn', @(~, ~) delete_timers());
     frame_axes = axes(fig, 'Units', 'pixels');  % placed above the control row, below
     state.frame_axes = frame_axes;  % where show_frame draws, and the clicks are read
     setappdata(fig, 'explorer_state', state);  % the window's state, kept with it
@@ -826,6 +846,9 @@ function mandelbrot_gui(options)
         state.width = initial_width;
         draw_current_frame()
     end
+    if options.launch_hint
+        show_launch_hint()
+    end
 
     %%%%%% Program the Functionality of Features %%%%%%
 
@@ -838,6 +861,57 @@ function mandelbrot_gui(options)
     %              NewValue   handle of the currently selected object
     %   A callback that does not read src or event takes ~ in its place; each callback is
     %   called with these two arguments only.
+
+    % The launch hint: 'Left-click to zoom in, right-click to zoom out' in white, on a
+    % semi-transparent black box, centred across the frame near its top, in the frame's
+    % own axes. It is not a dialog: it takes no click (HitTest off, PickableParts none),
+    % so a click on it zooms as anywhere on the frame. It goes after 5 s (a single-shot
+    % timer) or on the first mouse press in the window (a WindowMousePress listener),
+    % whichever comes first, and with any redraw, whose IMAGESC clears the axes. Being
+    % drawn over the frame, not in it, it is never in a screenshot, drawn from
+    % depth_map, nor in a movie frame, computed afresh.
+    function show_launch_hint()
+        shown = getpixelposition(frame_axes);
+        per_pixel = state.resolution(1) / shown(3);  % frame pixels per screen pixel
+        across = (state.resolution(1) + 1) / 2;
+        box = patch(frame_axes, NaN(1, 4), NaN(1, 4), [0, 0, 0], 'FaceAlpha', 0.6, ...
+            'EdgeColor', 'none', 'HitTest', 'off', 'PickableParts', 'none', ...
+            'Clipping', 'on', 'Tag', 'launch_hint');
+        words = text(frame_axes, across, 0.5 + 36 * per_pixel, ...
+            'Left-click to zoom in, right-click to zoom out', 'Color', 'white', ...
+            'FontSize', 12, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', ...
+            'VerticalAlignment', 'middle', 'HitTest', 'off', 'PickableParts', 'none', ...
+            'Clipping', 'on', 'Tag', 'launch_hint');
+        extent = words.Extent;  % data units, the frame's pixels
+        pad = 10 * per_pixel;
+        x = extent(1) + [-pad, extent(3) + pad];
+        y = sort(extent(2) + [0, extent(4)]) + [-pad, pad] * 0.6;
+        set(box, 'XData', x([1, 2, 2, 1]), 'YData', y([1, 1, 2, 2]));
+        launch_hint = [box, words];
+        hint_listener = addlistener(fig, 'WindowMousePress', @(~, ~) hide_launch_hint());
+        hint_timer = timer('StartDelay', 5, 'ExecutionMode', 'singleShot', ...
+            'Tag', 'mandelbrot_gui_hint', 'TimerFcn', @(~, ~) hide_launch_hint());
+        start(hint_timer)
+    end
+
+    % The window's timers, deleted with it, so none is left running or waiting.
+    function delete_timers()
+        if ~isempty(hint_timer) && isvalid(hint_timer)
+            stop(hint_timer)
+            delete(hint_timer)
+        end
+    end
+
+    % Hide the launch hint, if it is still shown, and stop what would hide it.
+    function hide_launch_hint()
+        delete(launch_hint(isgraphics(launch_hint)))
+        launch_hint = gobjects(0);
+        delete(hint_listener)
+        hint_listener = [];
+        if ~isempty(hint_timer) && isvalid(hint_timer)
+            stop(hint_timer)
+        end
+    end
 
     % Zoom Movie toggle button: switch app_mode, to movie mode when it is pressed (Value
     % 1) and back to explore mode when it is released (Value 0), rearrange the controls,
