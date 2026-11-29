@@ -506,7 +506,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 'enter_color_levels', {'shallowest escape', 'positive integer'};
                 'set_color_mode', {'Smooth: continuous colours', ...
                 'Layered: a band of one colour for each escape step'};
-                'set_color_map', {'Colormap'};
+                'set_color_map', {'Colourmap'};
                 'set_resolution', {'Frame size', 'resized by hand'}};
             for row = expected'
                 [callback_name, phrases] = row{:};
@@ -1238,7 +1238,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 [app_mode, centre_label, hidden] = row{:};
                 switch_mode(fig, app_mode);
                 drawnow
-                for text = {'Colormap', 'Colours', 'Levels', 'Resolution', ...
+                for text = {'Colourmap', 'Colours', 'Levels', 'Resolution', ...
                         'GPU', centre_label}
                     label = findall(fig, 'Type', 'uicontrol', 'Style', 'text', ...
                         'String', text{1});

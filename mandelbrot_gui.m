@@ -95,7 +95,7 @@ function mandelbrot_gui(options)
 %                        centre it had, so the zoom rectangle follows the pointer and
 %                        clicks zoom again from where they left off (B2.15); Make Movie
 %                        does not change the view (B2.28). Either way the frame on
-%                        screen is redrawn from depth_map, as the colormap menu does,
+%                        screen is redrawn from depth_map, as the colourmap menu does,
 %                        without computing it again (S3.6). It replaced a pair of
 %                        Explore / Movie radio buttons.
 %     Make Movie         make_movie_callback renders a movie zooming in on
@@ -215,7 +215,7 @@ function mandelbrot_gui(options)
 %                        is one, or else one custom entry, such as 1234x567, in order,
 %                        which replaces the custom entry before it, the launch
 %                        resolution's or an earlier resize's.
-%     colormap menu      set_color_map sets the escapes' colormap, the state's cmap_name
+%     colourmap menu      set_color_map sets the escapes' colormap, the state's cmap_name
 %                        (below), to the chosen entry, lower-cased, and redraws the
 %                        frame on screen from depth_map without recomputing it. Every
 %                        draw then colours the escapes with ESCAPE_COLORMAP(cmap_name,
@@ -331,7 +331,7 @@ function mandelbrot_gui(options)
 %   A number typed in the colour-levels or movie-time box that breaks the box's rule is
 %   refused, as a bad movie centre is: the setting keeps its previous value, the box is
 %   reset to show it, and a warning says what was ignored, with the identifier
-%   mandelbrot_gui:invalid_color_levels or :invalid_movie_time. The colormap menu
+%   mandelbrot_gui:invalid_color_levels or :invalid_movie_time. The colourmap menu
 %   likewise refuses an entry outside its list (mandelbrot_gui:invalid_colormap), which
 %   only code can make.
 %
@@ -362,7 +362,7 @@ function mandelbrot_gui(options)
 %   scaled down to fit the screen is laid out for its width on screen.
 %   The groups, left to right: the view, the home button, the two centre boxes, 120
 %   pixels each, sized for the readouts rather than for full precision, with '+ i'
-%   between them, and in explore mode the zoom menu; the colours, the colormap menu,
+%   between them, and in explore mode the zoom menu; the colours, the colourmap menu,
 %   the colour-mode menu and the colour-levels box; the computation, the resolution
 %   menu and the GPU checkbox, as wide as its label needs, up to 96; the output, the
 %   full-screen, screenshot and Zoom Movie buttons and, in movie mode, the movie
@@ -377,7 +377,7 @@ function mandelbrot_gui(options)
 %   four icon buttons 24 square, from 6 up, each a thin-stroke icon (BUTTON_ICON). Each
 %   box and menu has a caption above it, 19 pixels tall, from 30 up, as wide as its text
 %   (ROW_CAPTION): 'Position' or 'Center', 'Zoom x' (with a multiplication sign),
-%   'Colormap', 'Colours', 'Levels', 'Resolution', 'GPU' and 'Seconds'; each menu is
+%   'Colourmap', 'Colours', 'Levels', 'Resolution', 'GPU' and 'Seconds'; each menu is
 %   as wide as its widest entry with its arrow (MENU_WIDTH), and the colour-levels box
 %   as its caption, at least 44. The scale bar's
 %   line is level with the controls' middle, and its distance written above it.
@@ -455,7 +455,7 @@ function mandelbrot_gui(options)
 %   colour_mode       'smooth' for continuous colours or 'layered' for a band per escape
 %                     step, in any case (COLOUR_MODES); default 'smooth'. It replaced
 %                     log_colour: the linear colour scale is gone, both modes are log
-%   cmap_name         the escapes' colormap: one of the colormap menu's names, in any
+%   cmap_name         the escapes' colormap: one of the colourmap menu's names, in any
 %                     case (the explorer's own Lagoon, Ember, Aurora, Opal and Frost,
 %                     PALETTE_COLORMAP, then MATLAB's Jet, HSV, Hot, Cool, Spring,
 %                     Summer, Autumn, Winter, Gray, Bone, Copper, Pink and Lines);
@@ -515,7 +515,7 @@ function mandelbrot_gui(options)
 %   cmap              hot(depth_levels), the escapes' colormap (the interior is drawn
 %                     black); show_frame replaces it on every draw, the first one
 %                     included
-%   depth_map         read by the colormap menu and the Zoom Movie button: the
+%   depth_map         read by the colourmap menu and the Zoom Movie button: the
 %                     frame on screen, which show_frame stores, always the frame of
 %                     the view's settings (B2.39)
 %   colour_mode       the input; the colour-mode menu writes it
@@ -523,7 +523,7 @@ function mandelbrot_gui(options)
 %                     checkbox writes it
 %   max_search_depth  the input; every draw here, Make Movie and explore_click read it,
 %                     and nothing writes it
-%   cmap_name         the input; the colormap menu writes it, and show_frame and Make
+%   cmap_name         the input; the colourmap menu writes it, and show_frame and Make
 %                     Movie read it
 %   zoom_rect_frac    the input; the zoom menu writes it
 %   zoom_rect_size    zoom_rect_frac * resolution; the zoom and resolution menus and a
@@ -795,16 +795,16 @@ function mandelbrot_gui(options)
     zoom_label = row_caption(fig, ['Zoom ', char(215)]);
     zoom_menu.Position(3) = max(menu_width(zoom_menu), zoom_label.Position(3));
 
-    % the colormap menu, as wide as its widest entry, with the 19 pixels for
+    % the colourmap menu, as wide as its widest entry, with the 19 pixels for
     % the arrow (B2.32)
     cmap_list = colormap_names();  % the menu's entries, which cmap_name must be one of
     cmap_menu = uicontrol(fig, ...
         'Style', 'popupmenu', 'String', cmap_list, 'BackgroundColor', theme.field, ...
         'Value', find(strcmpi(cmap_list, state.cmap_name)), ...
-        'Position', [1, 6, 94, 24], 'TooltipString', 'Colormap of the escapes', ...
+        'Position', [1, 6, 94, 24], 'TooltipString', 'Colourmap of the escapes', ...
         'Callback', @set_color_map);
     cmap_menu.Position(3) = menu_width(cmap_menu);
-    cmap_label = row_caption(fig, 'Colormap');
+    cmap_label = row_caption(fig, 'Colourmap');
 
     % The colour-mode menu, Smooth or Layered (COLOUR_MODES); the entry of the
     % colour_mode input is selected at launch.
@@ -1642,14 +1642,14 @@ function mandelbrot_gui(options)
         fprintf('Screenshot saved to %s\n', file_name);
     end
 
-    % Colormap menu: set the escapes' colormap from the chosen entry, and recolour.
+    % Colourmap menu: set the escapes' colormap from the chosen entry, and recolour.
     function set_color_map(src, ~)
         choice = get(src, 'Value');
         if ~(is_positive_integer(choice) && choice <= numel(cmap_list))
             previous = find(strcmpi(cmap_list, state.cmap_name));
             set(src, 'Value', previous);
             warning('mandelbrot_gui:invalid_colormap', ...
-                'Ignored menu entry %s: there are %d colormaps; kept %s.', ...
+                'Ignored menu entry %s: there are %d colourmaps; kept %s.', ...
                 mat2str(choice), numel(cmap_list), cmap_list{previous});
             return
         end
@@ -2464,7 +2464,7 @@ function valid = is_positive_number(value)
 end
 
 function names = colormap_names()
-% COLORMAP_NAMES  The colormap menu's entries, as it shows them, which cmap_name must be one of.
+% COLORMAP_NAMES  The colourmap menu's entries, as it shows them, which cmap_name must be one of.
 %   names = colormap_names()
 %
 %   First the explorer's own palettes, multi-colour maps made for the fractal
@@ -2595,7 +2595,7 @@ function must_be_colour_mode(value)
 end
 
 function must_be_colormap_name(value)
-% MUST_BE_COLORMAP_NAME  Error unless value names an entry of the colormap menu, in any case.
+% MUST_BE_COLORMAP_NAME  Error unless value names an entry of the colourmap menu, in any case.
 %   must_be_colormap_name(value)
 %
 %   A validator for the arguments block of MANDELBROT_GUI, which prefixes its message
@@ -2610,7 +2610,7 @@ function must_be_colormap_name(value)
     names = colormap_names();
     if ~(is_text(value) && any(strcmpi(names, value)))
         error('mandelbrot_gui:invalid_colormap', ...
-            'Value must be one of the colormap menu''s names, in any case: %s.', ...
+            'Value must be one of the colourmap menu''s names, in any case: %s.', ...
             strjoin(names, ', '));
     end
 end
