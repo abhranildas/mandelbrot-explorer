@@ -4,12 +4,16 @@ classdef test_button_icon < mandelbrot_test_case
 %
 %   Each icon, home, camera, movie, full_screen and exit_full_screen, is a 24-by-24 RGB
 %   image whose every pixel is the glyph's colour mixed with the background's by one
-%   coverage, alpha, the same in each channel; it is anti-aliased, with many pixels of partial coverage, more than of
-%   full, as a 1.5-pixel stroke has; and its glyph is about 18 pixels across, centred,
-%   with a margin of background all round. With a plate colour, the glyph is drawn on
-%   a rounded plate of that colour, the background left only at its corners. The five
-%   glyphs differ, and an unknown name errors. The buttons that show them are tested in
-%   TEST_MANDELBROT.
+%   coverage, alpha, the same in each channel; it is anti-aliased, with many pixels of
+%   partial coverage, more than of full, as a 1.5-pixel stroke has; and its glyph is about
+%   18 pixels across, centred, with a margin of background all round. With a plate colour,
+%   the glyph is drawn on a rounded plate of that colour, the background left only at its
+%   corners. The five glyphs differ, and an unknown name errors. The full-screen glyphs
+%   are four diagonal arrows, one to each corner: each is the same under a flip across or
+%   down and a quarter turn, with its middle clear, where the shafts stay apart;
+%   full_screen's heads, at the corners, cover more of them, and exit_full_screen's, near
+%   the middle, more of the square round the middle. The buttons that show them are tested
+%   in TEST_MANDELBROT.
 %
 % See also BUTTON_ICON, MANDELBROT, PANEL_THEME, MANDELBROT_TEST_CASE
 
@@ -69,6 +73,29 @@ classdef test_button_icon < mandelbrot_test_case
             test_case.verifyEqual(squeeze(cdata(1, 12, :))', theme.accent, 'AbsTol', 1e-12);
             test_case.verifyNotEqual(cdata, button_icon(name, [1, 1, 1], theme.accent), ...
                 'not the square of the plate''s colour');
+        end
+
+        function full_screen_arrows_point_out_and_in(test_case)
+            theme = panel_theme();
+            names = {'full_screen', 'exit_full_screen'};
+            corners = zeros(1, 2);
+            middles = zeros(1, 2);
+            for k = 1:2
+                alpha = icon_alpha(button_icon(names{k}, theme.icon, theme.panel), ...
+                    theme.icon, theme.panel);
+                alpha = alpha(:, :, 1);
+                test_case.verifyEqual(fliplr(alpha), alpha, 'AbsTol', 1e-12, names{k});
+                test_case.verifyEqual(flipud(alpha), alpha, 'AbsTol', 1e-12, names{k});
+                test_case.verifyEqual(rot90(alpha), alpha, 'AbsTol', 1e-12, names{k});
+                test_case.verifyLessThan(max(alpha(12:13, 12:13), [], 'all'), 0.02, ...
+                    [names{k}, ': the middle clear']);
+                corner = alpha(1:7, 1:7);  % the top-left corner's arrow, as each is
+                corners(k) = sum(corner(:));
+                middle = alpha(8:12, 8:12);  % the top-left quarter of the middle
+                middles(k) = sum(middle(:));
+            end
+            test_case.verifyGreaterThan(corners(1), corners(2), 'heads at the corners');
+            test_case.verifyGreaterThan(middles(2), middles(1), 'heads near the middle');
         end
 
         function glyphs_differ_and_unknown_errors(test_case)

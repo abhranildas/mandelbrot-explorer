@@ -35,10 +35,11 @@ function mandelbrot(options)
 %                        last frame and a click does not move it either, it is inactive
 %                        and its icon dimmed (it was disabled, which draws a flat button
 %                        as a grey square).
-%     full screen        a flat button with an icon of four corners pointing out, its
-%                        tooltip saying what it does; toggle_full_screen puts the window in
-%                        full screen (its WindowState 'fullscreen'), and the icon turns
-%                        to four corners pointing in, tooltip 'Leave full screen (Esc)'
+%     full screen        a flat button with an icon of four arrows pointing out to the
+%                        corners, its tooltip saying what it does; toggle_full_screen puts
+%                        the window in full screen (its WindowState 'fullscreen'), and the
+%                        icon turns to four arrows pointing in from the corners, tooltip
+%                        'Leave full screen (Esc)'
 %                        (show_full_screen_button). The frame then fills the screen's
 %                        width, and its height less the control row's, computed at that
 %                        size by the path a resize by hand takes (Resizing by hand,
@@ -679,7 +680,8 @@ function mandelbrot(options)
     % pressed, and back to explore mode when released (set_app_mode); show_toggle_state
     % draws it white on a rounded plate of the accent blue while pressed. The full-screen
     % button puts the window in full screen and back (toggle_full_screen), its icon
-    % four corners pointing out, or in while in full screen (show_full_screen_button).
+    % four arrows pointing out to the corners, or in from them while in full screen
+    % (show_full_screen_button).
     [home_button, home_holder] = flat_button(fig, [24, 24], ...
         'Style', 'pushbutton', 'String', '', ...
         'CData', button_icon('home', theme.icon, theme.panel), ...
@@ -1184,8 +1186,8 @@ function mandelbrot(options)
         full = strcmp(fig.WindowState, 'fullscreen');
     end
 
-    % The full-screen button's icon and tooltip, for the window as it is: four corners
-    % pointing out, to enter full screen, or pointing in, to leave it.
+    % The full-screen button's icon and tooltip, for the window as it is: four arrows
+    % pointing out to the corners, to enter full screen, or pointing in, to leave it.
     function show_full_screen_button()
         if is_full_screen()
             set(full_screen_button, 'CData', button_icon('exit_full_screen', ...

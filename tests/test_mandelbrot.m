@@ -89,7 +89,7 @@ classdef test_mandelbrot < mandelbrot_test_case
 %   full-screen button, first in the output group, must put the shown window in full
 %   screen, the frame filling the screen above the row at the same view, laid out and
 %   drawn, the menu showing its size and a screenshot that size, its icon turned to
-%   corners pointing in; Escape on the frame or a control other than an edit box, or
+%   arrows pointing in; Escape on the frame or a control other than an edit box, or
 %   the button again, in either mode, must put the window and frame back as they
 %   were, while Escape in a centre box only abandons the typing; and a resolution
 %   entry chosen in full screen must leave it. The scroll wheel is turned by calling
@@ -2399,7 +2399,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             % checkbox and just left of the screenshot button, puts the window in full
             % screen: the frame takes the screen's width, and its height less the row's,
             % at the same centre and width, drawn and laid out with its scale bar, the
-            % menu showing the size, and the icon turns to corners pointing in; a
+            % menu showing the size, and the icon turns to arrows pointing in; a
             % screenshot is then that size. Escape in a centre box only abandons the
             % typing; Escape on the frame, or on a button, leaves full screen, and the
             % window and frame are as they were, the icon as at launch. Pressed again,
@@ -2421,7 +2421,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             test_case.verifyGreaterThanOrEqual(beside, 0, 'left of the screenshot button');
             test_case.verifyLessThanOrEqual(beside, 8, 'just left of it');
             test_case.verifyEqual(button.CData, button_icon('full_screen', theme.icon, ...
-                theme.panel), 'the icon at launch: corners pointing out');
+                theme.panel), 'the icon at launch: arrows pointing out');
             test_case.verifySubstring(char(button.TooltipString), 'Full screen');
             windowed = {state.resolution, getpixelposition(fig), button.CData};
             view = {state.center, state.width};
@@ -2444,7 +2444,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                 test_case.verifyEqual({state.center, state.width}, view, ...
                     [label, ': the view kept']);
                 test_case.verifyEqual(button.CData, button_icon('exit_full_screen', ...
-                    theme.icon, theme.panel), [label, ': corners pointing in']);
+                    theme.icon, theme.panel), [label, ': arrows pointing in']);
                 test_case.verifySubstring(char(button.TooltipString), 'Esc', label);
                 verify_drawn_frame(test_case, fig, label);
                 verify_frame_fits_figure(test_case, fig, label, '');
