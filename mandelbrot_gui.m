@@ -50,8 +50,8 @@ function mandelbrot_gui(options)
 %                        disables the home button, sets x_center
 %                        and y_center to the current centre and shows them in full in
 %                        the boxes, swaps the 'Position:' label for 'Center:', shows
-%                        Make Movie, the 'Seconds:' label and the movie-time box, all
-%                        hidden in explore mode, just right of the button, hides the
+%                        Make Movie, the movie-time box and its 's' label, all hidden
+%                        in explore mode, just right of the button, hides the
 %                        zoom menu and its label, since a click does not zoom, lays the
 %                        row out again for the mode (Layout, below), gives the centre
 %                        boxes tooltips and
@@ -184,7 +184,11 @@ function mandelbrot_gui(options)
 %                        mandelbrot_gui:frame_exceeds_screen; a launch resolution too
 %                        big for the screen is shown the same way. An entry outside the
 %                        list, which only code can make, is refused with the warning
-%                        mandelbrot_gui:invalid_resolution.
+%                        mandelbrot_gui:invalid_resolution. The menu always shows the
+%                        frame's size: after a resize by hand (below) its entry if it
+%                        is one, or else one custom entry, such as 1234x567, in order,
+%                        which replaces the custom entry before it, the launch
+%                        resolution's or an earlier resize's.
 %     colormap menu      set_color_map sets the escapes' colormap, the state's cmap_name
 %                        (below), to the chosen entry, lower-cased, and redraws the
 %                        frame on screen from depth_map without recomputing it. Every
@@ -200,16 +204,28 @@ function mandelbrot_gui(options)
 %                        frame's shallowest escape to keep iterating, to the number typed,
 %                        a positive integer, and redraws the current view. The box starts
 %                        at the depth_levels input.
-%     max depth         enter_max_depth sets the state's max_search_depth, the hard cap
+%     max depth          enter_max_depth sets the state's max_search_depth, the hard cap
 %                        on the search for the frame's shallowest escape (GENERATE_FRAME),
-%                        to the number typed, a positive integer, or to empty, which means
+%                        to the number typed, a positive integer, or to empty, automatic,
 %                        GENERATE_FRAME's default, and redraws the current view. Every
 %                        draw, click and movie frame passes it to GENERATE_FRAME. The box
-%                        starts at the max_search_depth input, by default empty.
+%                        starts at the max_search_depth input, by default empty. A fixed
+%                        cap is shown in black. While it is automatic the box shows, in
+%                        grey, the cap the view uses, DEFAULT_SEARCH_DEPTH(width), 10000
+%                        down to width 1e-10 and 1000 more per decade below, written
+%                        again on every draw, so it follows each zoom, with a tooltip
+%                        saying it is automatic and grows as you zoom in (SHOW_MAX_DEPTH);
+%                        it was left blank, which looked broken. The grey number is only
+%                        shown: max_search_depth stays empty, and that number entered as
+%                        it is, with no key typed in the box (mark_max_depth_typed), keeps
+%                        it automatic, while the same number typed fixes it. A box
+%                        cleared and entered goes back to automatic, in grey.
 %     movie time (movie mode)
 %                        set_movie_time stores the number typed, in seconds, in the
 %                        state's movie_seconds, which Make Movie reads; the box sits
-%                        under the label 'Seconds:'. Empty, the default, is automatic: 1
+%                        under Make Movie, with a small 's' label just right of it, for
+%                        seconds (it had a 'Seconds:' label to its left). Empty, the
+%                        default, is automatic: 1
 %                        s per decade of zoom, rounded to 0.1 s, and at least 2 s
 %                        (AUTOMATIC_MOVIE_SECONDS), so a movie into a view 10^-7 as wide
 %                        as the set lasts 7 s; in movie mode the box then shows that
@@ -249,6 +265,28 @@ function mandelbrot_gui(options)
 %                        so it follows clicks, the home button, a go-to, a resolution
 %                        change and a switch of mode, at any depth, down to a width of
 %                        1e-290.
+%     launch hint        not a control: at launch, 'Left-click to zoom in, right-click to
+%                        zoom out', white on a semi-transparent black box, over the frame
+%                        near its top, centred (show_launch_hint). It is not a dialog
+%                        and takes no click, so the window can be used at once; it goes
+%                        after 5 s or on the first mouse press in the window, whichever
+%                        comes first, and with any redraw. It is drawn over the frame,
+%                        not into it, so no screenshot or movie frame holds it. The
+%                        launch_hint input, false, leaves it out, as the tests do.
+%     ffmpeg install     not a control: a launch that finds no ffmpeg with H.264
+%                        (FIND_FFMPEG) starts INSTALL_FFMPEG, which downloads a static
+%                        build into FFMPEG_FOLDER in the background, by an external
+%                        curl, checks its SHA-256 and that it encodes H.264, while the
+%                        window is used as ever. The window's title says 'Installing
+%                        ffmpeg for crisp movies...' meanwhile, and then 'ffmpeg ready',
+%                        or 'ffmpeg download failed; movies will use AVI', for a few
+%                        seconds, the reason printed (start_ffmpeg_install). Make Movie
+%                        pressed meanwhile writes Motion JPEG AVI, and says the next
+%                        movie will be H.264. A launch after an install that failed
+%                        tries again; once one is installed, FIND_FFMPEG finds it and
+%                        none is started. Only one install runs at a time. The
+%                        install_ffmpeg input, false, starts none, as the tests do; it
+%                        is false by default under matlab -batch or with no display.
 %
 %   A number typed in the colour-levels, max-depth or movie-time box that breaks the
 %   box's rule is refused, as a bad movie centre is: the setting keeps its previous
@@ -282,7 +320,7 @@ function mandelbrot_gui(options)
 %   fit the screen is laid out for its width on screen. The items, left to right: the
 %   home, screenshot and Zoom Movie buttons, 35 by 42 each, with a 28-pixel icon, 6
 %   apart; in movie mode the movie controls, Make Movie, 20 tall, on the labels' line,
-%   over the 'Seconds:' label and the movie-time box, 40 wide, as wide as the two;
+%   over the movie-time box and the 's' label just right of it, as wide as the two;
 %   the two centre boxes, 120 pixels each, sized for the readouts rather than for full
 %   precision, with the '+  i' label between them; in explore mode the zoom menu; the
 %   Colours group, 72 by 56, its two buttons one above the other; the resolution menu,
@@ -308,10 +346,23 @@ function mandelbrot_gui(options)
 %   earlier version made the controls scale with the window, by putting each in
 %   normalized units; they are now fixed in pixels, and the window is sized to the
 %   frame, because the frame is shown one screen pixel per frame pixel and each control
-%   is sized to its text, whose font does not scale. So the window cannot be resized by
-%   hand (its Resize property is 'off', B2.37), which would stretch the frame and slide
-%   it under the row with nothing to lay it out again; the resolution menu is the way
-%   to change its size.
+%   is sized to its text, whose font does not scale.
+%
+%   Resizing by hand. The window's edges and corners can be dragged (it was not
+%   resizable, B2.37, while nothing laid it out again). Each step of a drag calls
+%   window_resized, which restarts a 0.3 s timer; once the window has kept its size
+%   that long, settle_window_size compares its inside with the size the layout last
+%   gave it, so a size the code set is not taken for a drag, and fit_frame_to_window
+%   makes the frame the figure's width, and its height less the control row's for that
+%   width (on as many 56-pixel lines as lay_out_row needs), at least 320x180, and no
+%   bigger than the monitor's work area holds with the row. The view keeps its centre,
+%   text and every digit at a deep view, and its width, across the frame, and is
+%   computed at the new resolution first; only then are resolution and zoom_rect_size
+%   written, the resolution menu set to the new size, the window laid out as by the
+%   resolution menu, and the frame and scale bar drawn. Until then the old frame is
+%   stretched with the window. A compute that fails leaves every setting as it was, puts
+%   the window back to its frame's size and warns (mandelbrot_gui:resize_failed). Movie
+%   mode, the screenshot button and Make Movie all use the new resolution.
 %
 % Inputs
 %   Name-value arguments, all optional, checked by the arguments block below; each name
@@ -363,6 +414,12 @@ function mandelbrot_gui(options)
 %                     path, text, a relative one taken from the current folder when the
 %                     button is pressed; default 'screenshots', so fullfile(pwd,
 %                     'screenshots') at the time of the click
+%   launch_hint       whether to show the launch hint (above): true or false, 1 or 0;
+%                     default true. The tests launch without it, so no timer is left to
+%                     fire in the middle of one
+%   install_ffmpeg    whether a launch with no ffmpeg found downloads one (above): true
+%                     or false, 1 or 0; default true when MATLAB runs for a person, not
+%                     under matlab -batch and with a display (INTERACTIVE_SESSION)
 %   Text values may be char or string. Each value is stored as double, or as lower-case
 %   char for cmap_name and computation_mode, as char for movie_file and
 %   screenshot_folder, and center as above. The launch
@@ -377,7 +434,7 @@ function mandelbrot_gui(options)
 %   returns it. The nested callbacks below share it through this function's workspace,
 %   and pass it to show_frame, explore_click and explore_mouse_move, which install the
 %   mouse callbacks with it; no global variable is used (O2.2). At launch:
-%   resolution        the input; the resolution menu writes it
+%   resolution        the input; the resolution menu and a resize by hand write it
 %   center            the input, double or decimal text (above); the home button and
 %                     the centre boxes in explore mode write it; read by Make Movie,
 %                     as the default for a movie centre part not typed, and never
@@ -401,11 +458,12 @@ function mandelbrot_gui(options)
 %   cmap_name         the input; the colormap menu writes it, and show_frame and Make
 %                     Movie read it
 %   zoom_rect_frac    the input; the zoom menu writes it
-%   zoom_rect_size    zoom_rect_frac * resolution; the zoom and resolution menus update
-%                     it
+%   zoom_rect_size    zoom_rect_frac * resolution; the zoom and resolution menus and a
+%                     resize by hand update it
 %   app_mode          'explore'; the Zoom Movie button writes it
 %   frame_axes        the axes above the control row
 %   scale_bar         the scale bar's axes, at the right end of the row
+%   max_depth_box     the max-depth box, which SHOW_MAX_DEPTH writes on every draw
 %   show_x_center     the box showing the real part of location
 %   show_y_center     the box showing the imaginary part of location
 %   readout_paused    [false false]; a key pressed in a centre box sets its flag, and
@@ -446,6 +504,10 @@ function mandelbrot_gui(options)
         options.movie_seconds {must_be_movie_time} = []
         options.movie_file {mustBeTextScalar} = ''
         options.screenshot_folder {mustBeTextScalar} = 'screenshots'
+        options.launch_hint (1, 1) {mustBeNumericOrLogical, ...
+            mustBeMember(options.launch_hint, [0, 1])} = true
+        options.install_ffmpeg (1, 1) {mustBeNumericOrLogical, ...
+            mustBeMember(options.install_ffmpeg, [0, 1])} = interactive_session()
     end
 
     % this window's state, shared by every callback below and every helper they call
@@ -479,14 +541,32 @@ function mandelbrot_gui(options)
     icon_colour = [0.92, 0.92, 0.92];  % an icon on it, light grey
     pressed_colour = [0.16, 0.42, 0.82];  % a pressed toggle button's background, blue
 
+    % the launch hint's text and box, the timer that hides it and the listener that
+    % hides it on a click (show_launch_hint), none until it is shown
+    launch_hint = gobjects(0);
+    hint_timer = [];
+    hint_listener = [];
+    status_timer = [];  % puts the window's title back after an ffmpeg status (show_status)
+    % A resize by hand: each SizeChangedFcn (window_resized) restarts this timer, and
+    % only once the window has kept its size for 0.3 s does it fire, and the view is
+    % computed at the new size (settle_window_size), not on every step of a drag.
+    % laid_out_size is the window's inside, pixels, as the layout last set it, so a
+    % size the code set itself is not taken for a resize by hand.
+    resize_timer = timer('StartDelay', 0.3, 'ExecutionMode', 'singleShot', ...
+        'Tag', 'mandelbrot_gui_resize', 'TimerFcn', @(~, ~) settle_window_size());
+    laid_out_size = [];
+    smallest_frame = [320, 180];  % the smallest frame a resize by hand gives, pixels
+
     % WindowStyle must come before Position, which cannot be set on a docked figure. An
     % earlier version set this as a root default, DefaultFigureWindowStyle; it is now set
     % on the app's own figure, so the session's defaults are untouched (B2.12). The window
-    % cannot be resized by hand, since nothing would lay it out again; the resolution
-    % menu sets its size, which Resize 'off' does not stop code from doing (B2.37).
+    % can be resized by hand: window_resized and the resize timer lay it out again for
+    % the new size, as the resolution menu does (header, Resizing by hand).
     fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Color', 'k', ...
         'Position', [0, 0, state.resolution(1), state.resolution(2)], ...
-        'MenuBar', 'none', 'NumberTitle', 'off', 'Resize', 'off');
+        'MenuBar', 'none', 'NumberTitle', 'off', 'Resize', 'on', ...
+        'SizeChangedFcn', @window_resized, 'DeleteFcn', @(~, ~) delete_timers());
+    setappdata(fig, 'resize_timer', resize_timer);  % for the tests, to await a resize
     frame_axes = axes(fig, 'Units', 'pixels');  % placed above the control row, below
     state.frame_axes = frame_axes;  % where show_frame draws, and the clicks are read
     setappdata(fig, 'explorer_state', state);  % the window's state, kept with it
@@ -599,9 +679,11 @@ function mandelbrot_gui(options)
 
     % The movie controls (movie mode), laid out together just right of the Zoom Movie
     % button: Make Movie, 20 pixels tall, on the labels' line, over the movie-time box
-    % and its label, 'Seconds:', to the box's left; the box also has a tooltip saying
-    % what it sets (B2.34).
-    movie_time_label = row_label(fig, 'Seconds:');
+    % and its unit, a small 's' label just right of the box, on its line; the box also
+    % has a tooltip saying what it sets (B2.34). The box had a 'Seconds:' label to its
+    % left, which made the group wider than it needs to be.
+    movie_time_label = row_label(fig, 's');
+    movie_time_label.Position(2) = 8;
     movie_time_label.Visible = 'off';
 
     % like every edit box here, it keeps the default colours, black text on a box the
@@ -614,18 +696,21 @@ function mandelbrot_gui(options)
         'decade of zoom, at least 2 s'], movie_frame_rate, 1.5 / movie_frame_rate), ...
         'Visible', 'off', 'Callback', @set_movie_time);
 
-    % Make Movie, as wide as the label and the box below it, wider than its bold text,
-    % 70 pixels; its tooltip gives the movie's range too in movie mode
-    % (set_movie_controls)
+    % Make Movie, as wide as its bold text with a margin, 80 pixels, and the box below
+    % it, with its 's' label, as wide as Make Movie; its tooltip gives the movie's range
+    % too in movie mode (set_movie_controls)
     make_movie_tip = ['Render the zoom movie, from the whole set to the view, and ', ...
         'save it: asks where, offering movie.mp4 in the current folder (movie.avi ', ...
         'where ffmpeg is not installed)'];
-    seconds_width = movie_time_label.Position(3) + 3 + movie_time.Position(3);
     make_movie_button = uicontrol(fig, ...
         'Visible', 'off', 'Style', 'pushbutton', ...
-        'Position', [1, 31, seconds_width, 20], 'String', 'Make Movie', ...
+        'Position', [1, 31, 80, 20], 'String', 'Make Movie', ...
         'FontWeight', 'bold', 'TooltipString', make_movie_tip, ...
         'Callback', @make_movie_callback);
+    make_movie_button.Position(3) = max(movie_time.Position(3) + 3 + ...
+        movie_time_label.Position(3), ceil(make_movie_button.Extent(3)) + 10);
+    movie_time.Position(3) = make_movie_button.Position(3) - 3 - ...
+        movie_time_label.Position(3);
 
     % The zoom menu's entries, as fractions of the frame, zoom_rect_frac, largest first,
     % shown as the zoom factor, 1 / zoom_rect_frac: 2, 4, 10 and 100, and the launch
@@ -654,9 +739,11 @@ function mandelbrot_gui(options)
     % entry whole only with 19 pixels beside it for the arrow (B2.32), so the menu is
     % as wide as its widest entry and those 19: '1920x1080' is 58 wide in the default
     % font, so 77, and a launch entry such as '10000x9999', 64, widens it to 83
-    resolution_list = [1920, 1080; 1280, 720; 1100, 600; 858, 480; 480, 360; 352, 240];
+    preset_resolutions = [1920, 1080; 1280, 720; 1100, 600; 858, 480; 480, 360; 352, 240];
+    resolution_list = preset_resolutions;
     if ~ismember(state.resolution, resolution_list, 'rows')
-        % a launch resolution not on the list is an entry of its own, in order (O2.4)
+        % a launch resolution not on the list is an entry of its own, in order (O2.4),
+        % until a resize by hand to another size not on it replaces it
         resolution_list = sortrows([resolution_list; state.resolution], [-1, -2]);
     end
     resolution_menu = uicontrol(fig, ...
@@ -689,13 +776,20 @@ function mandelbrot_gui(options)
         'a positive integer; a point not escaped by then is drawn black, as interior'], ...
         'Callback', @enter_color_levels);
 
+    % The max-depth box shows a fixed cap in black and, while it is automatic, the cap
+    % the view uses in grey, written on every draw (SHOW_MAX_DEPTH), with a tooltip to
+    % match; a key that types in it marks it edited (mark_max_depth_typed), so the grey
+    % number entered unchanged stays automatic (enter_max_depth).
     depth_label = row_label(fig, 'Max Depth:');
     depth_box = uicontrol(fig, ...
         'Style', 'edit', ...
         'Position', [1, 8, depth_label.Position(3), 20], ...
         'String', setting_string(state.max_search_depth), ...
-        'TooltipString', 'Hard cap on the search for the first escape; empty for the default', ...
-        'Callback', @enter_max_depth);
+        'BackgroundColor', [1, 1, 1], ...
+        'UserData', struct('automatic', '', 'edited', false), ...
+        'TooltipString', 'Hard cap on the search for the first escape', ...
+        'KeyPressFcn', @mark_max_depth_typed, 'Callback', @enter_max_depth);
+    state.max_depth_box = depth_box;  % the box SHOW_MAX_DEPTH writes
 
     % 'GPU', or, with a usable GPU, 'GPU: ' and its short name (GPU_SHORT_NAME), with its
     % full name in the tooltip (GPU_CHECKBOX_TEXT); as wide as its text with 18 pixels for
@@ -739,8 +833,8 @@ function mandelbrot_gui(options)
     row_items = [ ...
         row_item([home_button, camera_button, zoom_movie_button], ...
         [0, 8; 41, 8; 82, 8], {'explore', 'movie'}), ...
-        row_item([make_movie_button, movie_time_label, movie_time], ...
-        [0, 31; 0, 8; movie_time_label.Position(3) + 3, 8], {'movie'}), ...
+        row_item([make_movie_button, movie_time, movie_time_label], ...
+        [0, 31; 0, 8; movie_time.Position(3) + 3, 8], {'movie'}), ...
         row_item([show_x_center, current_center_text, set_center_text, plus_i_text, ...
         show_y_center], [0, 8; 0, 31; 0, 31; plus_across, 8; y_across, 8], ...
         {'explore', 'movie'}), ...
@@ -759,6 +853,7 @@ function mandelbrot_gui(options)
     % per frame pixel (B2.27).
     row_extent = lay_out_row(state.resolution(1));
     fig.Position(3:4) = [row_extent(1), state.resolution(2) + row_extent(2)];
+    laid_out_size = fig.Position(3:4);  % not a resize by hand (settle_window_size)
     frame_axes.Position = [floor((fig.Position(3) - state.resolution(1)) / 2) + 1, ...
         row_extent(2) + 1, state.resolution];
     frame_axes.Units = 'normalized';
@@ -790,6 +885,7 @@ function mandelbrot_gui(options)
     if ~fits_screen
         fit_figure_to_frame()
     elseif any(abs(drawn(3:4) - asked(3:4)) > 0.5)
+        laid_out_size = asked(3:4);
         fig.Units = 'pixels';
         fig.Position = asked;
         fig.Units = 'normalized';
@@ -800,6 +896,14 @@ function mandelbrot_gui(options)
         state.zoom_rect_size = state.zoom_rect_frac * state.resolution;
         state.width = initial_width;
         draw_current_frame()
+    end
+    if options.launch_hint
+        show_launch_hint()
+    end
+    % No ffmpeg with H.264: download one in the background (INSTALL_FFMPEG); a launch
+    % after one that failed tries again, and once one is installed none is started.
+    if options.install_ffmpeg && isempty(find_ffmpeg())
+        start_ffmpeg_install()
     end
 
     %%%%%% Program the Functionality of Features %%%%%%
@@ -813,6 +917,183 @@ function mandelbrot_gui(options)
     %              NewValue   handle of the currently selected object
     %   A callback that does not read src or event takes ~ in its place; each callback is
     %   called with these two arguments only.
+
+    % The launch hint: 'Left-click to zoom in, right-click to zoom out' in white, on a
+    % semi-transparent black box, centred across the frame near its top, in the frame's
+    % own axes. It is not a dialog: it takes no click (HitTest off, PickableParts none),
+    % so a click on it zooms as anywhere on the frame. It goes after 5 s (a single-shot
+    % timer) or on the first mouse press in the window (a WindowMousePress listener),
+    % whichever comes first, and with any redraw, whose IMAGESC clears the axes. Being
+    % drawn over the frame, not in it, it is never in a screenshot, drawn from
+    % depth_map, nor in a movie frame, computed afresh.
+    function show_launch_hint()
+        shown = getpixelposition(frame_axes);
+        per_pixel = state.resolution(1) / shown(3);  % frame pixels per screen pixel
+        across = (state.resolution(1) + 1) / 2;
+        box = patch(frame_axes, NaN(1, 4), NaN(1, 4), [0, 0, 0], 'FaceAlpha', 0.6, ...
+            'EdgeColor', 'none', 'HitTest', 'off', 'PickableParts', 'none', ...
+            'Clipping', 'on', 'Tag', 'launch_hint');
+        words = text(frame_axes, across, 0.5 + 36 * per_pixel, ...
+            'Left-click to zoom in, right-click to zoom out', 'Color', 'white', ...
+            'FontSize', 12, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', ...
+            'VerticalAlignment', 'middle', 'HitTest', 'off', 'PickableParts', 'none', ...
+            'Clipping', 'on', 'Tag', 'launch_hint');
+        extent = words.Extent;  % data units, the frame's pixels
+        pad = 10 * per_pixel;
+        x = extent(1) + [-pad, extent(3) + pad];
+        % centred on the text, which is centred on its Position: the axes run down,
+        % so Extent's own bottom need not be the box's
+        y = words.Position(2) + [-1, 1] * (abs(extent(4)) / 2 + 0.6 * pad);
+        set(box, 'XData', x([1, 2, 2, 1]), 'YData', y([1, 1, 2, 2]));
+        launch_hint = [box, words];
+        hint_listener = addlistener(fig, 'WindowMousePress', @(~, ~) hide_launch_hint());
+        hint_timer = timer('StartDelay', 5, 'ExecutionMode', 'singleShot', ...
+            'Tag', 'mandelbrot_gui_hint', 'TimerFcn', @(~, ~) hide_launch_hint());
+        start(hint_timer)
+    end
+
+    % The window's timers, deleted with it, so none is left running or waiting.
+    function delete_timers()
+        for window_timer = {hint_timer, resize_timer, status_timer}
+            if ~isempty(window_timer{1}) && isvalid(window_timer{1})
+                stop(window_timer{1})
+                delete(window_timer{1})
+            end
+        end
+    end
+
+    % The figure's SizeChangedFcn: (re)start the timer that settles a resize, so the
+    % view is computed once the window has kept its size for 0.3 s.
+    function window_resized(~, ~)
+        if isvalid(resize_timer)
+            stop(resize_timer)
+            start(resize_timer)
+        end
+    end
+
+    % The resize timer: if the window's inside is not the size the layout last gave
+    % it, it was resized by hand, and the frame takes the new size (fit_frame_to_window).
+    % A compute that fails is reported with the warning mandelbrot_gui:resize_failed,
+    % since a timer callback has no caller to raise it to.
+    function settle_window_size()
+        if ~isgraphics(fig) || isempty(state.depth_map) || isempty(laid_out_size)
+            return
+        end
+        window = getpixelposition(fig);
+        if all(abs(window(3:4) - laid_out_size) < 0.5)
+            return
+        end
+        try
+            fit_frame_to_window(window(3:4))
+        catch failure
+            warning('mandelbrot_gui:resize_failed', ...
+                'The view was not redrawn at the new window size, which is undone: %s', ...
+                failure.message);
+        end
+    end
+
+    % A window resized by hand to inside [width height] pixels: the frame takes the
+    % figure's width, and its height less the control row's for that width, at least
+    % smallest_frame and at most what the monitor's work area holds with the row, at
+    % the view's centre and width; the window is then laid out for it, as by the
+    % resolution menu, and the menu shows the new size (show_resolution_entry). The
+    % frame is computed first, and only then is anything written: if the compute fails
+    % or is stopped, the settings stay as they were and the window is put back to the
+    % size of its frame (B2.39).
+    function fit_frame_to_window(inside)
+        hide_launch_hint()
+        inside = min(round(inside), window_room());
+        frame_width = max(smallest_frame(1), inside(1));
+        row = lay_out_row(frame_width, false);
+        resolution = [frame_width, max(smallest_frame(2), inside(2) - row(2))];
+        if isequal(resolution, state.resolution)
+            fit_figure_to_frame()  % the same frame: only the window to put right
+            return
+        end
+        in_step = onCleanup(@() show_unless_set(state, struct('resolution', ...
+            resolution), @fit_figure_to_frame));
+        frame = view_frame(struct('resolution', resolution));  % the same centre and width
+        state.resolution = resolution;
+        state.zoom_rect_size = state.zoom_rect_frac * state.resolution;
+        show_resolution_entry()
+        fit_figure_to_frame()
+        show_frame(state, frame)
+    end
+
+    % The resolution menu shows the state's resolution: its entry if it is on the menu,
+    % or else one custom entry, WxH, in order, which replaces the custom entry before
+    % it, the launch resolution or an earlier size by hand; the menu widens if the new
+    % entry needs it.
+    function show_resolution_entry()
+        if ~ismember(state.resolution, resolution_list, 'rows')
+            resolution_list = sortrows([preset_resolutions; state.resolution], [-1, -2]);
+            set(resolution_menu, 'Value', 1, 'String', compose('%dx%d', resolution_list));
+            resolution_menu.Position(3) = max(resolution_menu.Position(3), ...
+                menu_width(resolution_menu));
+        end
+        resolution_menu.Value = find(ismember(resolution_list, state.resolution, 'rows'));
+    end
+
+    % Start downloading ffmpeg in the background, and say so in the window's title;
+    % if none was started, because one is already running, from another window, the
+    % title is put back, unless it says why.
+    function start_ffmpeg_install()
+        show_status(['Installing ffmpeg for crisp movies', char(8230)], 0)
+        installing = fig.Name;
+        if ~install_ffmpeg(@ffmpeg_install_ended) && strcmp(fig.Name, installing)
+            show_name()
+        end
+    end
+
+    % INSTALL_FFMPEG's on_done: say in the window's title, for a few seconds, whether
+    % ffmpeg is ready, and print why it is not.
+    function ffmpeg_install_ended(ffmpeg, message)
+        if isempty(ffmpeg)
+            fprintf('ffmpeg was not installed, so movies are Motion JPEG AVI: %s\n', ...
+                message);
+            show_status('ffmpeg download failed; movies will use AVI', 10)
+        else
+            fprintf('ffmpeg installed for crisp H.264 movies: %s\n', ffmpeg);
+            show_status('ffmpeg ready', 4)
+        end
+    end
+
+    % Show a status after the window's name in its title bar, out of the way of the
+    % frame and the controls; after seconds, unless 0, the title is put back.
+    function show_status(text, seconds)
+        if ~isgraphics(fig)
+            return
+        end
+        fig.Name = ['Mandelbrot Explorer ', char(8212), ' ', text];
+        if ~isempty(status_timer) && isvalid(status_timer)
+            stop(status_timer)
+            delete(status_timer)
+        end
+        status_timer = [];
+        if seconds > 0
+            status_timer = timer('StartDelay', seconds, 'ExecutionMode', 'singleShot', ...
+                'Tag', 'mandelbrot_gui_status', 'TimerFcn', @(~, ~) show_name());
+            start(status_timer)
+        end
+    end
+
+    % The window's title without a status.
+    function show_name()
+        if isgraphics(fig)
+            fig.Name = 'Mandelbrot Explorer';
+        end
+    end
+
+    % Hide the launch hint, if it is still shown, and stop what would hide it.
+    function hide_launch_hint()
+        delete(launch_hint(isgraphics(launch_hint)))
+        launch_hint = gobjects(0);
+        delete(hint_listener)
+        hint_listener = [];
+        if ~isempty(hint_timer) && isvalid(hint_timer)
+            stop(hint_timer)
+        end
+    end
 
     % Zoom Movie toggle button: switch app_mode, to movie mode when it is pressed (Value
     % 1) and back to explore mode when it is released (Value 0), rearrange the controls,
@@ -855,7 +1136,7 @@ function mandelbrot_gui(options)
     % true), or hide them and turn the boxes back into readouts that go where a
     % coordinate typed in them says (false), leaving the controls as they are at launch
     % (B2.23). The movie-only controls are the 'Center:' label, Make Movie, the
-    % 'Seconds:' label and the movie-time box; 'Position:' and the zoom menu and its
+    % movie-time box and its 's' label; 'Position:' and the zoom menu and its
     % label are shown only in explore mode, and the home button is enabled only there.
     % The row is then laid out again for the mode (lay_out_row), at the same size.
     % Either way the centre boxes have a tooltip saying what they set (B2.34), and
@@ -917,6 +1198,10 @@ function mandelbrot_gui(options)
                 'the movie''s first frame, %g wide, the whole set: zoom in first. No ', ...
                 'movie written.'], state.width, state.movie_start_width);
             return
+        end
+        if ~isempty(timerfindall('Tag', 'install_ffmpeg'))
+            fprintf(['ffmpeg is still downloading, so this movie is Motion JPEG AVI; ', ...
+                'the next will be H.264.\n']);
         end
         movie_seconds = state.movie_seconds;
         if isempty(movie_seconds)
@@ -1143,14 +1428,24 @@ function mandelbrot_gui(options)
         end
     end
 
-    % Max-depth box: set the hard search cap to the typed value, if valid, and redraw.
+    % Max-depth box: set the hard search cap to the typed value, if valid, and redraw;
+    % empty makes it automatic again. The automatic cap's grey number, entered without a
+    % key typed in the box (its UserData, SHOW_MAX_DEPTH), is not a value typed: the
+    % cap stays automatic, and nothing is redrawn.
     function enter_max_depth(src, ~)
+        shown = src.UserData;
+        if isempty(state.max_search_depth) && ~shown.edited && ...
+                strcmp(strtrim(char(src.String)), shown.automatic)
+            show_max_depth(state)
+            return
+        end
         [cap, accepted] = read_setting(src, state.max_search_depth, ...
             @is_positive_integer, true, 'mandelbrot_gui:invalid_max_depth', ...
-            'the max depth must be a positive integer, or empty for the default');
+            'the max depth must be a positive integer, or empty for automatic');
         if accepted
-            draw_with_setting('max_search_depth', cap, ...
-                @() set(src, 'String', setting_string(state.max_search_depth)));
+            draw_with_setting('max_search_depth', cap, @() show_max_depth(state));
+        else
+            show_max_depth(state)  % the automatic cap in grey again, if it was
         end
     end
 
@@ -1265,15 +1560,9 @@ function mandelbrot_gui(options)
     function fit_figure_to_frame()
         row = lay_out_row(state.resolution(1));  % the figure's width, the row's height
 
-        drawnow  % a window just shown takes on its real borders before they are measured
+        [room, window, screen, border_low, border_high] = window_room();
         fig.Units = 'pixels';
-        window = fig.Position;  % inside the window's borders and title bar
-        outer = fig.OuterPosition;
-        border_low = window(1:2) - outer(1:2);  % left border, bottom border
-        border_high = outer(1:2) + outer(3:4) - window(1:2) - window(3:4);  % right, top
-        screen = screen_work_area(outer);  % of the monitor that holds the window (B3.10)
         % the largest frame that fits, above the row, inside the borders
-        room = screen(3:4) - border_low - border_high;
         fitted = @(row_height) round(min([1, (room - [0, row_height]) ./ ...
             state.resolution]) * state.resolution);
         shown = fitted(row(2));
@@ -1294,6 +1583,7 @@ function mandelbrot_gui(options)
         corner = [window(1), window(2) + window(4) - figure_size(2)];  % same top-left
         lowest = screen(1:2) + border_low;
         highest = screen(1:2) + screen(3:4) - border_high - figure_size;
+        laid_out_size = figure_size;  % before the resize, which calls window_resized
         fig.Position = [max(min(corner, highest), lowest), figure_size];
 
         % centred across, directly above the row, as fractions of the figure asked for
@@ -1307,6 +1597,24 @@ function mandelbrot_gui(options)
                 'and shown scaled down to %dx%d.'], state.resolution(1), state.resolution(2), ...
                 state.resolution(1), state.resolution(2), shown(1), shown(2));
         end
+    end
+
+    % The largest inside, [width height] pixels, the window can have on the work area
+    % (SCREEN_WORK_AREA) of the monitor that holds it, the one it overlaps most (B3.10),
+    % with its borders and title bar, measured once the window system has drawn them;
+    % and the window's inside, [left bottom width height], the work area, and its
+    % borders, [left bottom] and [right top], all in pixels.
+    function [room, window, screen, border_low, border_high] = window_room()
+        drawnow  % a window just shown takes on its real borders before they are measured
+        units = fig.Units;
+        fig.Units = 'pixels';
+        window = fig.Position;  % inside the window's borders and title bar
+        outer = fig.OuterPosition;
+        fig.Units = units;
+        border_low = window(1:2) - outer(1:2);  % left border, bottom border
+        border_high = outer(1:2) + outer(3:4) - window(1:2) - window(3:4);  % right, top
+        screen = screen_work_area(outer);  % of the monitor that holds the window (B3.10)
+        room = screen(3:4) - border_low - border_high;
     end
 
     % True if the window as laid out at launch, its frame, control row and borders, fits
@@ -1332,9 +1640,13 @@ function mandelbrot_gui(options)
     % own if the last has no room. Each line is 56 pixels tall, and the row has as many
     % as the mode that needs more, in either mode, so a switch of mode moves controls
     % but never the frame. An item hidden in the current mode is placed where the other
-    % mode shows it. The frame width is kept in layout_width for a switch of mode.
-    function extent = lay_out_row(frame_width)
-        layout_width = frame_width;
+    % mode shows it. The frame width is kept in layout_width for a switch of mode. With
+    % apply false, nothing is placed or kept: only the extent is returned, for a resize
+    % by hand to measure the row before its frame is computed.
+    function extent = lay_out_row(frame_width, apply)
+        if nargin < 2 || apply
+            layout_width = frame_width;
+        end
         gap = 6;
         line_height = 56;
         widths = arrayfun(@item_width, row_items);
@@ -1365,6 +1677,10 @@ function mandelbrot_gui(options)
         end
         current = 1 + strcmp(state.app_mode, 'movie');
         n_lines = max(lines);
+        extent = [figure_width, n_lines * line_height];
+        if nargin > 1 && ~apply
+            return
+        end
         for k = 1:numel(row_items)
             place = places{current}(k, :);
             if isnan(place(1))
@@ -1376,7 +1692,6 @@ function mandelbrot_gui(options)
                 item.controls(c).Position(1:2) = [place(1), bottom] + item.offsets(c, :);
             end
         end
-        extent = [figure_width, n_lines * line_height];
     end
 end
 
@@ -1720,6 +2035,31 @@ function show_unless_set(state, changes, show_control)
             show_control()
             return
         end
+    end
+end
+
+function mark_max_depth_typed(box, event)
+% MARK_MAX_DEPTH_TYPED  KeyPressFcn of the max-depth box: a key that types marks it edited.
+%   mark_max_depth_typed(box, event)
+%
+%   A key with a character other than Tab, Enter or Escape, a digit, a letter,
+%   Backspace or Delete, sets the field edited of the box's UserData (SHOW_MAX_DEPTH)
+%   and draws its text black, as a value typed; a key without one, such as an arrow, or
+%   Enter, which enters the box as it is, changes nothing. So the automatic cap's grey
+%   number entered unchanged stays automatic, and the same number typed is fixed.
+%
+% Inputs
+%   box    handle of the max-depth box
+%   event  key data, with the field Character, char
+% Output
+%   none
+%
+% See also SHOW_MAX_DEPTH, MANDELBROT_GUI
+
+    typed = char(event.Character);
+    if ~isempty(typed) && ~any(typed(1) == char([9, 13, 27]))
+        box.UserData.edited = true;
+        box.ForegroundColor = [0, 0, 0];
     end
 end
 
@@ -2080,6 +2420,21 @@ function must_be_movie_time(value)
             'seconds giving at least 2 frames at %d per second, %g or more, or empty ', ...
             'for automatic.'], rate, 1.5 / rate);
     end
+end
+
+function interactive = interactive_session()
+% INTERACTIVE_SESSION  True if MATLAB runs for a person: not matlab -batch, and a display.
+%   interactive = interactive_session()
+%
+%   The install_ffmpeg input's default, so a test run or a script run with -batch, or
+%   a MATLAB with no display, never starts a download by itself.
+%
+% Inputs
+%   none
+% Output
+%   interactive  logical scalar
+
+    interactive = ~batchStartupOptionUsed && ~isequal(get(groot, 'ScreenSize'), [1, 1, 1, 1]);
 end
 
 function valid = is_text(value)

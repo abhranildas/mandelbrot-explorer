@@ -3,14 +3,20 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   results = runtests('tests/test_mandelbrot_gui.m')
 %
 %   Each test launches mandelbrot_gui itself, since its callbacks are nested functions
-%   that only the GUI can reach, and hides its figure straight away, except three that
+%   that only the GUI can reach, and hides its figure straight away, except those that
 %   show it again: one needs a SizeChangedFcn called (B2.33), one measures the button
-%   groups once the window is drawn (B2.36), and one resizes it from the resolution menu
-%   (B2.37). One makes the launch window read 10 by 7 pixels smaller as soon as it is
-%   shown, as a session's first window sometimes stays, through a root default CreateFcn
-%   it restores afterwards, and checks that the launch gives the window back the size it
-%   asked for (B2.38). The launch must open exactly one figure, undocked whatever the
-%   root default WindowStyle (B2.12), not resizable by hand (B2.37), and sized to hold
+%   groups once the window is drawn (B2.36), one resizes it from the resolution menu,
+%   and those that resize it by hand, setting its Position as a drag would and awaiting
+%   the resize timer (RESIZE_BY_HAND): the frame must take the new size, at least
+%   320x180, at the same centre and width, deep ones included, laid out and with its
+%   scale bar, after the drag settles, computed once for several quick steps; the
+%   resolution menu must show the size, a preset entry or one custom entry; and a
+%   compute that fails must leave the window as it was. One makes the launch window
+%   read 10 by 7 pixels smaller as soon as it is shown, as a session's first window
+%   sometimes stays, through a root default CreateFcn it restores afterwards, and checks
+%   that the launch gives the window back the size it asked for (B2.38). The launch must
+%   open exactly one figure, undocked whatever the root default WindowStyle (B2.12),
+%   resizable by hand, and sized to hold
 %   the frame, resolution pixels, above the control row (B2.27). The row's layout is
 %   checked by each control's text Extent and by overlaps in figure pixels, which depend
 %   on the font MATLAB draws with here. A control is driven by calling its callback the
@@ -72,11 +78,17 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   name too long for it cut short with an ellipsis. The window must be exactly as wide
 %   as its frame, with no black bars, at every resolution entry in both modes, the row
 %   on one line from 1100x600 up and wrapping onto more below; pressed, Zoom Movie must
-%   show the movie controls just right of it, and released, put every control back
-%   where it was. The scale bar (VERIFY_SCALE_BAR, checked with every layout) must
-%   stand for 1, 2 or 5 times a power of ten, its line that long on screen, at launch,
-%   after a click and the home button, at widths down to 1e-290, and with the frame
-%   shown at half size; SCALE_BAR_LENGTH itself is tested by TEST_SCALE_BAR_LENGTH.
+%   show the movie controls just right of it, Make Movie over the movie-time box and
+%   its 's' label, and released, put every control back where it was. The max-depth
+%   box must show the automatic cap in grey while it is automatic, following each zoom,
+%   keep it automatic when that grey number is entered unchanged, and fix the same
+%   number typed, in black. A launch must start INSTALL_FFMPEG, a stand-in, only when
+%   FIND_FFMPEG, another, finds no ffmpeg and install_ffmpeg is true, and say how it
+%   went in the window's title; start_gui launches with install_ffmpeg false. The scale
+%   bar (VERIFY_SCALE_BAR, checked with every layout) must stand for 1, 2 or 5 times a
+%   power of ten, its line that long on screen, at launch, after a click and the home
+%   button, at widths down to 1e-290, and with the frame shown at half size;
+%   SCALE_BAR_LENGTH itself is tested by TEST_SCALE_BAR_LENGTH.
 %
 % See also MANDELBROT_GUI, EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, SHOW_SCALE_BAR,
 %          TEST_SCALE_BAR_LENGTH, TEST_MOVIE_WIDTHS,
@@ -217,10 +229,11 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 
         function max_depth_box_caps_the_search_and_redraws(test_case)
             % At this view the shallowest escape is at step s: a cap of s - 1 finds no
-            % escape, s finds it, and empty is generate_frame's default (B2.13).
+            % escape, s finds it, and empty is generate_frame's default (B2.13), which
+            % the box shows as its automatic value, 10000 here.
             [fig, state] = start_gui(test_case);
             box = find_control(fig, 'enter_max_depth');
-            test_case.verifyEqual(box.String, '', 'the box at launch');
+            test_case.verifyEqual(box.String, '10000', 'the box at launch: automatic');
             test_case.verifyEmpty(state.max_search_depth, 'the cap at launch');
             state.center = 0.25 + 1e-4;
             state.width = 2e-6;
@@ -232,7 +245,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 enter_text(test_case, box, typed{1}, 'mandelbrot_gui:invalid_max_depth');
                 test_case.verifyEmpty(state.max_search_depth, ...
                     sprintf('kept after "%s"', typed{1}));
-                test_case.verifyEqual(box.String, '', sprintf('reverted after "%s"', typed{1}));
+                test_case.verifyEqual(box.String, '10000', ...
+                    sprintf('reverted after "%s"', typed{1}));
             end
             enter_text(test_case, box, sprintf('%d', s - 1), '');
             test_case.verifyEqual(state.max_search_depth, s - 1);
@@ -245,6 +259,157 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEmpty(state.max_search_depth, 'empty is the default');
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), default_view), ...
                 'the default cap');
+        end
+
+        function max_depth_box_shows_the_automatic_cap(test_case)
+            % Automatic, the box shows the cap the view uses, DEFAULT_SEARCH_DEPTH of its
+            % width, in grey, with a tooltip saying it is automatic, and follows each
+            % zoom; the grey number entered unchanged keeps it automatic, without a
+            % redraw, and the same number typed fixes it, in black; a cleared box is
+            % automatic again, in grey. The grey keeps a 4.5:1 contrast with the box.
+            [fig, state] = start_gui(test_case, 'width', 1e-11, 'resolution', [300, 200]);
+            box = find_control(fig, 'enter_max_depth');
+            grey = @() all(box.ForegroundColor > 0.3 & box.ForegroundColor < 0.6);
+            test_case.verifyEqual(box.String, '11000', 'launch: the cap at width 1e-11');
+            test_case.verifyTrue(grey(), 'launch: in grey');
+            test_case.verifySubstring(char(box.TooltipString), 'automatic', 'launch: tooltip');
+            test_case.verifySubstring(char(box.TooltipString), 'zoom in', 'launch: tooltip');
+            test_case.verifyGreaterThanOrEqual(contrast_ratio(box.ForegroundColor, ...
+                box.BackgroundColor), 4.5, 'the grey is readable');
+            check_click_zooms(test_case, fig, 'automatic cap');
+            test_case.verifyEqual(box.String, '12000', 'a click: the cap at width 1e-12');
+            test_case.verifyTrue(grey(), 'a click: still grey');
+            drawn = state.depth_map;
+            images = findall(fig, 'Type', 'image');
+            enter_text(test_case, box, '12000', '');  % Enter on the grey number
+            test_case.verifyEmpty(state.max_search_depth, 'the grey number entered');
+            test_case.verifyEqual(box.String, '12000', 'the grey number entered: shown');
+            test_case.verifyTrue(grey(), 'the grey number entered: still grey');
+            test_case.verifyTrue(all(isgraphics(images)) && isequaln(state.depth_map, ...
+                drawn), 'the grey number entered: no redraw');
+            press_key(box, '2');
+            test_case.verifyEqual(box.ForegroundColor, [0, 0, 0], 'typing: black');
+            enter_text(test_case, box, '12000', '');  % the same number, typed
+            test_case.verifyEqual(state.max_search_depth, 12000, 'the number typed: fixed');
+            test_case.verifyEqual(box.ForegroundColor, [0, 0, 0], 'fixed: black');
+            test_case.verifySubstring(char(box.TooltipString), 'fixed', 'fixed: tooltip');
+            check_click_zooms(test_case, fig, 'fixed cap');
+            test_case.verifyEqual(box.String, '12000', 'fixed: a click leaves it');
+            enter_text(test_case, box, '', '');
+            test_case.verifyEmpty(state.max_search_depth, 'cleared: automatic');
+            test_case.verifyEqual(box.String, '13000', 'cleared: the cap at width 1e-13');
+            test_case.verifyTrue(grey(), 'cleared: grey');
+            enter_text(test_case, box, 'abc', 'mandelbrot_gui:invalid_max_depth');
+            test_case.verifyEqual(box.String, '13000', 'refused: the grey number again');
+            test_case.verifyTrue(grey(), 'refused: grey');
+            switch_mode(fig, 'Movie');
+            test_case.verifyEqual(box.String, '13000', 'movie mode: the same');
+            test_case.verifyTrue(grey(), 'movie mode: grey');
+            switch_mode(fig, 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
+        end
+
+        function launch_hint_shows_and_goes_away(test_case)
+            % At launch a hint, 'Left-click to zoom in, right-click to zoom out', is
+            % drawn over the frame near its top, centred, white on a semi-transparent
+            % box, and takes no click; no other window opens (start_gui). It is in no
+            % screenshot. It goes on the first click, and otherwise after about 5 s, and
+            % its timer goes with the window.
+            test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            [fig, state] = start_gui(test_case, 'launch_hint', true, ...
+                'resolution', [600, 300], 'screenshot_folder', 'shots');
+            hint = findall(fig, 'Tag', 'launch_hint');
+            test_case.assertNumElements(hint, 2, 'a hint, its text and its box');
+            words = findall(hint, 'Type', 'text');
+            box = findall(hint, 'Type', 'patch');
+            test_case.verifyEqual(words.String, ...
+                'Left-click to zoom in, right-click to zoom out', 'the hint''s text');
+            test_case.verifyEqual(words.Parent, state.frame_axes, 'over the frame');
+            test_case.verifyEqual(words.Position(1), 300.5, 'AbsTol', 1e-9, 'centred across');
+            test_case.verifyLessThan(words.Position(2), 75, 'near the top');
+            test_case.verifyGreaterThan(box.FaceAlpha, 0, 'the box: seen');
+            test_case.verifyLessThan(box.FaceAlpha, 1, 'the box: semi-transparent');
+            test_case.verifyEqual(arrayfun(@(h) char(h.HitTest), hint, 'UniformOutput', false), ...
+                {'off'; 'off'}, 'takes no click');
+            fire_capturing_output(test_case, fig, find_control(fig, 'save_screenshot'), '');
+            drawn = im2frame(depth_to_rgb(state.depth_map, state.cmap));
+            test_case.verifyEqual(imread(fullfile('shots', 'screenshot_001.png')), ...
+                drawn.cdata, 'the screenshot: the frame alone, no hint');
+            check_click_zooms(test_case, fig, 'the hint');
+            test_case.verifyEmpty(findall(fig, 'Tag', 'launch_hint'), 'gone on a click');
+            close(fig)
+            test_case.verifyEmpty(timerfindall('Tag', 'mandelbrot_gui_hint'), ...
+                'its timer gone with the window');
+
+            fig = start_gui(test_case, 'launch_hint', true, 'resolution', [300, 200]);
+            test_case.verifyNotEmpty(findall(fig, 'Tag', 'launch_hint'), 'shown again');
+            started = tic;
+            while ~isempty(findall(fig, 'Tag', 'launch_hint')) && toc(started) < 15
+                pause(0.1)
+            end
+            test_case.verifyEmpty(findall(fig, 'Tag', 'launch_hint'), 'gone by itself');
+            test_case.verifyGreaterThan(toc(started), 3, 'after about 5 s');
+            test_case.verifyLessThan(toc(started), 8, 'after about 5 s');
+            close(fig)
+            test_case.verifyEmpty(timerfindall('Tag', 'mandelbrot_gui_hint'), ...
+                'its timer gone with the window');
+        end
+
+        function launch_installs_ffmpeg_only_when_missing(test_case)
+            % With install_ffmpeg, a launch with no ffmpeg found starts INSTALL_FFMPEG,
+            % says so in the window's title, and then whether it worked; a failed
+            % install leaves movies as Motion JPEG AVI, and the next launch tries
+            % again; a launch with an ffmpeg found starts none, nor does one without
+            % install_ffmpeg, as in every other test. FIND_FFMPEG and INSTALL_FFMPEG
+            % are stand-ins first on the path, so nothing is downloaded: the install
+            % ends at once, with the result the test sets.
+            folder = test_case.applyFixture( ...
+                matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            stand_ins = {'find_ffmpeg', {
+                'function ffmpeg = find_ffmpeg()'
+                '% Stand-in written by TEST_MANDELBROT_GUI: the ffmpeg the test sets.'
+                '    ffmpeg = getappdata(groot, ''stand_in_ffmpeg'');'
+                'end'}
+                'install_ffmpeg', {
+                'function started = install_ffmpeg(on_done, varargin)'
+                '% Stand-in written by TEST_MANDELBROT_GUI: count, and end at once.'
+                '    setappdata(groot, ''installs'', getappdata(groot, ''installs'') + 1);'
+                '    started = true;'
+                '    on_done(getappdata(groot, ''installed''), ''Stand-in: offline.'');'
+                'end'}};
+            for row = stand_ins'
+                file_id = fopen(fullfile(folder, [row{1}, '.m']), 'w');
+                fprintf(file_id, '%s\n', row{2}{:});
+                fclose(file_id);
+            end
+            test_case.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
+            test_case.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
+                'movie_profile:no_ffmpeg'));
+            names = {'stand_in_ffmpeg', 'installs', 'installed'};
+            test_case.addTeardown(@rmappdata_if_set, groot, names);
+            setappdata(groot, 'installs', 0);
+            setappdata(groot, 'installed', '');
+
+            setappdata(groot, 'stand_in_ffmpeg', 'C:\ffmpeg\bin\ffmpeg.exe');
+            fig = start_gui(test_case, 'install_ffmpeg', true);
+            test_case.verifyEqual(getappdata(groot, 'installs'), 0, 'found: no install');
+            test_case.verifyEqual(fig.Name, 'Mandelbrot Explorer', 'found: the plain title');
+
+            setappdata(groot, 'stand_in_ffmpeg', '');
+            fig = start_gui(test_case, 'install_ffmpeg', true);
+            test_case.verifyEqual(getappdata(groot, 'installs'), 1, 'missing: an install');
+            test_case.verifySubstring(fig.Name, 'ffmpeg download failed', 'failed: said');
+            test_case.verifyEqual(movie_profile(), 'Motion JPEG AVI', 'failed: AVI movies');
+            start_gui(test_case, 'install_ffmpeg', true);
+            test_case.verifyEqual(getappdata(groot, 'installs'), 2, 'the next launch: again');
+
+            setappdata(groot, 'installed', 'C:\ffmpeg\bin\ffmpeg.exe');
+            fig = start_gui(test_case, 'install_ffmpeg', true);
+            test_case.verifyEqual(getappdata(groot, 'installs'), 3, 'missing: an install');
+            test_case.verifySubstring(fig.Name, 'ffmpeg ready', 'installed: said');
+            start_gui(test_case);
+            test_case.verifyEqual(getappdata(groot, 'installs'), 3, ...
+                'install_ffmpeg false: no install');
         end
 
         function movie_time_box_stores_valid_values(test_case)
@@ -280,8 +445,9 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function movie_boxes_are_labelled_and_explained(test_case)
-            % In Movie mode the movie-time box sits just right of 'Seconds:', on the
-            % same line, and each box, Make Movie, the colour-levels and
+            % In Movie mode the movie-time box sits under Make Movie, and its unit, a
+            % small 's' label, just right of it, on the same line ('Seconds:' to its
+            % left is gone); and each box, Make Movie, the colour-levels and
             % max-depth boxes, both colour buttons and the two icon buttons have a
             % tooltip saying what they set or do (B2.34); Make Movie's gives the movie's
             % range in movie mode.
@@ -289,21 +455,22 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             switch_mode(fig, 'Movie');
             drawnow
             labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
-            pairs = {'Seconds:', 'set_movie_time'};
-            for row = pairs'
-                [text, callback_name] = row{:};
-                label = labelled(text);
-                test_case.assertSize(label, [1, 1], sprintf('one "%s" label', text));
-                box = find_control(fig, callback_name);
-                test_case.verifyEqual(char(label.Visible), 'on', sprintf('"%s" shown', text));
-                test_case.verifyEqual(label.Position(2), box.Position(2), ...
-                    sprintf('"%s" on its box''s line', text));
-                beside = box.Position(1) - label.Position(1) - label.Position(3);
-                test_case.verifyGreaterThanOrEqual(beside, 0, ...
-                    sprintf('"%s" left of its box', text));
-                test_case.verifyLessThanOrEqual(beside, 8, ...
-                    sprintf('"%s" just left of its box', text));
-            end
+            test_case.verifyEmpty(labelled('Seconds:'), 'no "Seconds:" label');
+            label = labelled('s');
+            test_case.assertSize(label, [1, 1], 'one "s" label');
+            box = find_control(fig, 'set_movie_time');
+            test_case.verifyEqual(char(label.Visible), 'on', '"s" shown');
+            test_case.verifyEqual(label.Position(2), box.Position(2), '"s" on its box''s line');
+            beside = label.Position(1) - box.Position(1) - box.Position(3);
+            test_case.verifyGreaterThanOrEqual(beside, 0, '"s" right of its box');
+            test_case.verifyLessThanOrEqual(beside, 8, '"s" just right of its box');
+            button = find_control(fig, 'make_movie_callback');
+            test_case.verifyGreaterThan(button.Position(2), box.Position(2), ...
+                'Make Movie above the box');
+            test_case.verifyEqual(button.Position(1), box.Position(1), ...
+                'Make Movie and the box left-aligned');
+            test_case.verifyEqual(button.Position(1) + button.Position(3), ...
+                label.Position(1) + label.Position(3), 'Make Movie as wide as the box and "s"');
             % what each tooltip must mention
             expected = {'set_movie_time', {'length in seconds', '30 frames per second', ...
                 '0.05 s', 'empty for automatic', '1 s per decade'};
@@ -522,7 +689,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             test_case.verifyEqual(whole_window(test_case, fig), before, ...
                 'the window after a failed Colours redraw');
 
-            for setting = {'enter_color_levels', '30', '50'; 'enter_max_depth', '1000', ''}'
+            for setting = {'enter_color_levels', '30', '50'; 'enter_max_depth', '1000', ...
+                    '10000'}'
                 [callback_name, typed, shown] = setting{:};
                 box = find_control(fig, callback_name);
                 box.String = typed;
@@ -795,7 +963,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             readouts = ismember(controls, [state.show_x_center, state.show_y_center]);
             at_launch = control_states(controls, readouts);
             labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
-            movie_only = [labelled('Center:'), labelled('Seconds:'), ...
+            movie_only = [labelled('Center:'), labelled('s'), ...
                 find_control(fig, 'make_movie_callback'), find_control(fig, 'set_movie_time')];
             position_label = labelled('Position:');
             test_case.assertSize(movie_only, [1, 4], 'the four movie-only controls');
@@ -1301,11 +1469,11 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             end
         end
 
-        function window_is_sized_by_the_menu_not_by_hand(test_case)
-            % The window cannot be resized by hand, since nothing would lay it out again,
-            % but the resolution menu still resizes it, drawn on screen, and lays it out:
-            % the figure is the frame above the control row, and stays non-resizable
-            % (B2.37). Every launch checks Resize in start_gui; this checks the menu.
+        function window_is_sized_by_the_menu(test_case)
+            % The resolution menu resizes the window, drawn on screen, and lays it out:
+            % the figure is the frame above the control row, and stays resizable by hand,
+            % which no longer needs Resize 'off' (B2.37), and the resize settles with no
+            % second redraw. Every launch checks Resize in start_gui; this the menu.
             fig = start_gui(test_case);
             fig.Visible = 'on';
             drawnow
@@ -1317,8 +1485,12 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 warning_id = fire_capturing_warning(fig, menu);
                 drawnow
                 test_case.verifyEqual(warning_id, '', [label, ': fits the screen']);
-                test_case.verifyEqual(char(fig.Resize), 'off', ...
-                    [label, ': still not resizable by hand']);
+                test_case.verifyEqual(char(fig.Resize), 'on', ...
+                    [label, ': still resizable by hand']);
+                before = state_resolution(fig);
+                await_resize(fig);
+                test_case.verifyEqual(state_resolution(fig), before, ...
+                    [label, ': the menu''s own resize is not taken for one by hand']);
                 state = window_state(fig);
                 row = control_row(fig);
                 window = getpixelposition(fig);
@@ -1768,8 +1940,8 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
         end
 
         function movie_controls_sit_next_to_the_movie_button(test_case)
-            % Pressed, the Zoom Movie button shows Make Movie, 'Seconds:' and the
-            % movie-time box just right of it, on its line, with the centre boxes right
+            % Pressed, the Zoom Movie button shows Make Movie, the movie-time box and its
+            % 's' label just right of it, on its line, with the centre boxes right
             % after them, and hides the zoom menu; released, every control, the Colours
             % group and the scale bar are back where they were at launch.
             [fig, state] = start_gui(test_case);
@@ -1781,7 +1953,7 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             toggle = find_control(fig, 'set_app_mode');
             zoom_menu = find_control(fig, 'set_zoom_factor');
             movie_controls = [find_control(fig, 'make_movie_callback'), ...
-                findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', 'Seconds:'), ...
+                findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', 's'), ...
                 find_control(fig, 'set_movie_time')];
             test_case.assertSize(movie_controls, [1, 3], 'the three movie controls');
             for round = 1:2
@@ -1812,6 +1984,152 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 test_case.verifyEqual(char(zoom_menu.Visible), 'on', ...
                     sprintf('release %d: the zoom menu shown', round));
             end
+        end
+
+        function window_resized_by_hand_takes_the_new_size(test_case)
+            % Dragged to an inside of 1300 by 756 pixels, the frame becomes 1300x700,
+            % the row one 56-pixel line below it, at the same centre and width, drawn and
+            % laid out with its scale bar, and the menu shows a custom entry, 1300x700;
+            % another size replaces that entry; a preset's size selects the preset; a
+            % tiny window gives the smallest frame, 320x180, and the window grows back
+            % to hold it; and in movie mode the row is laid out for that mode, and the
+            % screenshot is the new size.
+            test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            [fig, state] = start_gui(test_case, 'screenshot_folder', 'shots');
+            fig.Visible = 'on';
+            drawnow
+            view_center = state.center;
+            view_width = state.width;
+            menu = find_control(fig, 'set_resolution');
+            menu.Value = find(strcmp(menu.String, '858x480'));
+            fire_capturing_warning(fig, menu);
+            await_resize(fig);
+            preset_window = getpixelposition(fig);
+            for inside = {[1300, 756], [1000, 650], preset_window(3:4), [100, 100]}
+                resize_by_hand(fig, inside{1});
+                label = sprintf('resized to %dx%d', inside{1});
+                window = getpixelposition(fig);
+                row = control_row(fig);
+                if inside{1}(1) >= 320
+                    test_case.verifyEqual(state.resolution, [inside{1}(1), ...
+                        inside{1}(2) - row(2)], [label, ': the frame takes the window']);
+                    test_case.verifyEqual(window(3:4), inside{1}, 'AbsTol', 1e-6, ...
+                        [label, ': the window kept its size']);
+                else
+                    test_case.verifyEqual(state.resolution, [320, 180], ...
+                        [label, ': the smallest frame']);
+                    test_case.verifyEqual(window(3:4), [320, 180 + row(2)], 'AbsTol', ...
+                        1e-6, [label, ': the window holds it']);
+                end
+                test_case.verifyEqual(state.center, view_center, [label, ': centre kept']);
+                test_case.verifyEqual(state.width, view_width, [label, ': width kept']);
+                test_case.verifyEqual(state.zoom_rect_size, ...
+                    state.zoom_rect_frac * state.resolution, [label, ': zoom_rect_size']);
+                verify_drawn_frame(test_case, fig, label);
+                verify_frame_fits_figure(test_case, fig, label, '');
+                verify_row_layout(test_case, fig, label);
+                verify_custom_entry(test_case, fig, label);
+            end
+            test_case.verifyEqual(state_resolution(fig), [320, 180], 'the smallest frame');
+            menu.Value = find(strcmp(menu.String, '858x480'));
+            fire_capturing_warning(fig, menu);
+            await_resize(fig);
+            verify_custom_entry(test_case, fig, 'a preset again');
+            test_case.verifyEqual(menu.String{menu.Value}, '858x480', 'the preset chosen');
+            test_case.verifyTrue(any(strcmp(menu.String, '320x180')), ...
+                'the last custom entry kept');
+
+            switch_mode(fig, 'Movie');
+            drawnow
+            resize_by_hand(fig, [901, 557]);
+            row = control_row(fig);
+            test_case.verifyEqual(state.resolution, [901, 557 - row(2)], 'movie mode');
+            verify_drawn_frame(test_case, fig, 'movie mode');
+            verify_row_layout(test_case, fig, 'resized in movie mode');
+            fire_capturing_output(test_case, fig, find_control(fig, 'save_screenshot'), '');
+            test_case.verifySize(imread(fullfile('shots', 'screenshot_001.png')), ...
+                [flip(state.resolution), 3], 'the screenshot at the new size');
+            switch_mode(fig, 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
+            check_click_zooms(test_case, fig, 'after a resize by hand');
+        end
+
+        function resize_by_hand_is_computed_once_it_settles(test_case)
+            % Several quick steps of a drag compute nothing until the window has kept
+            % its size for the resize timer's delay, and then compute the frame once,
+            % at the last size.
+            [fig, state] = start_gui(test_case, 'resolution', [400, 300]);
+            fig.Visible = 'on';
+            drawnow
+            await_resize(fig);
+            count_generate_frame(test_case);
+            before = state.resolution;
+            units = fig.Units;
+            fig.Units = 'pixels';
+            for inside = [500, 600, 700; 400, 450, 500]
+                window = fig.Position;
+                fig.Position = [window(1), window(2) + window(4) - inside(2), inside'];
+                callback = fig.SizeChangedFcn;
+                callback(fig, []);
+            end
+            fig.Units = units;
+            test_case.verifyEqual(state.resolution, before, 'nothing computed mid-drag');
+            await_resize(fig);
+            row = control_row(fig);
+            test_case.verifyEqual(state.resolution, [700, 500 - row(2)], 'the last size');
+            test_case.verifyEqual(getappdata(groot, 'generate_frame_calls'), 1, ...
+                'computed once');
+            verify_scale_bar(test_case, fig, 'after the drag');
+        end
+
+        function resize_by_hand_keeps_a_deep_view(test_case)
+            % At a deep view, its centre decimal text, a resize by hand to an odd size
+            % computes the frame there by perturbation, the centre still text, every
+            % digit, and the scale bar right for it.
+            [fig, state] = start_gui(test_case, 'center', deep_center(), 'width', 1e-20, ...
+                'resolution', [300, 200]);
+            fig.Visible = 'on';
+            drawnow
+            view_center = state.center;
+            test_case.assertClass(view_center, 'string', 'a deep centre, as text');
+            resize_by_hand(fig, [517, 431]);
+            row = control_row(fig);
+            test_case.verifyEqual(state.resolution, [517, 431 - row(2)], 'the odd size');
+            test_case.verifyEqual(state.center, view_center, 'every digit kept');
+            test_case.verifyEqual(state.width, 1e-20, 'the width kept');
+            verify_drawn_frame(test_case, fig, 'deep, resized');
+            verify_row_layout(test_case, fig, 'deep, resized');
+            check_click_zooms(test_case, fig, 'deep, resized');
+        end
+
+        function failed_resize_by_hand_leaves_the_window_as_it_was(test_case)
+            % A resize by hand whose compute fails warns (mandelbrot_gui:resize_failed)
+            % and leaves the window as it was: every setting, the frame on screen, the
+            % menu and the window's size (B2.39).
+            fig = start_gui(test_case);
+            fig.Visible = 'on';
+            drawnow
+            await_resize(fig);
+            menu = find_control(fig, 'set_resolution');
+            menu_before = {menu.String, menu.Value};
+            before = whole_window(test_case, fig);
+            folder = test_case.applyFixture( ...
+                matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            file_id = fopen(fullfile(folder, 'generate_frame.m'), 'w');
+            fprintf(file_id, ['function depth_map = generate_frame(varargin) ', ...
+                '%%#ok<STOUT>\nerror(''test:failed'', ''Stand-in: the compute ', ...
+                'failed.'');\nend\n']);
+            fclose(file_id);
+            addpath(folder);
+            stand_in_off = onCleanup(@() rmpath(folder));
+            lastwarn('', '');
+            evalc('resize_by_hand(fig, [900, 700])');
+            [~, warning_id] = lastwarn;
+            test_case.verifyEqual(warning_id, 'mandelbrot_gui:resize_failed', 'the warning');
+            delete(stand_in_off);  % the real GENERATE_FRAME from here on
+            test_case.verifyEqual(whole_window(test_case, fig), before, ...
+                'the window as it was');
+            test_case.verifyEqual({menu.String, menu.Value}, menu_before, 'the menu');
         end
 
         function scale_bar_shows_a_round_distance(test_case)
@@ -1883,15 +2201,22 @@ function [identifier, message] = launch_error(varargin)
 end
 
 function [fig, state, launch_warning] = start_gui(test_case, varargin)
-% START_GUI  Launch mandelbrot_gui, with the name-value inputs varargin if any, check it
+% START_GUI  Launch mandelbrot_gui, with the name-value inputs varargin if any, and
+%   without the launch hint unless varargin asks for it (launch_hint), check it
 %   opened one undocked figure, and hide it; return the figure, its state, the
 %   EXPLORER_STATE it keeps as application data, and the identifier of the last warning
 %   the launch gave, '' if none. The launch's output is captured, not printed. The
-%   figure must not be resizable by hand (B2.37). Unless that warning is
+%   figure must be resizable by hand. Unless that warning is
 %   mandelbrot_gui:frame_exceeds_screen, the frame must be laid out one pixel per pixel
 %   above the control row.
     old_figures = findall(groot, 'Type', 'figure');
     test_case.addTeardown(@close_new_figures, old_figures);
+    % no hint, nor its timer, and no ffmpeg download, unless asked for
+    for name = {'launch_hint', 'install_ffmpeg'}
+        if ~any(strcmpi(varargin(1:2:end), name{1}))
+            varargin = [varargin, {name{1}, false}];  %#ok<AGROW> two at most
+        end
+    end
     lastwarn('', '');
     evalc('mandelbrot_gui(varargin{:})');
     [~, launch_warning] = lastwarn;
@@ -1904,8 +2229,7 @@ function [fig, state, launch_warning] = start_gui(test_case, varargin)
     state = window_state(fig);
     test_case.assertClass(state, 'explorer_state', 'the figure keeps its state (O2.2)');
     test_case.verifyEqual(fig.WindowStyle, 'normal', 'the GUI figure is undocked (B2.12)');
-    test_case.verifyEqual(char(fig.Resize), 'off', ...
-        'the GUI figure cannot be resized by hand (B2.37)');
+    test_case.verifyEqual(char(fig.Resize), 'on', 'the GUI figure can be resized by hand');
     if strcmp(launch_warning, 'mandelbrot_gui:frame_exceeds_screen')
         return  % scaled down to fit: the caller checks the layout
     end
@@ -1975,9 +2299,15 @@ end
 
 function press_key(box, key)
 % PRESS_KEY  Fire an edit box's KeyPressFcn as MATLAB would for the key named key, such
-%   as '7' or 'escape'.
+%   as '7' or 'escape': a one-character key types itself, and Escape char(27).
+    character = '';
+    if isscalar(key)
+        character = key;
+    elseif strcmp(key, 'escape')
+        character = char(27);
+    end
     callback = box.KeyPressFcn;
-    callback(box, struct('Key', key, 'Character', '', 'Modifier', {{}}));
+    callback(box, struct('Key', key, 'Character', character, 'Modifier', {{}}));
 end
 
 function center = deep_center()
@@ -2063,6 +2393,7 @@ function [warning_id, shown, asked] = choose_entry(fig, menu, launch_entry, entr
     menu.Value = launch_entry;
     fire_capturing_warning(fig, menu);
     drawnow
+    await_resize(fig);  % no resize timer left to fire while the window settles
     menu.Value = entry;
     asked = [];
     if settling
@@ -2084,6 +2415,79 @@ function [warning_id, shown, asked] = choose_entry(fig, menu, launch_entry, entr
         end
     end
     shown = getpixelposition(fig.CurrentAxes);
+end
+
+function resize_by_hand(fig, inside)
+% RESIZE_BY_HAND  Give fig's window an inside of [width height] pixels, keeping its
+%   top-left corner, as a drag of its edges would, call its SizeChangedFcn, as MATLAB
+%   does for a visible figure, and await the resize timer (AWAIT_RESIZE).
+    units = fig.Units;
+    fig.Units = 'pixels';
+    window = fig.Position;
+    fig.Position = [window(1), window(2) + window(4) - inside(2), inside];
+    fig.Units = units;
+    drawnow
+    callback = fig.SizeChangedFcn;
+    callback(fig, []);
+    await_resize(fig);
+end
+
+function await_resize(fig)
+% AWAIT_RESIZE  Wait, up to 30 s, until fig's resize timer, kept as its application
+%   data 'resize_timer', has fired and finished, or was never started.
+    resize_timer = getappdata(fig, 'resize_timer');
+    started = tic;
+    while isvalid(resize_timer) && strcmp(resize_timer.Running, 'on') && toc(started) < 30
+        pause(0.05)
+    end
+    drawnow
+end
+
+function resolution = state_resolution(fig)
+% STATE_RESOLUTION  The resolution of fig's EXPLORER_STATE, [width height] pixels.
+    resolution = window_state(fig).resolution;
+end
+
+function verify_custom_entry(test_case, fig, label)
+% VERIFY_CUSTOM_ENTRY  The resolution menu must show the state's resolution, selected,
+%   and hold the six presets and at most one other entry, in order of width and height.
+    state = window_state(fig);
+    menu = find_control(fig, 'set_resolution');
+    test_case.verifyEqual(menu.String{menu.Value}, sprintf('%dx%d', state.resolution), ...
+        [label, ': the menu shows the size']);
+    entries = cell2mat(cellfun(@(text) sscanf(text, '%dx%d')', menu.String, ...
+        'UniformOutput', false));
+    presets = [1920, 1080; 1280, 720; 1100, 600; 858, 480; 480, 360; 352, 240];
+    test_case.verifyTrue(all(ismember(presets, entries, 'rows')), [label, ': the presets']);
+    test_case.verifyLessThanOrEqual(size(entries, 1), 7, [label, ': one custom entry']);
+    test_case.verifyEqual(entries, sortrows(entries, [-1, -2]), [label, ': in order']);
+end
+
+function count_generate_frame(test_case)
+% COUNT_GENERATE_FRAME  Put first on the path, for the rest of the test, a stand-in
+%   GENERATE_FRAME that counts its calls in the root's application data
+%   'generate_frame_calls' and hands each to a copy of the real one.
+    folder = test_case.applyFixture( ...
+        matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+    code = fileread(which('generate_frame'));
+    code = regexprep(code, '^function depth_map = generate_frame\(', ...
+        'function depth_map = real_generate_frame(', 'once');
+    file_id = fopen(fullfile(folder, 'real_generate_frame.m'), 'w');
+    fwrite(file_id, code);
+    fclose(file_id);
+    lines = {
+        'function depth_map = generate_frame(varargin)'
+        '% Stand-in written by COUNT_GENERATE_FRAME: count the call, then compute.'
+        '    setappdata(groot, ''generate_frame_calls'', ...'
+        '        getappdata(groot, ''generate_frame_calls'') + 1);'
+        '    depth_map = real_generate_frame(varargin{:});'
+        'end'};
+    file_id = fopen(fullfile(folder, 'generate_frame.m'), 'w');
+    fprintf(file_id, '%s\n', lines{:});
+    fclose(file_id);
+    setappdata(groot, 'generate_frame_calls', 0);
+    test_case.addTeardown(@rmappdata_if_set, groot, {'generate_frame_calls'});
+    test_case.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
 end
 
 function read_smaller_once(fig, ~)
