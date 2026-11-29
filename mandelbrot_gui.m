@@ -184,7 +184,11 @@ function mandelbrot_gui(options)
 %                        mandelbrot_gui:frame_exceeds_screen; a launch resolution too
 %                        big for the screen is shown the same way. An entry outside the
 %                        list, which only code can make, is refused with the warning
-%                        mandelbrot_gui:invalid_resolution.
+%                        mandelbrot_gui:invalid_resolution. The menu always shows the
+%                        frame's size: after a resize by hand (below) its entry if it
+%                        is one, or else one custom entry, such as 1234x567, in order,
+%                        which replaces the custom entry before it, the launch
+%                        resolution's or an earlier resize's.
 %     colormap menu      set_color_map sets the escapes' colormap, the state's cmap_name
 %                        (below), to the chosen entry, lower-cased, and redraws the
 %                        frame on screen from depth_map without recomputing it. Every
@@ -328,10 +332,23 @@ function mandelbrot_gui(options)
 %   earlier version made the controls scale with the window, by putting each in
 %   normalized units; they are now fixed in pixels, and the window is sized to the
 %   frame, because the frame is shown one screen pixel per frame pixel and each control
-%   is sized to its text, whose font does not scale. So the window cannot be resized by
-%   hand (its Resize property is 'off', B2.37), which would stretch the frame and slide
-%   it under the row with nothing to lay it out again; the resolution menu is the way
-%   to change its size.
+%   is sized to its text, whose font does not scale.
+%
+%   Resizing by hand. The window's edges and corners can be dragged (it was not
+%   resizable, B2.37, while nothing laid it out again). Each step of a drag calls
+%   window_resized, which restarts a 0.3 s timer; once the window has kept its size
+%   that long, settle_window_size compares its inside with the size the layout last
+%   gave it, so a size the code set is not taken for a drag, and fit_frame_to_window
+%   makes the frame the figure's width, and its height less the control row's for that
+%   width (on as many 56-pixel lines as lay_out_row needs), at least 320x180, and no
+%   bigger than the monitor's work area holds with the row. The view keeps its centre,
+%   text and every digit at a deep view, and its width, across the frame, and is
+%   computed at the new resolution first; only then are resolution and zoom_rect_size
+%   written, the resolution menu set to the new size, the window laid out as by the
+%   resolution menu, and the frame and scale bar drawn. Until then the old frame is
+%   stretched with the window. A compute that fails leaves every setting as it was, puts
+%   the window back to its frame's size and warns (mandelbrot_gui:resize_failed). Movie
+%   mode, the screenshot button and Make Movie all use the new resolution.
 %
 % Inputs
 %   Name-value arguments, all optional, checked by the arguments block below; each name
@@ -400,7 +417,7 @@ function mandelbrot_gui(options)
 %   returns it. The nested callbacks below share it through this function's workspace,
 %   and pass it to show_frame, explore_click and explore_mouse_move, which install the
 %   mouse callbacks with it; no global variable is used (O2.2). At launch:
-%   resolution        the input; the resolution menu writes it
+%   resolution        the input; the resolution menu and a resize by hand write it
 %   center            the input, double or decimal text (above); the home button and
 %                     the centre boxes in explore mode write it; read by Make Movie,
 %                     as the default for a movie centre part not typed, and never
@@ -424,8 +441,8 @@ function mandelbrot_gui(options)
 %   cmap_name         the input; the colormap menu writes it, and show_frame and Make
 %                     Movie read it
 %   zoom_rect_frac    the input; the zoom menu writes it
-%   zoom_rect_size    zoom_rect_frac * resolution; the zoom and resolution menus update
-%                     it
+%   zoom_rect_size    zoom_rect_frac * resolution; the zoom and resolution menus and a
+%                     resize by hand update it
 %   app_mode          'explore'; the Zoom Movie button writes it
 %   frame_axes        the axes above the control row
 %   scale_bar         the scale bar's axes, at the right end of the row
@@ -510,16 +527,26 @@ function mandelbrot_gui(options)
     launch_hint = gobjects(0);
     hint_timer = [];
     hint_listener = [];
+    % A resize by hand: each SizeChangedFcn (window_resized) restarts this timer, and
+    % only once the window has kept its size for 0.3 s does it fire, and the view is
+    % computed at the new size (settle_window_size), not on every step of a drag.
+    % laid_out_size is the window's inside, pixels, as the layout last set it, so a
+    % size the code set itself is not taken for a resize by hand.
+    resize_timer = timer('StartDelay', 0.3, 'ExecutionMode', 'singleShot', ...
+        'Tag', 'mandelbrot_gui_resize', 'TimerFcn', @(~, ~) settle_window_size());
+    laid_out_size = [];
+    smallest_frame = [320, 180];  % the smallest frame a resize by hand gives, pixels
 
     % WindowStyle must come before Position, which cannot be set on a docked figure. An
     % earlier version set this as a root default, DefaultFigureWindowStyle; it is now set
     % on the app's own figure, so the session's defaults are untouched (B2.12). The window
-    % cannot be resized by hand, since nothing would lay it out again; the resolution
-    % menu sets its size, which Resize 'off' does not stop code from doing (B2.37).
+    % can be resized by hand: window_resized and the resize timer lay it out again for
+    % the new size, as the resolution menu does (header, Resizing by hand).
     fig = figure('Visible', 'off', 'WindowStyle', 'normal', 'Color', 'k', ...
         'Position', [0, 0, state.resolution(1), state.resolution(2)], ...
-        'MenuBar', 'none', 'NumberTitle', 'off', 'Resize', 'off', ...
-        'DeleteFcn', @(~, ~) delete_timers());
+        'MenuBar', 'none', 'NumberTitle', 'off', 'Resize', 'on', ...
+        'SizeChangedFcn', @window_resized, 'DeleteFcn', @(~, ~) delete_timers());
+    setappdata(fig, 'resize_timer', resize_timer);  % for the tests, to await a resize
     frame_axes = axes(fig, 'Units', 'pixels');  % placed above the control row, below
     state.frame_axes = frame_axes;  % where show_frame draws, and the clicks are read
     setappdata(fig, 'explorer_state', state);  % the window's state, kept with it
@@ -692,9 +719,11 @@ function mandelbrot_gui(options)
     % entry whole only with 19 pixels beside it for the arrow (B2.32), so the menu is
     % as wide as its widest entry and those 19: '1920x1080' is 58 wide in the default
     % font, so 77, and a launch entry such as '10000x9999', 64, widens it to 83
-    resolution_list = [1920, 1080; 1280, 720; 1100, 600; 858, 480; 480, 360; 352, 240];
+    preset_resolutions = [1920, 1080; 1280, 720; 1100, 600; 858, 480; 480, 360; 352, 240];
+    resolution_list = preset_resolutions;
     if ~ismember(state.resolution, resolution_list, 'rows')
-        % a launch resolution not on the list is an entry of its own, in order (O2.4)
+        % a launch resolution not on the list is an entry of its own, in order (O2.4),
+        % until a resize by hand to another size not on it replaces it
         resolution_list = sortrows([resolution_list; state.resolution], [-1, -2]);
     end
     resolution_menu = uicontrol(fig, ...
@@ -804,6 +833,7 @@ function mandelbrot_gui(options)
     % per frame pixel (B2.27).
     row_extent = lay_out_row(state.resolution(1));
     fig.Position(3:4) = [row_extent(1), state.resolution(2) + row_extent(2)];
+    laid_out_size = fig.Position(3:4);  % not a resize by hand (settle_window_size)
     frame_axes.Position = [floor((fig.Position(3) - state.resolution(1)) / 2) + 1, ...
         row_extent(2) + 1, state.resolution];
     frame_axes.Units = 'normalized';
@@ -835,6 +865,7 @@ function mandelbrot_gui(options)
     if ~fits_screen
         fit_figure_to_frame()
     elseif any(abs(drawn(3:4) - asked(3:4)) > 0.5)
+        laid_out_size = asked(3:4);
         fig.Units = 'pixels';
         fig.Position = asked;
         fig.Units = 'normalized';
@@ -898,10 +929,84 @@ function mandelbrot_gui(options)
 
     % The window's timers, deleted with it, so none is left running or waiting.
     function delete_timers()
-        if ~isempty(hint_timer) && isvalid(hint_timer)
-            stop(hint_timer)
-            delete(hint_timer)
+        for window_timer = {hint_timer, resize_timer}
+            if ~isempty(window_timer{1}) && isvalid(window_timer{1})
+                stop(window_timer{1})
+                delete(window_timer{1})
+            end
         end
+    end
+
+    % The figure's SizeChangedFcn: (re)start the timer that settles a resize, so the
+    % view is computed once the window has kept its size for 0.3 s.
+    function window_resized(~, ~)
+        if isvalid(resize_timer)
+            stop(resize_timer)
+            start(resize_timer)
+        end
+    end
+
+    % The resize timer: if the window's inside is not the size the layout last gave
+    % it, it was resized by hand, and the frame takes the new size (fit_frame_to_window).
+    % A compute that fails is reported with the warning mandelbrot_gui:resize_failed,
+    % since a timer callback has no caller to raise it to.
+    function settle_window_size()
+        if ~isgraphics(fig) || isempty(state.depth_map) || isempty(laid_out_size)
+            return
+        end
+        window = getpixelposition(fig);
+        if all(abs(window(3:4) - laid_out_size) < 0.5)
+            return
+        end
+        try
+            fit_frame_to_window(window(3:4))
+        catch failure
+            warning('mandelbrot_gui:resize_failed', ...
+                'The view was not redrawn at the new window size, which is undone: %s', ...
+                failure.message);
+        end
+    end
+
+    % A window resized by hand to inside [width height] pixels: the frame takes the
+    % figure's width, and its height less the control row's for that width, at least
+    % smallest_frame and at most what the monitor's work area holds with the row, at
+    % the view's centre and width; the window is then laid out for it, as by the
+    % resolution menu, and the menu shows the new size (show_resolution_entry). The
+    % frame is computed first, and only then is anything written: if the compute fails
+    % or is stopped, the settings stay as they were and the window is put back to the
+    % size of its frame (B2.39).
+    function fit_frame_to_window(inside)
+        hide_launch_hint()
+        inside = min(round(inside), window_room());
+        frame_width = max(smallest_frame(1), inside(1));
+        row = lay_out_row(frame_width, false);
+        resolution = [frame_width, max(smallest_frame(2), inside(2) - row(2))];
+        if isequal(resolution, state.resolution)
+            fit_figure_to_frame()  % the same frame: only the window to put right
+            return
+        end
+        in_step = onCleanup(@() show_unless_set(state, struct('resolution', ...
+            resolution), @fit_figure_to_frame));
+        frame = view_frame(struct('resolution', resolution));  % the same centre and width
+        state.resolution = resolution;
+        state.zoom_rect_size = state.zoom_rect_frac * state.resolution;
+        show_resolution_entry()
+        fit_figure_to_frame()
+        show_frame(state, frame)
+    end
+
+    % The resolution menu shows the state's resolution: its entry if it is on the menu,
+    % or else one custom entry, WxH, in order, which replaces the custom entry before
+    % it, the launch resolution or an earlier size by hand; the menu widens if the new
+    % entry needs it.
+    function show_resolution_entry()
+        if ~ismember(state.resolution, resolution_list, 'rows')
+            resolution_list = sortrows([preset_resolutions; state.resolution], [-1, -2]);
+            set(resolution_menu, 'Value', 1, 'String', compose('%dx%d', resolution_list));
+            resolution_menu.Position(3) = max(resolution_menu.Position(3), ...
+                menu_width(resolution_menu));
+        end
+        resolution_menu.Value = find(ismember(resolution_list, state.resolution, 'rows'));
     end
 
     % Hide the launch hint, if it is still shown, and stop what would hide it.
@@ -1373,15 +1478,9 @@ function mandelbrot_gui(options)
     function fit_figure_to_frame()
         row = lay_out_row(state.resolution(1));  % the figure's width, the row's height
 
-        drawnow  % a window just shown takes on its real borders before they are measured
+        [room, window, screen, border_low, border_high] = window_room();
         fig.Units = 'pixels';
-        window = fig.Position;  % inside the window's borders and title bar
-        outer = fig.OuterPosition;
-        border_low = window(1:2) - outer(1:2);  % left border, bottom border
-        border_high = outer(1:2) + outer(3:4) - window(1:2) - window(3:4);  % right, top
-        screen = screen_work_area(outer);  % of the monitor that holds the window (B3.10)
         % the largest frame that fits, above the row, inside the borders
-        room = screen(3:4) - border_low - border_high;
         fitted = @(row_height) round(min([1, (room - [0, row_height]) ./ ...
             state.resolution]) * state.resolution);
         shown = fitted(row(2));
@@ -1402,6 +1501,7 @@ function mandelbrot_gui(options)
         corner = [window(1), window(2) + window(4) - figure_size(2)];  % same top-left
         lowest = screen(1:2) + border_low;
         highest = screen(1:2) + screen(3:4) - border_high - figure_size;
+        laid_out_size = figure_size;  % before the resize, which calls window_resized
         fig.Position = [max(min(corner, highest), lowest), figure_size];
 
         % centred across, directly above the row, as fractions of the figure asked for
@@ -1415,6 +1515,24 @@ function mandelbrot_gui(options)
                 'and shown scaled down to %dx%d.'], state.resolution(1), state.resolution(2), ...
                 state.resolution(1), state.resolution(2), shown(1), shown(2));
         end
+    end
+
+    % The largest inside, [width height] pixels, the window can have on the work area
+    % (SCREEN_WORK_AREA) of the monitor that holds it, the one it overlaps most (B3.10),
+    % with its borders and title bar, measured once the window system has drawn them;
+    % and the window's inside, [left bottom width height], the work area, and its
+    % borders, [left bottom] and [right top], all in pixels.
+    function [room, window, screen, border_low, border_high] = window_room()
+        drawnow  % a window just shown takes on its real borders before they are measured
+        units = fig.Units;
+        fig.Units = 'pixels';
+        window = fig.Position;  % inside the window's borders and title bar
+        outer = fig.OuterPosition;
+        fig.Units = units;
+        border_low = window(1:2) - outer(1:2);  % left border, bottom border
+        border_high = outer(1:2) + outer(3:4) - window(1:2) - window(3:4);  % right, top
+        screen = screen_work_area(outer);  % of the monitor that holds the window (B3.10)
+        room = screen(3:4) - border_low - border_high;
     end
 
     % True if the window as laid out at launch, its frame, control row and borders, fits
@@ -1440,9 +1558,13 @@ function mandelbrot_gui(options)
     % own if the last has no room. Each line is 56 pixels tall, and the row has as many
     % as the mode that needs more, in either mode, so a switch of mode moves controls
     % but never the frame. An item hidden in the current mode is placed where the other
-    % mode shows it. The frame width is kept in layout_width for a switch of mode.
-    function extent = lay_out_row(frame_width)
-        layout_width = frame_width;
+    % mode shows it. The frame width is kept in layout_width for a switch of mode. With
+    % apply false, nothing is placed or kept: only the extent is returned, for a resize
+    % by hand to measure the row before its frame is computed.
+    function extent = lay_out_row(frame_width, apply)
+        if nargin < 2 || apply
+            layout_width = frame_width;
+        end
         gap = 6;
         line_height = 56;
         widths = arrayfun(@item_width, row_items);
@@ -1473,6 +1595,10 @@ function mandelbrot_gui(options)
         end
         current = 1 + strcmp(state.app_mode, 'movie');
         n_lines = max(lines);
+        extent = [figure_width, n_lines * line_height];
+        if nargin > 1 && ~apply
+            return
+        end
         for k = 1:numel(row_items)
             place = places{current}(k, :);
             if isnan(place(1))
@@ -1484,7 +1610,6 @@ function mandelbrot_gui(options)
                 item.controls(c).Position(1:2) = [place(1), bottom] + item.offsets(c, :);
             end
         end
-        extent = [figure_width, n_lines * line_height];
     end
 end
 

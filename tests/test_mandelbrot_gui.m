@@ -3,14 +3,20 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   results = runtests('tests/test_mandelbrot_gui.m')
 %
 %   Each test launches mandelbrot_gui itself, since its callbacks are nested functions
-%   that only the GUI can reach, and hides its figure straight away, except three that
+%   that only the GUI can reach, and hides its figure straight away, except those that
 %   show it again: one needs a SizeChangedFcn called (B2.33), one measures the button
-%   groups once the window is drawn (B2.36), and one resizes it from the resolution menu
-%   (B2.37). One makes the launch window read 10 by 7 pixels smaller as soon as it is
-%   shown, as a session's first window sometimes stays, through a root default CreateFcn
-%   it restores afterwards, and checks that the launch gives the window back the size it
-%   asked for (B2.38). The launch must open exactly one figure, undocked whatever the
-%   root default WindowStyle (B2.12), not resizable by hand (B2.37), and sized to hold
+%   groups once the window is drawn (B2.36), one resizes it from the resolution menu,
+%   and those that resize it by hand, setting its Position as a drag would and awaiting
+%   the resize timer (RESIZE_BY_HAND): the frame must take the new size, at least
+%   320x180, at the same centre and width, deep ones included, laid out and with its
+%   scale bar, after the drag settles, computed once for several quick steps; the
+%   resolution menu must show the size, a preset entry or one custom entry; and a
+%   compute that fails must leave the window as it was. One makes the launch window
+%   read 10 by 7 pixels smaller as soon as it is shown, as a session's first window
+%   sometimes stays, through a root default CreateFcn it restores afterwards, and checks
+%   that the launch gives the window back the size it asked for (B2.38). The launch must
+%   open exactly one figure, undocked whatever the root default WindowStyle (B2.12),
+%   resizable by hand, and sized to hold
 %   the frame, resolution pixels, above the control row (B2.27). The row's layout is
 %   checked by each control's text Extent and by overlaps in figure pixels, which depend
 %   on the font MATLAB draws with here. A control is driven by calling its callback the
@@ -1391,11 +1397,11 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             end
         end
 
-        function window_is_sized_by_the_menu_not_by_hand(test_case)
-            % The window cannot be resized by hand, since nothing would lay it out again,
-            % but the resolution menu still resizes it, drawn on screen, and lays it out:
-            % the figure is the frame above the control row, and stays non-resizable
-            % (B2.37). Every launch checks Resize in start_gui; this checks the menu.
+        function window_is_sized_by_the_menu(test_case)
+            % The resolution menu resizes the window, drawn on screen, and lays it out:
+            % the figure is the frame above the control row, and stays resizable by hand,
+            % which no longer needs Resize 'off' (B2.37), and the resize settles with no
+            % second redraw. Every launch checks Resize in start_gui; this the menu.
             fig = start_gui(test_case);
             fig.Visible = 'on';
             drawnow
@@ -1407,8 +1413,12 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
                 warning_id = fire_capturing_warning(fig, menu);
                 drawnow
                 test_case.verifyEqual(warning_id, '', [label, ': fits the screen']);
-                test_case.verifyEqual(char(fig.Resize), 'off', ...
-                    [label, ': still not resizable by hand']);
+                test_case.verifyEqual(char(fig.Resize), 'on', ...
+                    [label, ': still resizable by hand']);
+                before = state_resolution(fig);
+                await_resize(fig);
+                test_case.verifyEqual(state_resolution(fig), before, ...
+                    [label, ': the menu''s own resize is not taken for one by hand']);
                 state = window_state(fig);
                 row = control_row(fig);
                 window = getpixelposition(fig);
@@ -1904,6 +1914,152 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             end
         end
 
+        function window_resized_by_hand_takes_the_new_size(test_case)
+            % Dragged to an inside of 1300 by 756 pixels, the frame becomes 1300x700,
+            % the row one 56-pixel line below it, at the same centre and width, drawn and
+            % laid out with its scale bar, and the menu shows a custom entry, 1300x700;
+            % another size replaces that entry; a preset's size selects the preset; a
+            % tiny window gives the smallest frame, 320x180, and the window grows back
+            % to hold it; and in movie mode the row is laid out for that mode, and the
+            % screenshot is the new size.
+            test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            [fig, state] = start_gui(test_case, 'screenshot_folder', 'shots');
+            fig.Visible = 'on';
+            drawnow
+            view_center = state.center;
+            view_width = state.width;
+            menu = find_control(fig, 'set_resolution');
+            menu.Value = find(strcmp(menu.String, '858x480'));
+            fire_capturing_warning(fig, menu);
+            await_resize(fig);
+            preset_window = getpixelposition(fig);
+            for inside = {[1300, 756], [1000, 650], preset_window(3:4), [100, 100]}
+                resize_by_hand(fig, inside{1});
+                label = sprintf('resized to %dx%d', inside{1});
+                window = getpixelposition(fig);
+                row = control_row(fig);
+                if inside{1}(1) >= 320
+                    test_case.verifyEqual(state.resolution, [inside{1}(1), ...
+                        inside{1}(2) - row(2)], [label, ': the frame takes the window']);
+                    test_case.verifyEqual(window(3:4), inside{1}, 'AbsTol', 1e-6, ...
+                        [label, ': the window kept its size']);
+                else
+                    test_case.verifyEqual(state.resolution, [320, 180], ...
+                        [label, ': the smallest frame']);
+                    test_case.verifyEqual(window(3:4), [320, 180 + row(2)], 'AbsTol', ...
+                        1e-6, [label, ': the window holds it']);
+                end
+                test_case.verifyEqual(state.center, view_center, [label, ': centre kept']);
+                test_case.verifyEqual(state.width, view_width, [label, ': width kept']);
+                test_case.verifyEqual(state.zoom_rect_size, ...
+                    state.zoom_rect_frac * state.resolution, [label, ': zoom_rect_size']);
+                verify_drawn_frame(test_case, fig, label);
+                verify_frame_fits_figure(test_case, fig, label, '');
+                verify_row_layout(test_case, fig, label);
+                verify_custom_entry(test_case, fig, label);
+            end
+            test_case.verifyEqual(state_resolution(fig), [320, 180], 'the smallest frame');
+            menu.Value = find(strcmp(menu.String, '858x480'));
+            fire_capturing_warning(fig, menu);
+            await_resize(fig);
+            verify_custom_entry(test_case, fig, 'a preset again');
+            test_case.verifyEqual(menu.String{menu.Value}, '858x480', 'the preset chosen');
+            test_case.verifyTrue(any(strcmp(menu.String, '320x180')), ...
+                'the last custom entry kept');
+
+            switch_mode(fig, 'Movie');
+            drawnow
+            resize_by_hand(fig, [901, 557]);
+            row = control_row(fig);
+            test_case.verifyEqual(state.resolution, [901, 557 - row(2)], 'movie mode');
+            verify_drawn_frame(test_case, fig, 'movie mode');
+            verify_row_layout(test_case, fig, 'resized in movie mode');
+            fire_capturing_output(test_case, fig, find_control(fig, 'save_screenshot'), '');
+            test_case.verifySize(imread(fullfile('shots', 'screenshot_001.png')), ...
+                [flip(state.resolution), 3], 'the screenshot at the new size');
+            switch_mode(fig, 'Explore');
+            drawnow  % the boxes turn back into text later, in Java; let that finish
+            check_click_zooms(test_case, fig, 'after a resize by hand');
+        end
+
+        function resize_by_hand_is_computed_once_it_settles(test_case)
+            % Several quick steps of a drag compute nothing until the window has kept
+            % its size for the resize timer's delay, and then compute the frame once,
+            % at the last size.
+            [fig, state] = start_gui(test_case, 'resolution', [400, 300]);
+            fig.Visible = 'on';
+            drawnow
+            await_resize(fig);
+            count_generate_frame(test_case);
+            before = state.resolution;
+            units = fig.Units;
+            fig.Units = 'pixels';
+            for inside = [500, 600, 700; 400, 450, 500]
+                window = fig.Position;
+                fig.Position = [window(1), window(2) + window(4) - inside(2), inside'];
+                callback = fig.SizeChangedFcn;
+                callback(fig, []);
+            end
+            fig.Units = units;
+            test_case.verifyEqual(state.resolution, before, 'nothing computed mid-drag');
+            await_resize(fig);
+            row = control_row(fig);
+            test_case.verifyEqual(state.resolution, [700, 500 - row(2)], 'the last size');
+            test_case.verifyEqual(getappdata(groot, 'generate_frame_calls'), 1, ...
+                'computed once');
+            verify_scale_bar(test_case, fig, 'after the drag');
+        end
+
+        function resize_by_hand_keeps_a_deep_view(test_case)
+            % At a deep view, its centre decimal text, a resize by hand to an odd size
+            % computes the frame there by perturbation, the centre still text, every
+            % digit, and the scale bar right for it.
+            [fig, state] = start_gui(test_case, 'center', deep_center(), 'width', 1e-20, ...
+                'resolution', [300, 200]);
+            fig.Visible = 'on';
+            drawnow
+            view_center = state.center;
+            test_case.assertClass(view_center, 'string', 'a deep centre, as text');
+            resize_by_hand(fig, [517, 431]);
+            row = control_row(fig);
+            test_case.verifyEqual(state.resolution, [517, 431 - row(2)], 'the odd size');
+            test_case.verifyEqual(state.center, view_center, 'every digit kept');
+            test_case.verifyEqual(state.width, 1e-20, 'the width kept');
+            verify_drawn_frame(test_case, fig, 'deep, resized');
+            verify_row_layout(test_case, fig, 'deep, resized');
+            check_click_zooms(test_case, fig, 'deep, resized');
+        end
+
+        function failed_resize_by_hand_leaves_the_window_as_it_was(test_case)
+            % A resize by hand whose compute fails warns (mandelbrot_gui:resize_failed)
+            % and leaves the window as it was: every setting, the frame on screen, the
+            % menu and the window's size (B2.39).
+            fig = start_gui(test_case);
+            fig.Visible = 'on';
+            drawnow
+            await_resize(fig);
+            menu = find_control(fig, 'set_resolution');
+            menu_before = {menu.String, menu.Value};
+            before = whole_window(test_case, fig);
+            folder = test_case.applyFixture( ...
+                matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            file_id = fopen(fullfile(folder, 'generate_frame.m'), 'w');
+            fprintf(file_id, ['function depth_map = generate_frame(varargin) ', ...
+                '%%#ok<STOUT>\nerror(''test:failed'', ''Stand-in: the compute ', ...
+                'failed.'');\nend\n']);
+            fclose(file_id);
+            addpath(folder);
+            stand_in_off = onCleanup(@() rmpath(folder));
+            lastwarn('', '');
+            evalc('resize_by_hand(fig, [900, 700])');
+            [~, warning_id] = lastwarn;
+            test_case.verifyEqual(warning_id, 'mandelbrot_gui:resize_failed', 'the warning');
+            delete(stand_in_off);  % the real GENERATE_FRAME from here on
+            test_case.verifyEqual(whole_window(test_case, fig), before, ...
+                'the window as it was');
+            test_case.verifyEqual({menu.String, menu.Value}, menu_before, 'the menu');
+        end
+
         function scale_bar_shows_a_round_distance(test_case)
             % The scale bar stands for 1, 2 or 5 times a power of ten, and its line is
             % that long on screen (VERIFY_SCALE_BAR): at launch; after a click, which
@@ -1978,7 +2134,7 @@ function [fig, state, launch_warning] = start_gui(test_case, varargin)
 %   opened one undocked figure, and hide it; return the figure, its state, the
 %   EXPLORER_STATE it keeps as application data, and the identifier of the last warning
 %   the launch gave, '' if none. The launch's output is captured, not printed. The
-%   figure must not be resizable by hand (B2.37). Unless that warning is
+%   figure must be resizable by hand. Unless that warning is
 %   mandelbrot_gui:frame_exceeds_screen, the frame must be laid out one pixel per pixel
 %   above the control row.
     old_figures = findall(groot, 'Type', 'figure');
@@ -1999,8 +2155,7 @@ function [fig, state, launch_warning] = start_gui(test_case, varargin)
     state = window_state(fig);
     test_case.assertClass(state, 'explorer_state', 'the figure keeps its state (O2.2)');
     test_case.verifyEqual(fig.WindowStyle, 'normal', 'the GUI figure is undocked (B2.12)');
-    test_case.verifyEqual(char(fig.Resize), 'off', ...
-        'the GUI figure cannot be resized by hand (B2.37)');
+    test_case.verifyEqual(char(fig.Resize), 'on', 'the GUI figure can be resized by hand');
     if strcmp(launch_warning, 'mandelbrot_gui:frame_exceeds_screen')
         return  % scaled down to fit: the caller checks the layout
     end
@@ -2164,6 +2319,7 @@ function [warning_id, shown, asked] = choose_entry(fig, menu, launch_entry, entr
     menu.Value = launch_entry;
     fire_capturing_warning(fig, menu);
     drawnow
+    await_resize(fig);  % no resize timer left to fire while the window settles
     menu.Value = entry;
     asked = [];
     if settling
@@ -2185,6 +2341,79 @@ function [warning_id, shown, asked] = choose_entry(fig, menu, launch_entry, entr
         end
     end
     shown = getpixelposition(fig.CurrentAxes);
+end
+
+function resize_by_hand(fig, inside)
+% RESIZE_BY_HAND  Give fig's window an inside of [width height] pixels, keeping its
+%   top-left corner, as a drag of its edges would, call its SizeChangedFcn, as MATLAB
+%   does for a visible figure, and await the resize timer (AWAIT_RESIZE).
+    units = fig.Units;
+    fig.Units = 'pixels';
+    window = fig.Position;
+    fig.Position = [window(1), window(2) + window(4) - inside(2), inside];
+    fig.Units = units;
+    drawnow
+    callback = fig.SizeChangedFcn;
+    callback(fig, []);
+    await_resize(fig);
+end
+
+function await_resize(fig)
+% AWAIT_RESIZE  Wait, up to 30 s, until fig's resize timer, kept as its application
+%   data 'resize_timer', has fired and finished, or was never started.
+    resize_timer = getappdata(fig, 'resize_timer');
+    started = tic;
+    while isvalid(resize_timer) && strcmp(resize_timer.Running, 'on') && toc(started) < 30
+        pause(0.05)
+    end
+    drawnow
+end
+
+function resolution = state_resolution(fig)
+% STATE_RESOLUTION  The resolution of fig's EXPLORER_STATE, [width height] pixels.
+    resolution = window_state(fig).resolution;
+end
+
+function verify_custom_entry(test_case, fig, label)
+% VERIFY_CUSTOM_ENTRY  The resolution menu must show the state's resolution, selected,
+%   and hold the six presets and at most one other entry, in order of width and height.
+    state = window_state(fig);
+    menu = find_control(fig, 'set_resolution');
+    test_case.verifyEqual(menu.String{menu.Value}, sprintf('%dx%d', state.resolution), ...
+        [label, ': the menu shows the size']);
+    entries = cell2mat(cellfun(@(text) sscanf(text, '%dx%d')', menu.String, ...
+        'UniformOutput', false));
+    presets = [1920, 1080; 1280, 720; 1100, 600; 858, 480; 480, 360; 352, 240];
+    test_case.verifyTrue(all(ismember(presets, entries, 'rows')), [label, ': the presets']);
+    test_case.verifyLessThanOrEqual(size(entries, 1), 7, [label, ': one custom entry']);
+    test_case.verifyEqual(entries, sortrows(entries, [-1, -2]), [label, ': in order']);
+end
+
+function count_generate_frame(test_case)
+% COUNT_GENERATE_FRAME  Put first on the path, for the rest of the test, a stand-in
+%   GENERATE_FRAME that counts its calls in the root's application data
+%   'generate_frame_calls' and hands each to a copy of the real one.
+    folder = test_case.applyFixture( ...
+        matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+    code = fileread(which('generate_frame'));
+    code = regexprep(code, '^function depth_map = generate_frame\(', ...
+        'function depth_map = real_generate_frame(', 'once');
+    file_id = fopen(fullfile(folder, 'real_generate_frame.m'), 'w');
+    fwrite(file_id, code);
+    fclose(file_id);
+    lines = {
+        'function depth_map = generate_frame(varargin)'
+        '% Stand-in written by COUNT_GENERATE_FRAME: count the call, then compute.'
+        '    setappdata(groot, ''generate_frame_calls'', ...'
+        '        getappdata(groot, ''generate_frame_calls'') + 1);'
+        '    depth_map = real_generate_frame(varargin{:});'
+        'end'};
+    file_id = fopen(fullfile(folder, 'generate_frame.m'), 'w');
+    fprintf(file_id, '%s\n', lines{:});
+    fclose(file_id);
+    setappdata(groot, 'generate_frame_calls', 0);
+    test_case.addTeardown(@rmappdata_if_set, groot, {'generate_frame_calls'});
+    test_case.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
 end
 
 function read_smaller_once(fig, ~)
