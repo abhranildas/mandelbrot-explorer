@@ -50,8 +50,8 @@ function mandelbrot_gui(options)
 %                        disables the home button, sets x_center
 %                        and y_center to the current centre and shows them in full in
 %                        the boxes, swaps the 'Position:' label for 'Center:', shows
-%                        Make Movie, the 'Seconds:' label and the movie-time box, all
-%                        hidden in explore mode, just right of the button, hides the
+%                        Make Movie, the movie-time box and its 's' label, all hidden
+%                        in explore mode, just right of the button, hides the
 %                        zoom menu and its label, since a click does not zoom, lays the
 %                        row out again for the mode (Layout, below), gives the centre
 %                        boxes tooltips and
@@ -200,16 +200,28 @@ function mandelbrot_gui(options)
 %                        frame's shallowest escape to keep iterating, to the number typed,
 %                        a positive integer, and redraws the current view. The box starts
 %                        at the depth_levels input.
-%     max depth         enter_max_depth sets the state's max_search_depth, the hard cap
+%     max depth          enter_max_depth sets the state's max_search_depth, the hard cap
 %                        on the search for the frame's shallowest escape (GENERATE_FRAME),
-%                        to the number typed, a positive integer, or to empty, which means
+%                        to the number typed, a positive integer, or to empty, automatic,
 %                        GENERATE_FRAME's default, and redraws the current view. Every
 %                        draw, click and movie frame passes it to GENERATE_FRAME. The box
-%                        starts at the max_search_depth input, by default empty.
+%                        starts at the max_search_depth input, by default empty. A fixed
+%                        cap is shown in black. While it is automatic the box shows, in
+%                        grey, the cap the view uses, DEFAULT_SEARCH_DEPTH(width), 10000
+%                        down to width 1e-10 and 1000 more per decade below, written
+%                        again on every draw, so it follows each zoom, with a tooltip
+%                        saying it is automatic and grows as you zoom in (SHOW_MAX_DEPTH);
+%                        it was left blank, which looked broken. The grey number is only
+%                        shown: max_search_depth stays empty, and that number entered as
+%                        it is, with no key typed in the box (mark_max_depth_typed), keeps
+%                        it automatic, while the same number typed fixes it. A box
+%                        cleared and entered goes back to automatic, in grey.
 %     movie time (movie mode)
 %                        set_movie_time stores the number typed, in seconds, in the
 %                        state's movie_seconds, which Make Movie reads; the box sits
-%                        under the label 'Seconds:'. Empty, the default, is automatic: 1
+%                        under Make Movie, with a small 's' label just right of it, for
+%                        seconds (it had a 'Seconds:' label to its left). Empty, the
+%                        default, is automatic: 1
 %                        s per decade of zoom, rounded to 0.1 s, and at least 2 s
 %                        (AUTOMATIC_MOVIE_SECONDS), so a movie into a view 10^-7 as wide
 %                        as the set lasts 7 s; in movie mode the box then shows that
@@ -282,7 +294,7 @@ function mandelbrot_gui(options)
 %   fit the screen is laid out for its width on screen. The items, left to right: the
 %   home, screenshot and Zoom Movie buttons, 35 by 42 each, with a 28-pixel icon, 6
 %   apart; in movie mode the movie controls, Make Movie, 20 tall, on the labels' line,
-%   over the 'Seconds:' label and the movie-time box, 40 wide, as wide as the two;
+%   over the movie-time box and the 's' label just right of it, as wide as the two;
 %   the two centre boxes, 120 pixels each, sized for the readouts rather than for full
 %   precision, with the '+  i' label between them; in explore mode the zoom menu; the
 %   Colours group, 72 by 56, its two buttons one above the other; the resolution menu,
@@ -406,6 +418,7 @@ function mandelbrot_gui(options)
 %   app_mode          'explore'; the Zoom Movie button writes it
 %   frame_axes        the axes above the control row
 %   scale_bar         the scale bar's axes, at the right end of the row
+%   max_depth_box     the max-depth box, which SHOW_MAX_DEPTH writes on every draw
 %   show_x_center     the box showing the real part of location
 %   show_y_center     the box showing the imaginary part of location
 %   readout_paused    [false false]; a key pressed in a centre box sets its flag, and
@@ -599,9 +612,11 @@ function mandelbrot_gui(options)
 
     % The movie controls (movie mode), laid out together just right of the Zoom Movie
     % button: Make Movie, 20 pixels tall, on the labels' line, over the movie-time box
-    % and its label, 'Seconds:', to the box's left; the box also has a tooltip saying
-    % what it sets (B2.34).
-    movie_time_label = row_label(fig, 'Seconds:');
+    % and its unit, a small 's' label just right of the box, on its line; the box also
+    % has a tooltip saying what it sets (B2.34). The box had a 'Seconds:' label to its
+    % left, which made the group wider than it needs to be.
+    movie_time_label = row_label(fig, 's');
+    movie_time_label.Position(2) = 8;
     movie_time_label.Visible = 'off';
 
     % like every edit box here, it keeps the default colours, black text on a box the
@@ -614,18 +629,21 @@ function mandelbrot_gui(options)
         'decade of zoom, at least 2 s'], movie_frame_rate, 1.5 / movie_frame_rate), ...
         'Visible', 'off', 'Callback', @set_movie_time);
 
-    % Make Movie, as wide as the label and the box below it, wider than its bold text,
-    % 70 pixels; its tooltip gives the movie's range too in movie mode
-    % (set_movie_controls)
+    % Make Movie, as wide as its bold text with a margin, 80 pixels, and the box below
+    % it, with its 's' label, as wide as Make Movie; its tooltip gives the movie's range
+    % too in movie mode (set_movie_controls)
     make_movie_tip = ['Render the zoom movie, from the whole set to the view, and ', ...
         'save it: asks where, offering movie.mp4 in the current folder (movie.avi ', ...
         'where ffmpeg is not installed)'];
-    seconds_width = movie_time_label.Position(3) + 3 + movie_time.Position(3);
     make_movie_button = uicontrol(fig, ...
         'Visible', 'off', 'Style', 'pushbutton', ...
-        'Position', [1, 31, seconds_width, 20], 'String', 'Make Movie', ...
+        'Position', [1, 31, 80, 20], 'String', 'Make Movie', ...
         'FontWeight', 'bold', 'TooltipString', make_movie_tip, ...
         'Callback', @make_movie_callback);
+    make_movie_button.Position(3) = max(movie_time.Position(3) + 3 + ...
+        movie_time_label.Position(3), ceil(make_movie_button.Extent(3)) + 10);
+    movie_time.Position(3) = make_movie_button.Position(3) - 3 - ...
+        movie_time_label.Position(3);
 
     % The zoom menu's entries, as fractions of the frame, zoom_rect_frac, largest first,
     % shown as the zoom factor, 1 / zoom_rect_frac: 2, 4, 10 and 100, and the launch
@@ -689,13 +707,20 @@ function mandelbrot_gui(options)
         'a positive integer; a point not escaped by then is drawn black, as interior'], ...
         'Callback', @enter_color_levels);
 
+    % The max-depth box shows a fixed cap in black and, while it is automatic, the cap
+    % the view uses in grey, written on every draw (SHOW_MAX_DEPTH), with a tooltip to
+    % match; a key that types in it marks it edited (mark_max_depth_typed), so the grey
+    % number entered unchanged stays automatic (enter_max_depth).
     depth_label = row_label(fig, 'Max Depth:');
     depth_box = uicontrol(fig, ...
         'Style', 'edit', ...
         'Position', [1, 8, depth_label.Position(3), 20], ...
         'String', setting_string(state.max_search_depth), ...
-        'TooltipString', 'Hard cap on the search for the first escape; empty for the default', ...
-        'Callback', @enter_max_depth);
+        'BackgroundColor', [1, 1, 1], ...
+        'UserData', struct('automatic', '', 'edited', false), ...
+        'TooltipString', 'Hard cap on the search for the first escape', ...
+        'KeyPressFcn', @mark_max_depth_typed, 'Callback', @enter_max_depth);
+    state.max_depth_box = depth_box;  % the box SHOW_MAX_DEPTH writes
 
     % 'GPU', or, with a usable GPU, 'GPU: ' and its short name (GPU_SHORT_NAME), with its
     % full name in the tooltip (GPU_CHECKBOX_TEXT); as wide as its text with 18 pixels for
@@ -739,8 +764,8 @@ function mandelbrot_gui(options)
     row_items = [ ...
         row_item([home_button, camera_button, zoom_movie_button], ...
         [0, 8; 41, 8; 82, 8], {'explore', 'movie'}), ...
-        row_item([make_movie_button, movie_time_label, movie_time], ...
-        [0, 31; 0, 8; movie_time_label.Position(3) + 3, 8], {'movie'}), ...
+        row_item([make_movie_button, movie_time, movie_time_label], ...
+        [0, 31; 0, 8; movie_time.Position(3) + 3, 8], {'movie'}), ...
         row_item([show_x_center, current_center_text, set_center_text, plus_i_text, ...
         show_y_center], [0, 8; 0, 31; 0, 31; plus_across, 8; y_across, 8], ...
         {'explore', 'movie'}), ...
@@ -855,7 +880,7 @@ function mandelbrot_gui(options)
     % true), or hide them and turn the boxes back into readouts that go where a
     % coordinate typed in them says (false), leaving the controls as they are at launch
     % (B2.23). The movie-only controls are the 'Center:' label, Make Movie, the
-    % 'Seconds:' label and the movie-time box; 'Position:' and the zoom menu and its
+    % movie-time box and its 's' label; 'Position:' and the zoom menu and its
     % label are shown only in explore mode, and the home button is enabled only there.
     % The row is then laid out again for the mode (lay_out_row), at the same size.
     % Either way the centre boxes have a tooltip saying what they set (B2.34), and
@@ -1141,14 +1166,24 @@ function mandelbrot_gui(options)
         end
     end
 
-    % Max-depth box: set the hard search cap to the typed value, if valid, and redraw.
+    % Max-depth box: set the hard search cap to the typed value, if valid, and redraw;
+    % empty makes it automatic again. The automatic cap's grey number, entered without a
+    % key typed in the box (its UserData, SHOW_MAX_DEPTH), is not a value typed: the
+    % cap stays automatic, and nothing is redrawn.
     function enter_max_depth(src, ~)
+        shown = src.UserData;
+        if isempty(state.max_search_depth) && ~shown.edited && ...
+                strcmp(strtrim(char(src.String)), shown.automatic)
+            show_max_depth(state)
+            return
+        end
         [cap, accepted] = read_setting(src, state.max_search_depth, ...
             @is_positive_integer, true, 'mandelbrot_gui:invalid_max_depth', ...
-            'the max depth must be a positive integer, or empty for the default');
+            'the max depth must be a positive integer, or empty for automatic');
         if accepted
-            draw_with_setting('max_search_depth', cap, ...
-                @() set(src, 'String', setting_string(state.max_search_depth)));
+            draw_with_setting('max_search_depth', cap, @() show_max_depth(state));
+        else
+            show_max_depth(state)  % the automatic cap in grey again, if it was
         end
     end
 
@@ -1710,6 +1745,31 @@ function show_unless_set(state, changes, show_control)
             show_control()
             return
         end
+    end
+end
+
+function mark_max_depth_typed(box, event)
+% MARK_MAX_DEPTH_TYPED  KeyPressFcn of the max-depth box: a key that types marks it edited.
+%   mark_max_depth_typed(box, event)
+%
+%   A key with a character other than Tab, Enter or Escape, a digit, a letter,
+%   Backspace or Delete, sets the field edited of the box's UserData (SHOW_MAX_DEPTH)
+%   and draws its text black, as a value typed; a key without one, such as an arrow, or
+%   Enter, which enters the box as it is, changes nothing. So the automatic cap's grey
+%   number entered unchanged stays automatic, and the same number typed is fixed.
+%
+% Inputs
+%   box    handle of the max-depth box
+%   event  key data, with the field Character, char
+% Output
+%   none
+%
+% See also SHOW_MAX_DEPTH, MANDELBROT_GUI
+
+    typed = char(event.Character);
+    if ~isempty(typed) && ~any(typed(1) == char([9, 13, 27]))
+        box.UserData.edited = true;
+        box.ForegroundColor = [0, 0, 0];
     end
 end
 
