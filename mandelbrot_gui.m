@@ -885,7 +885,9 @@ function mandelbrot_gui(options)
         extent = words.Extent;  % data units, the frame's pixels
         pad = 10 * per_pixel;
         x = extent(1) + [-pad, extent(3) + pad];
-        y = sort(extent(2) + [0, extent(4)]) + [-pad, pad] * 0.6;
+        % centred on the text, which is centred on its Position: the axes run down,
+        % so Extent's own bottom need not be the box's
+        y = words.Position(2) + [-1, 1] * (abs(extent(4)) / 2 + 0.6 * pad);
         set(box, 'XData', x([1, 2, 2, 1]), 'YData', y([1, 1, 2, 2]));
         launch_hint = [box, words];
         hint_listener = addlistener(fig, 'WindowMousePress', @(~, ~) hide_launch_hint());
