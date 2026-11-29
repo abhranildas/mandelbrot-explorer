@@ -73,8 +73,9 @@ classdef test_mandelbrot < mandelbrot_test_case
 %   panel must look as the header of MANDELBROT says: one font at a normal weight,
 %   dark flat fields with light text, grey captions above the controls, 24-pixel
 %   controls, and thin rules between the groups and along its top edge. The home button
-%   must go back to the whole set, from a deep text centre too, and be inactive, its
-%   icon dimmed, in movie mode; the zoom menu
+%   must go back to the whole set, from a deep text centre too, and be as bright as the
+%   other icons and work in movie mode too, leaving it first, the controls as releasing
+%   Zoom Movie leaves them; the zoom menu
 %   must set the zoom factor and the rectangle at once, with a launch fraction off its
 %   list added; a coordinate typed in a centre box in explore mode must recentre there,
 %   every digit kept at a deep view, a bad one be refused, and a key pressed pause the
@@ -1835,9 +1836,10 @@ classdef test_mandelbrot < mandelbrot_test_case
             % A button with a house icon, tooltip 'Whole set', at the left end of the row,
             % 6 pixels in, goes back to the default launch view, the centre a double, from
             % a deep view whose centre is text and from a clicked one, and redraws; a
-            % compute that fails leaves the window as it was (B2.39). In movie mode it is
-            % inactive, so a press does nothing, and its icon dimmed; back in explore
-            % mode it works, its icon as at launch.
+            % compute that fails leaves the window as it was (B2.39). Its icon is the
+            % light grey of the other icons, the camera's, in both modes. In movie mode
+            % it works too: it releases Zoom Movie, every control as releasing it leaves
+            % them, and goes to the whole set in explore mode, clicks zooming again.
             [fig, state] = start_gui(test_case, 'resolution', [120, 80], 'width', 1e-20, ...
                 'center', deep_center());
             test_case.assertClass(state.center, 'string', 'a deep launch keeps its text');
@@ -1871,15 +1873,35 @@ classdef test_mandelbrot < mandelbrot_test_case
                 [defaults.center, defaults.width], 'home from a clicked view');
             verify_drawn_frame(test_case, fig, 'home from a clicked view');
 
-            switch_mode(fig, 'Movie');
-            test_case.verifyEqual(char(home.Enable), 'inactive', 'inactive in movie mode');
             theme = panel_theme();
-            test_case.verifyLessThan(max(home.CData, [], 'all'), max(theme.icon), ...
-                'its icon dimmed in movie mode');
+            test_case.verifyEqual(icon, button_icon('home', theme.icon, theme.panel), ...
+                'its icon in the other icons'' light grey on the panel');
+            camera = find_control(fig, 'save_screenshot');
+            test_case.verifyEqual(max(icon, [], 'all'), max(camera.CData, [], 'all'), ...
+                'as bright as the camera icon');
+
+            % movie mode, the controls as Explore leaves them noted first
+            controls = findall(fig, 'Type', 'uicontrol');
+            readouts = ismember(controls, [state.show_x_center, state.show_y_center]);
+            switch_mode(fig, 'Movie');
             switch_mode(fig, 'Explore');
             drawnow  % the boxes turn back into readouts later, in Java; let that finish
-            test_case.verifyEqual(char(home.Enable), 'on', 'enabled in explore mode');
-            test_case.verifyEqual(home.CData, icon, 'its icon as at launch');
+            released = control_states(controls, readouts);
+            check_click_zooms(test_case, fig, 'before home in movie mode');
+            switch_mode(fig, 'Movie');
+            test_case.verifyEqual(char(home.Enable), 'on', 'active in movie mode');
+            test_case.verifyEqual(home.CData, icon, 'as bright in movie mode');
+            fire(test_case, fig, home, '');
+            drawnow
+            test_case.verifyEqual(state.app_mode, 'explore', 'home leaves movie mode');
+            test_case.verifyEqual(find_control(fig, 'set_app_mode').Value, 0, ...
+                'Zoom Movie released');
+            test_case.verifyEqual(control_states(controls, readouts), released, ...
+                'every control as releasing Zoom Movie leaves it');
+            test_case.verifyEqual([state.center, state.width], ...
+                [defaults.center, defaults.width], 'home from movie mode');
+            verify_drawn_frame(test_case, fig, 'home from movie mode');
+            check_click_zooms(test_case, fig, 'after home from movie mode');
         end
 
         function gpu_checkbox_names_the_gpu(test_case)

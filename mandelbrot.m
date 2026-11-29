@@ -31,10 +31,13 @@ function mandelbrot(options)
 %                        tooltip 'Whole set'; go_home goes back to the whole set, the
 %                        center and width inputs' defaults (WHOLE_SET_CENTER,
 %                        WHOLE_SET_WIDTH), the centre a double even if it was decimal
-%                        text, and redraws. In movie mode, where the view is the movie's
-%                        last frame and a click does not move it either, it is inactive
-%                        and its icon dimmed (it was disabled, which draws a flat button
-%                        as a grey square).
+%                        text, and redraws. It is bright and works in both modes, its
+%                        icon the light grey of the other icons: in movie mode it first
+%                        leaves movie mode, releasing the Zoom Movie button and putting
+%                        the controls back exactly as releasing it does (set_app_mode),
+%                        and then goes to the whole set. It was inactive in movie mode,
+%                        its icon dimmed, and before that disabled, which draws a flat
+%                        button as a grey square.
 %     full screen        a flat button with an icon of four arrows pointing out to the
 %                        corners, its tooltip saying what it does; toggle_full_screen puts
 %                        the window in full screen (its WindowState 'fullscreen'), and the
@@ -67,7 +70,7 @@ function mandelbrot(options)
 %                        pressed, white on the accent blue, or released, light grey on
 %                        the panel's charcoal (show_toggle_state). Pressed, it switches
 %                        to movie mode: it turns the two centre boxes into the movie
-%                        centre's boxes, makes the home button inactive, sets x_center
+%                        centre's boxes, sets x_center
 %                        and y_center to the current centre and shows them in full in
 %                        the boxes, swaps the 'Position' caption for 'Center', shows
 %                        Make Movie and the movie-time box with its 'Seconds' caption,
@@ -88,8 +91,7 @@ function mandelbrot(options)
 %                        (mandelbrot:invalid_center), and the box goes back to the
 %                        stored value. Released again, it switches back to explore mode:
 %                        it turns the centre boxes back into readouts that go where a
-%                        coordinate typed in them says (centre boxes, below), makes
-%                        the home button work again, hides every
+%                        coordinate typed in them says (centre boxes, below), hides every
 %                        control movie mode shows and shows the zoom menu again, lays
 %                        the row out as it was, so the controls are as they were at
 %                        launch (B2.23), and redraws the current view, at the width and
@@ -674,15 +676,13 @@ function mandelbrot(options)
     % thin-stroke, anti-aliased icon, an 18-pixel glyph (BUTTON_ICON), on a flat button
     % (FLAT_BUTTON), which clips away the raised border a coloured button is drawn with,
     % so only the icon on the panel's charcoal shows. The home button goes back to the
-    % whole set (go_home); in movie mode, where the view is the movie's last frame and
-    % clicks do not move it either, it is inactive and its icon dimmed
-    % (set_movie_controls). The Zoom Movie toggle button switches to movie mode when
-    % pressed, and back to explore mode when released (set_app_mode); show_toggle_state
-    % draws it white on a rounded plate of the accent blue while pressed. The full-screen
-    % button puts the window in full screen and back (toggle_full_screen), its icon
-    % four arrows pointing out to the corners, or in from them while in full screen
-    % (show_full_screen_button).
-    [home_button, home_holder] = flat_button(fig, [24, 24], ...
+    % whole set (go_home), in either mode, leaving movie mode first. The Zoom Movie toggle
+    % button switches to movie mode when pressed, and back to explore mode when released
+    % (set_app_mode); show_toggle_state draws it white on a rounded plate of the accent
+    % blue while pressed. The full-screen button puts the window in full screen and back
+    % (toggle_full_screen), its icon four arrows pointing out to the corners, or in from
+    % them while in full screen (show_full_screen_button).
+    [~, home_holder] = flat_button(fig, [24, 24], ...
         'Style', 'pushbutton', 'String', '', ...
         'CData', button_icon('home', theme.icon, theme.panel), ...
         'TooltipString', 'Whole set', 'Callback', @go_home);
@@ -1375,17 +1375,15 @@ function mandelbrot(options)
     end
 
     % Show the movie controls and make the centre boxes hold the movie centre (in_movie
-    % true), or hide them and turn the boxes back into readouts that go where a
-    % coordinate typed in them says (false), leaving the controls as they are at launch
-    % (B2.23). The movie-only controls are the 'Center' caption, Make Movie, the
-    % movie-time box and its 'Seconds' caption; 'Position' and the zoom menu and its
-    % caption are shown only in explore mode, and the home button works only there: in
-    % movie mode it is inactive, its icon dimmed, rather than disabled, which would draw
-    % it as a grey square. The row is then laid out again for the mode (lay_out_row), at
-    % the same size. Either way the centre boxes have a tooltip saying what they set
-    % (B2.34), and neither box's readout is paused. In movie mode Make Movie's tooltip
-    % gives the movie's range, and the movie-time box the automatic length if
-    % movie_seconds is empty; back in explore mode both are as at launch.
+    % true), or hide them and turn the boxes back into readouts that go where a coordinate
+    % typed in them says (false), leaving the controls as they are at launch (B2.23). The
+    % movie-only controls are the 'Center' caption, Make Movie, the movie-time box and its
+    % 'Seconds' caption; 'Position' and the zoom menu and its caption are shown only in
+    % explore mode. The row is then laid out again for the mode (lay_out_row), at the same
+    % size. Either way the centre boxes have a tooltip saying what they set (B2.34), and
+    % neither box's readout is paused. In movie mode Make Movie's tooltip gives the
+    % movie's range, and the movie-time box the automatic length if movie_seconds is
+    % empty; back in explore mode both are as at launch.
     function set_movie_controls(in_movie)
         movie_only = [set_center_text, make_movie_holder, make_movie_button, ...
             movie_time_label, movie_time];
@@ -1398,9 +1396,6 @@ function mandelbrot(options)
                 'width %g to %g, %.3g decades'], make_movie_tip, ...
                 state.movie_start_width, state.width, zoom_exponent));
             show_movie_seconds()
-            % the view stays the movie's last frame
-            set(home_button, 'Enable', 'inactive', ...
-                'CData', button_icon('home', theme.dimmed, theme.panel));
             state.readout_paused = [false, false];
             set(uicontrol(show_x_center), 'Style', 'edit', 'Callback', @enter_x_callback, ...
                 'TooltipString', ['Real part of the movie''s centre, which Make Movie ', ...
@@ -1413,8 +1408,6 @@ function mandelbrot(options)
             set(make_movie_button, 'TooltipString', make_movie_tip);
             set(movie_time, 'String', setting_string(state.movie_seconds));
             set(explore_only, 'Visible', 'on');
-            set(home_button, 'Enable', 'on', ...
-                'CData', button_icon('home', theme.icon, theme.panel));
             state.readout_paused = [false, false];
             set(uicontrol(show_x_center), 'Style', 'edit', 'Callback', @go_to_x, ...
                 'TooltipString', explore_tips{1});
@@ -1554,9 +1547,15 @@ function mandelbrot(options)
         end
     end
 
-    % Home button, explore mode: go back to the whole set, the default launch centre
-    % and width, the centre as a double, written only once the frame is computed (B2.39).
+    % Home button: go back to the whole set, the default launch centre and width, the
+    % centre as a double, written only once the frame is computed (B2.39). In movie
+    % mode it first leaves it, as releasing the Zoom Movie button does (set_app_mode),
+    % so the whole set is drawn in explore mode, with its zoom rectangle.
     function go_home(~, ~)
+        if get(zoom_movie_button, 'Value')
+            set(zoom_movie_button, 'Value', 0);
+            set_app_mode(zoom_movie_button)
+        end
         draw_with_settings(struct('center', whole_set_center(), 'width', ...
             whole_set_width()), @show_readouts)
     end
