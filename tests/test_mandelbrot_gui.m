@@ -82,10 +82,13 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
 %   its 's' label, and released, put every control back where it was. The max-depth
 %   box must show the automatic cap in grey while it is automatic, following each zoom,
 %   keep it automatic when that grey number is entered unchanged, and fix the same
-%   number typed, in black. The scale bar (VERIFY_SCALE_BAR, checked with every layout) must
-%   stand for 1, 2 or 5 times a power of ten, its line that long on screen, at launch,
-%   after a click and the home button, at widths down to 1e-290, and with the frame
-%   shown at half size; SCALE_BAR_LENGTH itself is tested by TEST_SCALE_BAR_LENGTH.
+%   number typed, in black. A launch must start INSTALL_FFMPEG, a stand-in, only when
+%   FIND_FFMPEG, another, finds no ffmpeg and install_ffmpeg is true, and say how it
+%   went in the window's title; start_gui launches with install_ffmpeg false. The scale
+%   bar (VERIFY_SCALE_BAR, checked with every layout) must stand for 1, 2 or 5 times a
+%   power of ten, its line that long on screen, at launch, after a click and the home
+%   button, at widths down to 1e-290, and with the frame shown at half size;
+%   SCALE_BAR_LENGTH itself is tested by TEST_SCALE_BAR_LENGTH.
 %
 % See also MANDELBROT_GUI, EXPLORER_STATE, GENERATE_FRAME, SHOW_FRAME, SHOW_SCALE_BAR,
 %          TEST_SCALE_BAR_LENGTH, TEST_MOVIE_WIDTHS,
@@ -349,6 +352,63 @@ classdef test_mandelbrot_gui < mandelbrot_test_case
             close(fig)
             test_case.verifyEmpty(timerfindall('Tag', 'mandelbrot_gui_hint'), ...
                 'its timer gone with the window');
+        end
+
+        function launch_installs_ffmpeg_only_when_missing(test_case)
+            % With install_ffmpeg, a launch with no ffmpeg found starts INSTALL_FFMPEG,
+            % says so in the window's title, and then whether it worked; a failed
+            % install leaves movies as Motion JPEG AVI, and the next launch tries
+            % again; a launch with an ffmpeg found starts none, nor does one without
+            % install_ffmpeg, as in every other test. FIND_FFMPEG and INSTALL_FFMPEG
+            % are stand-ins first on the path, so nothing is downloaded: the install
+            % ends at once, with the result the test sets.
+            folder = test_case.applyFixture( ...
+                matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            stand_ins = {'find_ffmpeg', {
+                'function ffmpeg = find_ffmpeg()'
+                '% Stand-in written by TEST_MANDELBROT_GUI: the ffmpeg the test sets.'
+                '    ffmpeg = getappdata(groot, ''stand_in_ffmpeg'');'
+                'end'}
+                'install_ffmpeg', {
+                'function started = install_ffmpeg(on_done, varargin)'
+                '% Stand-in written by TEST_MANDELBROT_GUI: count, and end at once.'
+                '    setappdata(groot, ''installs'', getappdata(groot, ''installs'') + 1);'
+                '    started = true;'
+                '    on_done(getappdata(groot, ''installed''), ''Stand-in: offline.'');'
+                'end'}};
+            for row = stand_ins'
+                file_id = fopen(fullfile(folder, [row{1}, '.m']), 'w');
+                fprintf(file_id, '%s\n', row{2}{:});
+                fclose(file_id);
+            end
+            test_case.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
+            test_case.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
+                'movie_profile:no_ffmpeg'));
+            names = {'stand_in_ffmpeg', 'installs', 'installed'};
+            test_case.addTeardown(@rmappdata_if_set, groot, names);
+            setappdata(groot, 'installs', 0);
+            setappdata(groot, 'installed', '');
+
+            setappdata(groot, 'stand_in_ffmpeg', 'C:\ffmpeg\bin\ffmpeg.exe');
+            fig = start_gui(test_case, 'install_ffmpeg', true);
+            test_case.verifyEqual(getappdata(groot, 'installs'), 0, 'found: no install');
+            test_case.verifyEqual(fig.Name, 'Mandelbrot Explorer', 'found: the plain title');
+
+            setappdata(groot, 'stand_in_ffmpeg', '');
+            fig = start_gui(test_case, 'install_ffmpeg', true);
+            test_case.verifyEqual(getappdata(groot, 'installs'), 1, 'missing: an install');
+            test_case.verifySubstring(fig.Name, 'ffmpeg download failed', 'failed: said');
+            test_case.verifyEqual(movie_profile(), 'Motion JPEG AVI', 'failed: AVI movies');
+            start_gui(test_case, 'install_ffmpeg', true);
+            test_case.verifyEqual(getappdata(groot, 'installs'), 2, 'the next launch: again');
+
+            setappdata(groot, 'installed', 'C:\ffmpeg\bin\ffmpeg.exe');
+            fig = start_gui(test_case, 'install_ffmpeg', true);
+            test_case.verifyEqual(getappdata(groot, 'installs'), 3, 'missing: an install');
+            test_case.verifySubstring(fig.Name, 'ffmpeg ready', 'installed: said');
+            start_gui(test_case);
+            test_case.verifyEqual(getappdata(groot, 'installs'), 3, ...
+                'install_ffmpeg false: no install');
         end
 
         function movie_time_box_stores_valid_values(test_case)
@@ -2139,9 +2199,11 @@ function [fig, state, launch_warning] = start_gui(test_case, varargin)
 %   above the control row.
     old_figures = findall(groot, 'Type', 'figure');
     test_case.addTeardown(@close_new_figures, old_figures);
-    if ~any(strcmpi(varargin(1:2:end), 'launch_hint'))
-        % no hint, nor its timer; read inside evalc, which Code Analyzer does not see
-        varargin = [varargin, {'launch_hint', false}];  %#ok<NASGU>
+    % no hint, nor its timer, and no ffmpeg download, unless asked for
+    for name = {'launch_hint', 'install_ffmpeg'}
+        if ~any(strcmpi(varargin(1:2:end), name{1}))
+            varargin = [varargin, {name{1}, false}];  %#ok<AGROW> two at most
+        end
     end
     lastwarn('', '');
     evalc('mandelbrot_gui(varargin{:})');

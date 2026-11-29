@@ -273,6 +273,20 @@ function mandelbrot_gui(options)
 %                        comes first, and with any redraw. It is drawn over the frame,
 %                        not into it, so no screenshot or movie frame holds it. The
 %                        launch_hint input, false, leaves it out, as the tests do.
+%     ffmpeg install     not a control: a launch that finds no ffmpeg with H.264
+%                        (FIND_FFMPEG) starts INSTALL_FFMPEG, which downloads a static
+%                        build into FFMPEG_FOLDER in the background, by an external
+%                        curl, checks its SHA-256 and that it encodes H.264, while the
+%                        window is used as ever. The window's title says 'Installing
+%                        ffmpeg for crisp movies...' meanwhile, and then 'ffmpeg ready',
+%                        or 'ffmpeg download failed; movies will use AVI', for a few
+%                        seconds, the reason printed (start_ffmpeg_install). Make Movie
+%                        pressed meanwhile writes Motion JPEG AVI, and says the next
+%                        movie will be H.264. A launch after an install that failed
+%                        tries again; once one is installed, FIND_FFMPEG finds it and
+%                        none is started. Only one install runs at a time. The
+%                        install_ffmpeg input, false, starts none, as the tests do; it
+%                        is false by default under matlab -batch or with no display.
 %
 %   A number typed in the colour-levels, max-depth or movie-time box that breaks the
 %   box's rule is refused, as a bad movie centre is: the setting keeps its previous
@@ -403,6 +417,9 @@ function mandelbrot_gui(options)
 %   launch_hint       whether to show the launch hint (above): true or false, 1 or 0;
 %                     default true. The tests launch without it, so no timer is left to
 %                     fire in the middle of one
+%   install_ffmpeg    whether a launch with no ffmpeg found downloads one (above): true
+%                     or false, 1 or 0; default true when MATLAB runs for a person, not
+%                     under matlab -batch and with a display (INTERACTIVE_SESSION)
 %   Text values may be char or string. Each value is stored as double, or as lower-case
 %   char for cmap_name and computation_mode, as char for movie_file and
 %   screenshot_folder, and center as above. The launch
@@ -489,6 +506,8 @@ function mandelbrot_gui(options)
         options.screenshot_folder {mustBeTextScalar} = 'screenshots'
         options.launch_hint (1, 1) {mustBeNumericOrLogical, ...
             mustBeMember(options.launch_hint, [0, 1])} = true
+        options.install_ffmpeg (1, 1) {mustBeNumericOrLogical, ...
+            mustBeMember(options.install_ffmpeg, [0, 1])} = interactive_session()
     end
 
     % this window's state, shared by every callback below and every helper they call
@@ -527,6 +546,7 @@ function mandelbrot_gui(options)
     launch_hint = gobjects(0);
     hint_timer = [];
     hint_listener = [];
+    status_timer = [];  % puts the window's title back after an ffmpeg status (show_status)
     % A resize by hand: each SizeChangedFcn (window_resized) restarts this timer, and
     % only once the window has kept its size for 0.3 s does it fire, and the view is
     % computed at the new size (settle_window_size), not on every step of a drag.
@@ -880,6 +900,11 @@ function mandelbrot_gui(options)
     if options.launch_hint
         show_launch_hint()
     end
+    % No ffmpeg with H.264: download one in the background (INSTALL_FFMPEG); a launch
+    % after one that failed tries again, and once one is installed none is started.
+    if options.install_ffmpeg && isempty(find_ffmpeg())
+        start_ffmpeg_install()
+    end
 
     %%%%%% Program the Functionality of Features %%%%%%
 
@@ -929,7 +954,7 @@ function mandelbrot_gui(options)
 
     % The window's timers, deleted with it, so none is left running or waiting.
     function delete_timers()
-        for window_timer = {hint_timer, resize_timer}
+        for window_timer = {hint_timer, resize_timer, status_timer}
             if ~isempty(window_timer{1}) && isvalid(window_timer{1})
                 stop(window_timer{1})
                 delete(window_timer{1})
@@ -1007,6 +1032,56 @@ function mandelbrot_gui(options)
                 menu_width(resolution_menu));
         end
         resolution_menu.Value = find(ismember(resolution_list, state.resolution, 'rows'));
+    end
+
+    % Start downloading ffmpeg in the background, and say so in the window's title;
+    % if none was started, because one is already running, from another window, the
+    % title is put back, unless it says why.
+    function start_ffmpeg_install()
+        show_status(['Installing ffmpeg for crisp movies', char(8230)], 0)
+        installing = fig.Name;
+        if ~install_ffmpeg(@ffmpeg_install_ended) && strcmp(fig.Name, installing)
+            show_name()
+        end
+    end
+
+    % INSTALL_FFMPEG's on_done: say in the window's title, for a few seconds, whether
+    % ffmpeg is ready, and print why it is not.
+    function ffmpeg_install_ended(ffmpeg, message)
+        if isempty(ffmpeg)
+            fprintf('ffmpeg was not installed, so movies are Motion JPEG AVI: %s\n', ...
+                message);
+            show_status('ffmpeg download failed; movies will use AVI', 10)
+        else
+            fprintf('ffmpeg installed for crisp H.264 movies: %s\n', ffmpeg);
+            show_status('ffmpeg ready', 4)
+        end
+    end
+
+    % Show a status after the window's name in its title bar, out of the way of the
+    % frame and the controls; after seconds, unless 0, the title is put back.
+    function show_status(text, seconds)
+        if ~isgraphics(fig)
+            return
+        end
+        fig.Name = ['Mandelbrot Explorer ', char(8212), ' ', text];
+        if ~isempty(status_timer) && isvalid(status_timer)
+            stop(status_timer)
+            delete(status_timer)
+        end
+        status_timer = [];
+        if seconds > 0
+            status_timer = timer('StartDelay', seconds, 'ExecutionMode', 'singleShot', ...
+                'Tag', 'mandelbrot_gui_status', 'TimerFcn', @(~, ~) show_name());
+            start(status_timer)
+        end
+    end
+
+    % The window's title without a status.
+    function show_name()
+        if isgraphics(fig)
+            fig.Name = 'Mandelbrot Explorer';
+        end
     end
 
     % Hide the launch hint, if it is still shown, and stop what would hide it.
@@ -1123,6 +1198,10 @@ function mandelbrot_gui(options)
                 'the movie''s first frame, %g wide, the whole set: zoom in first. No ', ...
                 'movie written.'], state.width, state.movie_start_width);
             return
+        end
+        if ~isempty(timerfindall('Tag', 'install_ffmpeg'))
+            fprintf(['ffmpeg is still downloading, so this movie is Motion JPEG AVI; ', ...
+                'the next will be H.264.\n']);
         end
         movie_seconds = state.movie_seconds;
         if isempty(movie_seconds)
@@ -2331,6 +2410,21 @@ function must_be_movie_time(value)
             'seconds giving at least 2 frames at %d per second, %g or more, or empty ', ...
             'for automatic.'], rate, 1.5 / rate);
     end
+end
+
+function interactive = interactive_session()
+% INTERACTIVE_SESSION  True if MATLAB runs for a person: not matlab -batch, and a display.
+%   interactive = interactive_session()
+%
+%   The install_ffmpeg input's default, so a test run or a script run with -batch, or
+%   a MATLAB with no display, never starts a download by itself.
+%
+% Inputs
+%   none
+% Output
+%   interactive  logical scalar
+
+    interactive = ~batchStartupOptionUsed && ~isequal(get(groot, 'ScreenSize'), [1, 1, 1, 1]);
 end
 
 function valid = is_text(value)
