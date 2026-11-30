@@ -18,11 +18,6 @@ An interactive Mandelbrot set explorer for MATLAB: click to explore, deep zoom, 
 
 ![The explorer](docs/images/launch.png)
 
-<p>
-<img src="docs/images/seahorse.png" alt="Seahorse Valley" width="49%">
-<img src="docs/images/minibrot.png" alt="Mini-Mandelbrots on the real axis" width="49%">
-</p>
-
-![A spiral at width 10⁻⁶⁰](docs/images/deep.png)
+![Mini-Mandelbrots on the real axis](docs/images/minibrot.png)
 
 License: [MIT](LICENSE) © 2017 Abhranil Das and Alicia Downard
