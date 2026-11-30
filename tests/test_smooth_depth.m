@@ -9,7 +9,9 @@ classdef test_smooth_depth < mandelbrot_test_case
 %   and by perturbation; must be NaN wherever the integer map two levels deeper is, cut
 %   at its least value plus depth_levels, and NaN, not 0, in log colour where it is
 %   NaN; must come out the same from call to call, and the same on the CPU as on the
-%   GPU, to the bit; and must be continuous across the integer contours: along a fine
+%   GPU: to the bit on the direct path, and by perturbation, where the GPU takes the
+%   steps after the escape in one kernel, NaN in the same places and within a rounding
+%   step, 1e-15 relative; and must be continuous across the integer contours: along a fine
 %   line through a frame, where
 %   the integer depth steps by one between neighbouring samples, the continuous depth
 %   steps by about as much as its neighbouring steps, not by one, at a shallow view and
@@ -92,7 +94,13 @@ classdef test_smooth_depth < mandelbrot_test_case
                 50, 0, 'cpu')), 'the same twice');
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
             on_gpu = smooth_map(width, center, [60, 40], 50, 0, 'gpu');
-            test_case.verifyTrue(isequaln(on_gpu, first), 'CPU and GPU, to the bit');
+            if width > 1e-10  % the direct path
+                test_case.verifyTrue(isequaln(on_gpu, first), 'CPU and GPU, to the bit');
+            else  % by perturbation: the GPU kernel may fuse a multiply and an add
+                test_case.verifyEqual(isnan(on_gpu), isnan(first), 'CPU and GPU: NaN alike');
+                test_case.verifyEqual(on_gpu, first, 'RelTol', 1e-15, ...
+                    'CPU and GPU, within a rounding step');
+            end
         end
 
         function continuous_across_the_integer_contours(test_case, view)

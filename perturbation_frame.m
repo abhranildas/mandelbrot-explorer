@@ -47,7 +47,9 @@ function [depth_map, nu] = perturbation_frame(reference, width, resolution, dept
 %   centre rounded to double plus dc: once |z| exceeds 2, c changes the steps after by
 %   no more than its own rounding, far below what nu resolves. The CPU path keeps each
 %   pixel's value as it escapes; the GPU kernel leaves an escaped pixel's d and its
-%   place in the orbit as they were at its escape step, from which z is formed again.
+%   place in the orbit as they were at its escape step, from which z is formed again,
+%   and takes nu on the GPU too (SMOOTH_DEPTH), not gathering the frame first: its nu
+%   can differ from the CPU path's by a rounding step.
 %
 % Inputs
 %   reference         the centre's orbit, a struct from REFERENCE_ORBIT, with at least
@@ -111,12 +113,13 @@ function [depth_map, nu] = perturbation_frame(reference, width, resolution, dept
         end
         if nargout > 1  % an escaped pixel's value: its orbit value and d, as it escaped
             % (reshaped, since a vector indexed by a vector, a one-row frame's index,
-            % takes the orientation of the vector, not of the index)
-            % on the CPU, as the CPU path takes it
-            z_re = gather(reshape(orbit_re(index + 1), size(index)) + d_re);
-            z_im = gather(reshape(orbit_im(index + 1), size(index)) + d_im);
-            nu = continuous_depths(reference, gather(dc_re), gather(dc_im), z_re, z_im, ...
-                gather(depth_map));
+            % takes the orientation of the vector, not of the index), and nu from it
+            % on the GPU, in SMOOTH_DEPTH's one kernel, which keyframes need fast; it
+            % differs from the CPU path's by a rounding step at most (a fused multiply
+            % and add), far below what a frame's colours resolve
+            z_re = reshape(orbit_re(index + 1), size(index)) + d_re;
+            z_im = reshape(orbit_im(index + 1), size(index)) + d_im;
+            nu = gather(continuous_depths(reference, dc_re, dc_im, z_re, z_im, depth_map));
         end
         depth_map = gather(depth_map);
         return
