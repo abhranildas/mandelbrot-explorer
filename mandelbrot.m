@@ -7,8 +7,8 @@ function mandelbrot(options)
 %   Sets the window's state, a new EXPLORER_STATE (below), from the inputs, each of
 %   which defaults to the launch value it had before it was an input (O2.4), except
 %   computation_mode, which defaults to the GPU whenever one is usable, builds a
-%   hidden charcoal figure with a row of controls along its bottom edge and the frame's
-%   axes above the row, resolution pixels in size (the layout is below), shows it
+%   hidden charcoal figure, the frame's axes filling it, resolution pixels in size, with
+%   a dock of controls floating over its bottom (the layout is below), shows it
 %   centred on the screen and, in 'explore' mode, draws the first frame, width wide at
 %   center, with show_frame, which makes left and right clicks zoom in and out
 %   (explore_click) and the zoom rectangle on the pointer (explore_mouse_move), and the
@@ -38,13 +38,13 @@ function mandelbrot(options)
 %                        and then goes to the whole set. It was inactive in movie mode,
 %                        its icon dimmed, and before that disabled, which draws a flat
 %                        button as a grey square.
-%     full screen        a flat button with an icon of four arrows pointing out to the
+%     full screen        a flat button with an icon of two arrows pointing out to the
 %                        corners, its tooltip saying what it does; toggle_full_screen puts
 %                        the window in full screen (its WindowState 'fullscreen'), and the
-%                        icon turns to four arrows pointing in from the corners, tooltip
+%                        icon turns to two arrows pointing in from the corners, tooltip
 %                        'Leave full screen (Esc)'
-%                        (show_full_screen_button). The frame then fills the screen's
-%                        width, and its height less the control row's, computed at that
+%                        (show_full_screen_button). The frame then fills the screen, the
+%                        dock over its bottom, computed at that
 %                        size by the path a resize by hand takes (Resizing by hand,
 %                        below), so the resolution menu shows the new size, a custom
 %                        entry, and the scale bar measures it; the movie, a screenshot
@@ -58,7 +58,7 @@ function mandelbrot(options)
 %     screenshot         a flat button with a camera icon; save_screenshot
 %                        saves the frame on screen as a PNG image, at frame resolution,
 %                        coloured exactly as it is drawn (DEPTH_TO_RGB with the state's
-%                        cmap, in 8 bits by IM2FRAME), without the control row, in the
+%                        cmap, in 8 bits by IM2FRAME), without the dock, in the
 %                        screenshot_folder input, by default the folder screenshots in
 %                        the current folder when it is pressed, made if it does not
 %                        exist. Each image is numbered one past the highest
@@ -68,11 +68,11 @@ function mandelbrot(options)
 %     Zoom Movie         a flat toggle button with a movie-camera icon, released at
 %                        launch; set_app_mode switches app_mode, and shows the button
 %                        pressed, white on the accent blue, or released, light grey on
-%                        the panel's charcoal (show_toggle_state). Pressed, it switches
+%                        its dark tile (show_toggle_state). Pressed, it switches
 %                        to movie mode: it shows Make Movie and the movie-time box with
 %                        its 'Seconds' caption, both hidden in explore mode, just right
 %                        of the button, hides the zoom menu and its caption, since a
-%                        click does not zoom, lays the row out again for the mode
+%                        click does not zoom, lays the dock out again for the mode
 %                        (Layout, below), gives Make Movie a tooltip that gives the
 %                        movie's range (set_movie_controls), shows the automatic movie
 %                        length in the movie-time box if movie_seconds is empty, and
@@ -80,7 +80,7 @@ function mandelbrot(options)
 %                        no mouse callback, so a click does not zoom (SHOW_FRAME).
 %                        Released again, or by the home button, it switches back to
 %                        explore mode: it hides every control movie mode shows and shows
-%                        the zoom menu again, lays the row out as it was, so the
+%                        the zoom menu again, lays the dock out as it was, so the
 %                        controls are as they were at launch (B2.23), and redraws the
 %                        current view, at the width and centre it had, so the zoom
 %                        rectangle follows the pointer and clicks zoom again from where
@@ -169,7 +169,8 @@ function mandelbrot(options)
 %                        (COLOUR_MODES), 'smooth', continuous depths, coloured without
 %                        contours, or 'layered', integer depths, a band of one colour
 %                        for each escape step, both on a log scale, log(depth + 1)
-%                        (FRAME_VALUES), and redraws the current frame; its caption is
+%                        (FRAME_VALUES), and redraws the current frame; it has no
+%                        caption of its own, beside the colourmap menu under its
 %                        'Colours'. The entry of the colour_mode input is selected at
 %                        launch. An entry outside the list, which only code can make,
 %                        is refused with the warning mandelbrot:invalid_colour_mode.
@@ -190,13 +191,13 @@ function mandelbrot(options)
 %                        keeps its top-left corner, and is moved only as far as it takes to
 %                        lie on its monitor, the one it overlaps most, clear of the taskbar
 %                        (B3.10).
-%                        The figure is laid out as at launch (below): the frame above
-%                        the control row, laid out again for the frame's width, so the
-%                        figure is as wide as the frame, its controls wrapping onto more
-%                        lines for a narrow one, and a frame narrower than the row's
-%                        widest item is centred across a figure as wide as that item, on
-%                        the panel's charcoal, so every control stays on the figure. A
-%                        frame the screen cannot hold with the row below it, such as 1920x1080 on a
+%                        The figure is laid out as at launch (below): the frame filling
+%                        it, the dock laid out again for the frame's width, so the
+%                        figure is the frame, the dock wrapping onto more lines for a
+%                        narrow one, and a frame narrower than the dock's widest item is
+%                        centred across a figure as wide as that item, on the panel's
+%                        charcoal, so every control stays on the figure. A
+%                        frame the screen cannot hold, such as 1920x1080 on a
 %                        1920x1080 screen, is still computed at full size, which Make
 %                        Movie renders the movie at, but is shown scaled down to fit,
 %                        its aspect ratio kept, with the warning
@@ -208,7 +209,8 @@ function mandelbrot(options)
 %                        is one, or else one custom entry, such as 1234x567, in order,
 %                        which replaces the custom entry before it, the launch
 %                        resolution's or an earlier resize's.
-%     colourmap menu      set_color_map sets the escapes' colormap, the state's cmap_name
+%     colourmap menu     captioned 'Colours'; set_color_map sets the escapes' colormap,
+%                        the state's cmap_name
 %                        (below), to the chosen entry, lower-cased, and redraws the
 %                        frame on screen from depth_map without recomputing it. Every
 %                        draw then colours the escapes with ESCAPE_COLORMAP(cmap_name,
@@ -217,11 +219,11 @@ function mandelbrot(options)
 %                        COLOUR_SCALE. The interior stays black whatever the map: gray
 %                        and copper, which start at black, lose that first row, and no
 %                        offered map has a black row anywhere else. The cmap_name input
-%                        is selected at launch: by default Hot, the colouring before the
-%                        menu worked. Its entries are the explorer's own multi-colour
-%                        palettes first, Lagoon, Ember, Aurora, Opal (which cycles three
-%                        times) and Frost (PALETTE_COLORMAP), then MATLAB's 13 maps
-%                        (COLORMAP_NAMES).
+%                        is selected at launch: by default Ember. Its entries are the
+%                        explorer's own multi-colour palettes first, Lagoon, Ember,
+%                        Aurora, Opal (which cycles three times) and Frost
+%                        (PALETTE_COLORMAP), then MATLAB's Jet, HSV, Spring, Gray and
+%                        Copper (COLORMAP_NAMES).
 %     colour levels      enter_color_levels sets depth_levels, how many steps past the
 %                        frame's shallowest escape to keep iterating, to the number typed,
 %                        a positive integer, and redraws the current view. The box starts
@@ -234,9 +236,9 @@ function mandelbrot(options)
 %     movie time (movie mode)
 %                        set_movie_time stores the number typed, in seconds, in the
 %                        state's movie_seconds, which Make Movie reads; the box sits
-%                        just right of Make Movie, under its caption 'Seconds' (it had
-%                        a 'Seconds:' label to its left, and then a small 's' label to
-%                        its right, under Make Movie). Empty, the
+%                        just right of Make Movie, its caption 'Seconds' left of it (it
+%                        had a 'Seconds:' label to its left, then a small 's' label to
+%                        its right, under Make Movie, then the caption above it). Empty, the
 %                        default, is automatic: 1
 %                        s per decade of zoom, rounded to 0.1 s, and at least 2 s
 %                        (AUTOMATIC_MOVIE_SECONDS), so a movie into a view 10^-7 as wide
@@ -267,7 +269,7 @@ function mandelbrot(options)
 %                        (GPU_CHECKBOX_TEXT). A name too long for 170 pixels is cut
 %                        short with an ellipsis inside the brackets.
 %     scale bar          not a control: a light line with a tick at each end, in a small
-%                        axes of its own at the right end of the row, with the distance
+%                        axes of its own at the right end of the dock, with the distance
 %                        it stands for above it, 1, 2 or 5 times a power of ten, such as
 %                        0.2 or 5x10^-22 (in TeX, a multiplication sign and a
 %                        superscript), the longest such distance whose bar on screen is
@@ -335,74 +337,79 @@ function mandelbrot(options)
 %   always the frame of its state's view, and the next click, switch of mode or Make Movie
 %   reads that view (B2.39).
 %
-%   Layout and look, in figure pixels (B2.27). The controls fill a panel along the bottom
-%   of the figure, one or more lines 50 pixels tall, and the frame's axes sit above it,
-%   resolution pixels in size, so no control covers the frame: the figure is resolution(2)
-%   + 50 pixels tall for a single line, and as wide as the frame, so there is no bar
-%   beside it, unless the frame is narrower than the row's widest item with its margins,
-%   the button group in movie mode, with Make Movie and its seconds box, and 6 each
-%   side, when it is centred across a figure that wide. lay_out_row places the row's items
-%   left to right, 6 pixels in from either edge, 6 pixels apart within a group and 21
-%   between groups (13 until the icons shrank and the GPU checkbox took a caption), and an
-%   item that would pass the right margin starts a new line below, so at 1100x600 and
-%   wider the row is one line in both modes, its items reaching 568 pixels in explore mode
-%   and 660 in movie mode with 'RTX 4080', left of the scale bar at 991, and so is
-%   858x480, its scale bar at 749, while 480x360 takes two lines and 352x240 three. (With
-%   the position boxes, 270 pixels more, the row reached 838 and 930, and 858x480 took two
-%   lines.) The row has as many lines as the mode that needs more, so a switch of mode
-%   moves controls but not the frame; a frame scaled down to fit the screen is laid out
-%   for its width on screen.
-%   The groups, left to right: the view, the home button and, in explore mode, the zoom
-%   menu; the colours, the colourmap menu, the colour-mode menu and the colour-levels box;
-%   the computation, the resolution menu and the GPU checkbox, as wide as its label needs,
-%   up to 96; the output, the full-screen, screenshot and Zoom Movie buttons and, in movie
-%   mode, the movie controls just right of Zoom Movie, Make Movie and then the movie-time
-%   box (the full-screen button comes first, so that it stays put in both modes and the
-%   movie controls stay beside the button that shows them); and the scale bar's axes, 104
-%   by 38, at the right margin on the last line, or on a line of its own if that line has
-%   no room. A thin rule, 1 pixel wide, stands in the middle of the gap between one group
-%   and the next on a line, and is hidden at the start of a line; another runs along the
-%   panel's top edge, between it and the frame. The menus, boxes and checkbox are 24
-%   pixels tall, from 6 up in their line, and the four icon buttons 24 square, from 6 up,
-%   each a thin-stroke icon (BUTTON_ICON). Each box and menu has a caption above it, 19
-%   pixels tall, from 30 up, as wide as its text (ROW_CAPTION): 'Zoom x' (with a
-%   multiplication sign), 'Colourmap', 'Colours', 'Levels', 'Resolution' and
-%   'Seconds'; each menu is as wide as its widest entry with its arrow (MENU_WIDTH), and
-%   the colour-levels box as its caption, at least 44. The scale bar's line is level with
-%   the controls' middle, and its distance written above it.
-%   The look (PANEL_THEME): the panel and the figure are charcoal, #1b1b1f, rather than
-%   black; every control is in one font, Segoe UI 9 where the system has it, else MATLAB's
-%   default (UI_FONT), at a normal weight, and each caption in it at 8 points, in a muted
-%   grey; edit boxes and menus are flat dark fields, #2a2a2f, with light text, menus
-%   keeping the system's own arrow; and the buttons are flat (FLAT_BUTTON), an icon on the
-%   charcoal, the pressed Zoom Movie button and Make Movie in an accent blue. It replaced
-%   black with bold white labels, white boxes, grey menus, bevelled buttons, a bordered
-%   Colours radio group and lines 56 pixels tall. The panel is still made of classic
-%   uicontrols in a figure, not of App Designer components in a uifigure: those would
-%   restyle more freely, but every control, its callbacks, the layout, the tests and the
-%   frame's drawing are built on figure and uicontrol, and a uifigure draws the frame's
-%   image more slowly. Classic uicontrols on Windows leave some styling to the system: a
-%   button given a colour is drawn with a raised border, which FLAT_BUTTON clips away, and
-%   a menu's arrow keeps its light box.
+%   Layout and look, in figure pixels (B2.27). The frame fills the window, resolution
+%   pixels, one screen pixel per frame pixel, and the controls float over its bottom on
+%   a dock (or sit below it, where the dock would cover more than a third of its
+%   height, as on a narrow frame where the dock wraps onto three or four lines,
+%   352x240 or a frame resized by hand to 320x180, DOCK_BELOW): a plate of the panel's charcoal, 78% opaque, so the frame shows through it,
+%   its top corners rounded and its bottom ones square, sitting on the window's bottom
+%   edge, centred across it, as wide as its controls need with 8 pixels of padding each
+%   side, so it is narrower than a wide window (at 1100x600 one line, about 1010 pixels
+%   in movie mode and 920 in explore mode), and 36 pixels tall per line. The window is
+%   as wide and as tall as the frame (with the dock below it, as tall as both), so there
+%   is no bar beside or below it, unless the frame is narrower than the dock's widest
+%   item with its padding, about 200 pixels, the movie controls, when the
+%   window is that wide, the frame centred across it. uicontrols cannot be
+%   transparent, so the plate is a patch in an axes of its own laid over the frame's
+%   axes, and the captions are text in it; each control is a dark tile on the plate.
+%   A click or a notch of the wheel on the plate, between its controls, does nothing
+%   (POINT_OVER_DOCK): the dock is not the frame. lay_out_row places the dock's items
+%   left to right, 6 pixels apart within a group and 17 between groups, with a thin
+%   rule, 1 by 20 pixels, in the middle of the gap; a line holds the window's width
+%   less 16 pixels of margin each side, and an item that would pass that starts a new
+%   line, its whole group with it if the group fits there, so 858x480 takes two lines
+%   and 480x360 three; on more than one line the scale bar goes to the right end of the
+%   last. The dock is laid out for the current mode, so it grows with the movie controls,
+%   while the frame never moves. The groups, left to right: the buttons, home, full
+%   screen, screenshot and Zoom Movie, all four together at the left, and, in movie
+%   mode, the movie controls just right of Zoom Movie, Make Movie and then the
+%   movie-time box; the zoom menu, in explore mode; the colours, the colourmap menu,
+%   the colour-mode menu and the colour-levels box; the computation, the resolution
+%   menu and the GPU checkbox, as wide as its label needs, up to 170; and the scale
+%   bar's axes, 104 by 30. The menus, boxes and checkbox are 24 pixels tall, from 6 up
+%   in their line, and the four icon buttons 24 square, from 6 up, each a thin-stroke
+%   icon (BUTTON_ICON). A box or menu has its caption left of it, 5 pixels from it,
+%   level with its middle (ROW_CAPTION): 'Zoom x' (with a multiplication sign),
+%   'Colours' on the colourmap menu, 'Levels', 'Resolution' and 'Seconds'; the
+%   colour-mode menu, beside the colourmap menu, has none, and the GPU checkbox's label
+%   says what it is. The captions were above the controls, on lines 50 pixels tall,
+%   and the colourmap menu's was 'Colourmap', the colour-mode menu's 'Colours'. Each
+%   menu is as wide as its widest entry with its arrow (MENU_WIDTH), and the
+%   colour-levels box and the movie-time box 44 and 40 pixels.
+%   The look (PANEL_THEME): the plate the panel's charcoal, #1b1b1f, which is the
+%   figure's colour too; every control is in one font, Segoe UI 9 where the system has
+%   it, else MATLAB's default (UI_FONT), at a normal weight, each caption in it in a
+%   light grey; edit boxes, menus, the checkbox and the icon buttons are flat dark
+%   tiles, #2a2a2f, with light text, menus keeping the system's own arrow; the buttons
+%   are flat (FLAT_BUTTON), the pressed Zoom Movie button and Make Movie in an accent
+%   blue. It replaced a panel below the frame, along the window's whole width, and
+%   before that black with bold white labels, white boxes, grey menus, bevelled
+%   buttons, a bordered Colours radio group and lines 56 pixels tall. The panel is
+%   still made of classic uicontrols in a figure, not of App Designer components in a
+%   uifigure: those would restyle more freely, but every control, its callbacks, the
+%   layout, the tests and the frame's drawing are built on figure and uicontrol, and a
+%   uifigure draws the frame's image more slowly. Classic uicontrols on Windows leave
+%   some styling to the system: a button given a colour is drawn with a raised border,
+%   which FLAT_BUTTON clips away, and a menu's arrow keeps its light box.
 %   Every edit box, every menu and each of the buttons has a tooltip saying what it sets
-%   or does (B2.34). Every caption, button and box is at least as wide and as tall as its
-%   text's Extent, a checkbox with 16 pixels more for its glyph, and each menu at least as
+%   or does (B2.34). Every button and box is at least as wide and as tall as its text's
+%   Extent, a checkbox with 16 pixels more for its glyph, and each menu at least as
 %   wide as its widest entry's Extent with 19 pixels more for its arrow (B2.32); and no
-%   two visible controls overlap, in either mode. Every position is fixed in pixels, so
-%   the row keeps its size whatever the frame's. An earlier version made the controls
-%   scale with the window, by putting each in normalized units; they are now fixed in
-%   pixels, and the window is sized to the frame, because the frame is shown one screen
-%   pixel per frame pixel and each control is sized to its text, whose font does not
-%   scale.
+%   two visible controls or captions overlap, in either mode. Every position is fixed in
+%   pixels, so the dock keeps its size whatever the frame's. An earlier version made the
+%   controls scale with the window, by putting each in normalized units; they are now
+%   fixed in pixels, and the window is sized to the frame, because the frame is shown
+%   one screen pixel per frame pixel and each control is sized to its text, whose font
+%   does not scale.
 %
 %   Resizing by hand. The window's edges and corners can be dragged (it was not
 %   resizable, B2.37, while nothing laid it out again). Each step of a drag calls
 %   window_resized, which restarts a 0.3 s timer; once the window has kept its size
 %   that long, settle_window_size compares its inside with the size the layout last
 %   gave it, so a size the code set is not taken for a drag, and fit_frame_to_window
-%   makes the frame the figure's width, and its height less the control row's for that
-%   width (on as many 50-pixel lines as lay_out_row needs), at least 320x180, and no
-%   bigger than the monitor's work area holds with the row. The view keeps its centre,
+%   makes the frame the window's inside, the dock over it (or its height less the
+%   dock's, DOCK_BELOW), at least 320x180, and no bigger than the monitor's work area
+%   holds. The view keeps its centre,
 %   text and every digit at a deep view, and its width, across the frame, and is
 %   computed at the new resolution first; only then are resolution and zoom_rect_size
 %   written, the resolution menu set to the new size, the window laid out as by the
@@ -410,9 +417,9 @@ function mandelbrot(options)
 %   stretched with the window. A compute that fails leaves every setting as it was, puts
 %   the window back to its frame's size and warns (mandelbrot:resize_failed). Movie
 %   mode, the screenshot button and Make Movie all use the new resolution. Full screen
-%   takes the same path: entering it resizes the window, and its frame is the
-%   screen's width, and its height less the row's, the work area's taskbar not
-%   counting, laid out without moving the window, which the window system holds.
+%   takes the same path: entering it resizes the window, and its frame is the whole
+%   screen, the work area's taskbar not counting, laid out without moving the window,
+%   which the window system holds.
 %
 % Inputs
 %   Name-value arguments, all optional, checked by the arguments block below; each name
@@ -513,8 +520,9 @@ function mandelbrot(options)
 %   zoom_rect_size    zoom_rect_frac * resolution; the zoom and resolution menus and a
 %                     resize by hand update it
 %   app_mode          'explore'; the Zoom Movie button writes it
-%   frame_axes        the axes above the control row
-%   scale_bar         the scale bar's axes, at the right end of the row
+%   frame_axes        the axes the frame fills the window with
+%   scale_bar         the scale bar's axes, at the right end of the dock
+%   dock              the dock's axes, which POINT_OVER_DOCK reads
 %   movie_seconds     the input; the movie-time box writes it, and Make Movie reads it,
 %                     empty for automatic
 %   movie_file        the input; Make Movie reads it, and asks where to save if it is
@@ -619,8 +627,25 @@ function mandelbrot(options)
         'DeleteFcn', @(~, ~) delete_timers());
     setappdata(fig, 'resize_timer', resize_timer);  % for the tests, to await a resize
     setappdata(fig, 'scroll_timer', scroll_timer);  % and a zoom by the scroll wheel
-    frame_axes = axes(fig, 'Units', 'pixels');  % placed above the control row, below
+    frame_axes = axes(fig, 'Units', 'pixels');  % filling the window, under the dock
     state.frame_axes = frame_axes;  % where show_frame draws, and the clicks are read
+
+    % The dock: the controls float over the bottom of the frame on a semi-transparent
+    % charcoal plate on the window's bottom edge, its top corners rounded, so the frame shows through it. uicontrols cannot be
+    % transparent, so the plate is a patch, FaceAlpha 0.78, in an axes of its own laid over
+    % the frame axes (made after them, so drawn above them), as big as the dock, whose
+    % data units are figure pixels; the captions are text in it, transparent too.
+    % lay_out_row places and sizes it. It takes no click itself (HitTest off, PickableParts
+    % none): EXPLORE_CLICK ignores a click over it (POINT_OVER_DOCK). Its handle is
+    % hidden, and the frame's axes made current again, as for the scale bar's.
+    dock_axes = axes(fig, 'Units', 'pixels', 'Position', [1, 1, 10, 10], ...
+        'XLim', [1, 11], 'YLim', [1, 11], 'Visible', 'off', 'HitTest', 'off', ...
+        'PickableParts', 'none', 'HandleVisibility', 'off', 'Tag', 'dock_axes');
+    dock_plate = patch(dock_axes, NaN, NaN, theme.panel, 'FaceAlpha', 0.78, ...
+        'EdgeColor', [1, 1, 1], 'EdgeAlpha', 0.12, 'HitTest', 'off', ...
+        'PickableParts', 'none', 'Clipping', 'off', 'Tag', 'dock_plate');
+    fig.CurrentAxes = frame_axes;
+    state.dock = dock_axes;
     setappdata(fig, 'explorer_state', state);  % the window's state, kept with it
 
     % the settings the controls below set, from the inputs (see the header)
@@ -633,30 +658,30 @@ function mandelbrot(options)
 
     % The control panel, in figure pixels (see the header for the layout and its look).
     % Every control is drawn in one font, Segoe UI 9 where the system has it (UI_FONT),
-    % light text on the panel's charcoal (PANEL_THEME), set once as the figure's
-    % uicontrol defaults; edit boxes and menus are flat dark fields. Each control is 24
-    % pixels tall, from 6 up in its line of the row, and each caption, small and grey,
-    % as tall as its text's Extent, 19, from 30 up, above the control it names; each is
-    % as wide as its text needs, measured here from its Extent (B2.27). Only their sizes
-    % are set here: where each goes, across and on which line, is set by lay_out_row,
-    % below.
+    % light text on a flat dark field (PANEL_THEME), set once as the figure's uicontrol
+    % defaults: each control is a dark tile on the dock's translucent plate. Each control
+    % is 24 pixels tall, from 6 up in its line of the dock, and each caption, grey text
+    % on the plate, left of the control it names, level with its middle (ROW_CAPTION);
+    % each is as wide as its text needs, measured here from its Extent (B2.27). Only
+    % their sizes are set here: where each goes, across and on which line, is set by
+    % lay_out_row, below.
     set(fig, 'DefaultUicontrolFontName', ui_font(), 'DefaultUicontrolFontSize', 9, ...
-        'DefaultUicontrolBackgroundColor', theme.panel, ...
+        'DefaultUicontrolBackgroundColor', theme.field, ...
         'DefaultUicontrolForegroundColor', theme.text);
 
     % The home, full-screen, screenshot and Zoom Movie buttons, 24 pixels square, each a
     % thin-stroke, anti-aliased icon, an 18-pixel glyph (BUTTON_ICON), on a flat button
     % (FLAT_BUTTON), which clips away the raised border a coloured button is drawn with,
-    % so only the icon on the panel's charcoal shows. The home button goes back to the
+    % so only the icon on its dark tile shows. The home button goes back to the
     % whole set (go_home), in either mode, leaving movie mode first. The Zoom Movie toggle
     % button switches to movie mode when pressed, and back to explore mode when released
     % (set_app_mode); show_toggle_state draws it white on a rounded plate of the accent
     % blue while pressed. The full-screen button puts the window in full screen and back
-    % (toggle_full_screen), its icon four arrows pointing out to the corners, or in from
+    % (toggle_full_screen), its icon two arrows pointing out to the corners, or in from
     % them while in full screen (show_full_screen_button).
     [~, home_holder] = flat_button(fig, [24, 24], ...
         'Style', 'pushbutton', 'String', '', ...
-        'CData', button_icon('home', theme.icon, theme.panel), ...
+        'CData', button_icon('home', theme.icon, theme.field), ...
         'TooltipString', 'Whole set', 'Callback', @go_home);
 
     [full_screen_button, full_screen_holder] = flat_button(fig, [24, 24], ...
@@ -668,7 +693,7 @@ function mandelbrot(options)
 
     [~, camera_holder] = flat_button(fig, [24, 24], ...
         'Style', 'pushbutton', 'String', '', ...
-        'CData', button_icon('camera', theme.icon, theme.panel), ...
+        'CData', button_icon('camera', theme.icon, theme.field), ...
         'TooltipString', 'Save screenshot', 'Callback', @save_screenshot);
 
     [zoom_movie_button, zoom_movie_holder] = flat_button(fig, [24, 24], ...
@@ -678,10 +703,10 @@ function mandelbrot(options)
 
     % The movie controls (movie mode), laid out together just right of the Zoom Movie
     % button: Make Movie, a flat button in the accent blue, and the movie-time box right
-    % of it, with the caption 'Seconds' above the box, as every box has one; the box
+    % of it, with the caption 'Seconds' left of the box, as every box has one; the box
     % also has a tooltip saying what it sets (B2.34). The box had a 'Seconds:' label to
-    % its left, and then a small 's' label to its right, under Make Movie.
-    movie_time_label = row_caption(fig, 'Seconds');
+    % its left, then a small 's' label to its right, then the caption above it.
+    movie_time_label = row_caption(dock_axes, 'Seconds');
     movie_time_label.Visible = 'off';
     movie_time = uicontrol(fig, ...
         'Style', 'edit', 'Position', [1, 6, 40, 24], 'BackgroundColor', theme.field, ...
@@ -690,7 +715,6 @@ function mandelbrot(options)
         'second: %g s or more, for at least 2 frames; empty for automatic, 1 s per ', ...
         'decade of zoom, at least 2 s'], movie_frame_rate, 1.5 / movie_frame_rate), ...
         'Visible', 'off', 'Callback', @set_movie_time);
-    movie_time.Position(3) = max(movie_time.Position(3), movie_time_label.Position(3));
 
     % Make Movie, as wide as its text with a 10-pixel margin each side; its tooltip
     % gives the movie's range too in movie mode (set_movie_controls)
@@ -708,9 +732,9 @@ function mandelbrot(options)
     % The zoom menu's entries, as fractions of the frame, zoom_rect_frac, largest first,
     % shown as the zoom factor, 1 / zoom_rect_frac: 2, 4, 10 and 100, and the launch
     % fraction, if it is not one of them, as an entry of its own, in order. It is as
-    % wide as its widest entry with the 19 pixels for the arrow (B2.32), such as '33.33',
-    % and at least as wide as its caption, 'Zoom x' (a multiplication sign, char(215)).
-    % It is shown in explore mode only: in movie mode a click does not zoom.
+    % wide as its widest entry with the 19 pixels for the arrow (B2.32), such as '33.33';
+    % its caption is 'Zoom x' (a multiplication sign, char(215)). It is shown in explore
+    % mode only: in movie mode a click does not zoom.
     zoom_list = 1 ./ [2, 4, 10, 100];
     if ~any(zoom_list == state.zoom_rect_frac)
         zoom_list = sort([zoom_list, state.zoom_rect_frac], 'descend');
@@ -723,11 +747,11 @@ function mandelbrot(options)
         'TooltipString', ['Zoom factor of a click: a left click zooms in this many ', ...
         'times, onto the rectangle, and a right click out'], ...
         'Callback', @set_zoom_factor);
-    zoom_label = row_caption(fig, ['Zoom ', char(215)]);
-    zoom_menu.Position(3) = max(menu_width(zoom_menu), zoom_label.Position(3));
+    zoom_label = row_caption(dock_axes, ['Zoom ', char(215)]);
+    zoom_menu.Position(3) = menu_width(zoom_menu);
 
     % the colourmap menu, as wide as its widest entry, with the 19 pixels for
-    % the arrow (B2.32)
+    % the arrow (B2.32), captioned 'Colours': it chooses them
     cmap_list = colormap_names();  % the menu's entries, which cmap_name must be one of
     cmap_menu = uicontrol(fig, ...
         'Style', 'popupmenu', 'String', cmap_list, 'BackgroundColor', theme.field, ...
@@ -735,9 +759,10 @@ function mandelbrot(options)
         'Position', [1, 6, 94, 24], 'TooltipString', 'Colourmap of the escapes', ...
         'Callback', @set_color_map);
     cmap_menu.Position(3) = menu_width(cmap_menu);
-    cmap_label = row_caption(fig, 'Colourmap');
+    cmap_label = row_caption(dock_axes, 'Colours');
 
-    % The colour-mode menu, Smooth or Layered (COLOUR_MODES); the entry of the
+    % The colour-mode menu, Smooth or Layered (COLOUR_MODES), with no caption of its own:
+    % it sits just right of the colourmap menu, under its 'Colours'. The entry of the
     % colour_mode input is selected at launch.
     colour_list = colour_modes();
     colour_mode_menu = uicontrol(fig, ...
@@ -747,13 +772,12 @@ function mandelbrot(options)
         'without contours. Layered: a band of one colour for each escape step. Both ', ...
         'on a log scale, log(depth + 1)'], 'Callback', @set_color_mode);
     colour_mode_menu.Position(3) = menu_width(colour_mode_menu);
-    colour_mode_label = row_caption(fig, 'Colours');
 
-    % the colour-levels box is as wide as its caption, and at least 44 pixels
-    levels_label = row_caption(fig, 'Levels');
+    % the colour-levels box, 44 pixels wide
+    levels_label = row_caption(dock_axes, 'Levels');
     levels_box = uicontrol(fig, ...
         'Style', 'edit', 'BackgroundColor', theme.field, ...
-        'Position', [1, 6, max(44, levels_label.Position(3)), 24], ...
+        'Position', [1, 6, 44, 24], ...
         'String', setting_string(state.depth_levels), ...
         'TooltipString', ['Steps past the frame''s shallowest escape to keep iterating, ', ...
         'a positive integer; a point not escaped by then is drawn black, as interior'], ...
@@ -779,7 +803,7 @@ function mandelbrot(options)
         'TooltipString', 'Frame size in pixels; the window can also be resized by hand', ...
         'Callback', @set_resolution);
     resolution_menu.Position(3) = menu_width(resolution_menu);
-    resolution_label = row_caption(fig, 'Resolution');
+    resolution_label = row_caption(dock_axes, 'Resolution');
 
     % The GPU checkbox, with no caption: its label 'Use GPU', and a usable GPU's short
     % name (GPU_SHORT_NAME) after it in brackets, with its full name in the tooltip
@@ -800,56 +824,61 @@ function mandelbrot(options)
             'TooltipString', 'No usable GPU (canUseGPU() is false)');
     end
 
-    % The scale bar (SHOW_SCALE_BAR), at the right end of the row: a light line with a
-    % tick at each end, up to 100 pixels long, level with the middle of the controls,
-    % and the distance it stands for written above it, in an axes of its own, 104 by 38
-    % pixels, whose data units are its pixels. show_frame redraws it on every draw. Its
-    % handle is hidden, and the frame's axes made current again, so the frame's axes
-    % stay the figure's current axes.
-    scale_axes = axes(fig, 'Units', 'pixels', 'Position', [1, 8, 104, 38], ...
-        'XLim', [0, 104], 'YLim', [0, 38], 'Visible', 'off', ...
+    % The scale bar (SHOW_SCALE_BAR), at the right end of the dock: a light line with a
+    % tick at each end, up to 100 pixels long, and the distance it stands for written
+    % above it, in an axes of its own, 104 by 30 pixels, whose data units are its pixels,
+    % made after the dock's axes, so drawn above them. show_frame redraws it on every
+    % draw. Its handle is hidden, and the frame's axes made current again, so the
+    % frame's axes stay the figure's current axes.
+    scale_axes = axes(fig, 'Units', 'pixels', 'Position', [1, 3, 104, 30], ...
+        'XLim', [0, 104], 'YLim', [0, 30], 'Visible', 'off', ...
         'HitTest', 'off', 'PickableParts', 'none', 'HandleVisibility', 'off');
     line(scale_axes, NaN, NaN, 'Color', theme.text, 'LineWidth', 1, ...
         'Tag', 'scale_bar_line', 'HitTest', 'off');
-    text(scale_axes, 52, 36, '', 'Color', theme.text, 'FontName', ui_font(), ...
+    text(scale_axes, 52, 28, '', 'Color', theme.text, 'FontName', ui_font(), ...
         'FontSize', 8, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'top', ...
         'Interpreter', 'tex', 'Tag', 'scale_bar_label', 'HitTest', 'off');
     fig.CurrentAxes = frame_axes;
     state.scale_bar = scale_axes;
 
-    % The panel's thin rules, in PANEL_THEME's rule colour: one along its top edge,
-    % between it and the frame, and one between each group of the row and the next,
-    % which lay_out_row places, and hides at the start of a line.
-    rule = @(tag) uipanel(fig, 'Units', 'pixels', 'Position', [1, 8, 1, 36], ...
+    % The dock's thin rules, in PANEL_THEME's rule colour, 1 by 20 pixels: one between
+    % each group of the dock and the next, which lay_out_row places, and hides at the
+    % start of a line.
+    rule = @(tag) uipanel(fig, 'Units', 'pixels', 'Position', [1, 8, 1, 20], ...
         'BorderType', 'none', 'BackgroundColor', theme.rule, 'Tag', tag);
-    top_rule = rule('panel_top_rule');
-    group_rules = [rule('panel_group_rule'), rule('panel_group_rule')];
+    group_rules = [rule('panel_group_rule'), rule('panel_group_rule'), ...
+        rule('panel_group_rule'), rule('panel_group_rule')];
 
-    % The row's items, left to right, each a group of controls laid out together: the
+    % The dock's items, left to right, each a group of controls laid out together: the
     % controls, each one's offset [across up] in pixels from the item's left edge and its
-    % line's bottom, the modes each is shown in, and the rule before the item if it starts
-    % a group (lay_out_row). The groups: the buttons, all four together at the left
-    % (home, full screen, screenshot and Zoom Movie), then the mode's own controls, the
-    % zoom menu in explore mode or, in movie mode, the movie controls; the colours
-    % (colormap, colour mode and colour levels); and the computation (resolution and
-    % GPU). The scale bar comes last, and goes to the right end of the row.
+    % line's bottom (a caption's is its left end and middle), the modes each is shown
+    % in, and the rule before the item if it starts a group (lay_out_row). Each caption
+    % is left of its control, 5 pixels from it. The groups: the buttons, all four
+    % together at the left (home, full screen, screenshot and Zoom Movie), with, in movie
+    % mode, the movie controls just right of them, an item of their own, so the widest
+    % item, and the narrowest window, stays small; the zoom menu, in explore mode; the
+    % colours (colourmap, colour mode and colour levels); the computation (resolution and
+    % GPU); and the scale bar, at the right end.
     both = {'explore', 'movie'};
-    make_movie_across = 4 * (24 + 6);
-    time_across = make_movie_across + make_movie_holder.Position(3) + 6;
+    caption_room = @(label) label.UserData + 5;  % a caption and its gap, pixels
+    time_across = make_movie_holder.Position(3) + 8;
     row_items = [ ...
-        row_item([home_holder, full_screen_holder, camera_holder, zoom_movie_holder, ...
-        make_movie_holder, movie_time, movie_time_label], [0, 6; 24 + 6, 6; ...
-        2 * (24 + 6), 6; 3 * (24 + 6), 6; make_movie_across, 6; time_across, 6; ...
-        time_across, 30], {both, both, both, both, {'movie'}, {'movie'}, {'movie'}}), ...
-        row_item([zoom_menu, zoom_label], [0, 6; 0, 30], {'explore'}), ...
-        row_item([cmap_menu, cmap_label], [0, 6; 0, 30], both, group_rules(1)), ...
-        row_item([colour_mode_menu, colour_mode_label], [0, 6; 0, 30], both), ...
-        row_item([levels_box, levels_label], [0, 6; 0, 30], both), ...
-        row_item([resolution_menu, resolution_label], [0, 6; 0, 30], both, ...
+        row_item([home_holder, full_screen_holder, camera_holder, zoom_movie_holder], ...
+        [0, 6; 24 + 6, 6; 2 * (24 + 6), 6; 3 * (24 + 6), 6], both), ...
+        row_item([make_movie_holder, movie_time_label, movie_time], [0, 6; ...
+        time_across, 18; time_across + caption_room(movie_time_label), 6], {'movie'}), ...
+        row_item([zoom_label, zoom_menu], [0, 18; caption_room(zoom_label), 6], ...
+        {'explore'}, group_rules(1)), ...
+        row_item([cmap_label, cmap_menu], [0, 18; caption_room(cmap_label), 6], both, ...
         group_rules(2)), ...
+        row_item(colour_mode_menu, [0, 6], both), ...
+        row_item([levels_label, levels_box], [0, 18; caption_room(levels_label), 6], ...
+        both), ...
+        row_item([resolution_label, resolution_menu], ...
+        [0, 18; caption_room(resolution_label), 6], both, group_rules(3)), ...
         row_item(gpu_mode, [0, 6], both), ...
-        row_item(scale_axes, [0, 8], both)];
-    layout_width = state.resolution(1);  % the frame width the row was last laid out for
+        row_item(scale_axes, [0, 3], both, group_rules(4))];
+    layout_width = state.resolution(1);  % the frame width the dock was last laid out for
 
     % Escape leaves full screen (escape_full_screen) wherever the keyboard focus is but in
     % an edit box, where Escape abandons the typing: it is the figure's KeyPressFcn, for a
@@ -859,14 +888,16 @@ function mandelbrot(options)
         'Style', 'text');
     set([fig; keyed], 'KeyPressFcn', @escape_full_screen);
 
-    % The figure is the frame with the control row below it, as wide as the wider of the
-    % two, and the axes show the frame above the row, centred across, one screen pixel
-    % per frame pixel (B2.27).
+    % The figure is the frame, the dock floating over its bottom, or below it where the
+    % dock would cover more than a third of it (DOCK_BELOW), as wide as the frame or, for
+    % a frame narrower than the dock's widest item, as that item; the axes show the
+    % frame centred across, one screen pixel per frame pixel (B2.27).
     row_extent = lay_out_row(state.resolution(1));
-    fig.Position(3:4) = [row_extent(1), state.resolution(2) + row_extent(2)];
+    below = dock_below(row_extent(2), state.resolution(2));
+    fig.Position(3:4) = [row_extent(1), state.resolution(2) + below];
     laid_out_size = fig.Position(3:4);  % not a resize by hand (settle_window_size)
     frame_axes.Position = [floor((fig.Position(3) - state.resolution(1)) / 2) + 1, ...
-        row_extent(2) + 1, state.resolution];
+        below + 1, state.resolution];
     frame_axes.Units = 'normalized';
 
     % Initialize the UI. The figure's own units are normalized, as fit_figure_to_frame
@@ -885,7 +916,7 @@ function mandelbrot(options)
     fig.Visible = 'on';
     drawnow
 
-    % A launch resolution too big for the screen, with the row below it, is fitted as a
+    % A launch resolution too big for the screen is fitted as a
     % resolution menu entry is: shown scaled down, with a warning (O2.4). One that fits,
     % the default included, keeps the layout above. The first window MATLAB shows in a
     % session is sized with assumed borders, 3 pixels at the sides and bottom and 29 at
@@ -1023,11 +1054,11 @@ function mandelbrot(options)
     end
 
     % A window resized by hand to inside [width height] pixels: the frame takes the
-    % figure's width, and its height less the control row's for that width, at least
-    % smallest_frame and at most what the monitor's work area holds with the row, at
-    % the view's centre and width; the window is then laid out for it, as by the
-    % resolution menu, and the menu shows the new size (show_frame_at). In full screen
-    % the frame takes the whole screen's width, and its height less the row's, the
+    % window's inside, the dock floating over it, or its height less the dock's where
+    % the dock would cover more than a third of it (DOCK_BELOW), at least smallest_frame
+    % and at most what the monitor's work area holds, at the view's centre and width;
+    % the window is then laid out for it, as by the resolution menu, and the menu shows
+    % the new size (show_frame_at). In full screen the frame takes the whole screen, the
     % taskbar not counting.
     function fit_frame_to_window(inside)
         hide_launch_hint()
@@ -1036,9 +1067,8 @@ function mandelbrot(options)
         else
             inside = min(round(inside), window_room());
         end
-        frame_width = max(smallest_frame(1), inside(1));
-        row = lay_out_row(frame_width, false);
-        show_frame_at([frame_width, max(smallest_frame(2), inside(2) - row(2))])
+        row = lay_out_row(max(smallest_frame(1), inside(1)), false);
+        show_frame_at(max(smallest_frame, inside - [0, dock_below(row(2), inside(2))]))
     end
 
     % Show the view at resolution, [width height] pixels, at its centre and width, the
@@ -1073,7 +1103,7 @@ function mandelbrot(options)
 
     % Put the window in full screen (its WindowState), keeping the frame's size to go
     % back to. The window system resizes it, which calls window_resized, and once it has
-    % settled the frame takes the screen, less the control row, by the path a resize by
+    % settled the frame takes the screen, the dock over it, by the path a resize by
     % hand takes (settle_window_size); the resize timer is started here too, in case
     % the window system calls no SizeChangedFcn.
     function enter_full_screen()
@@ -1121,16 +1151,16 @@ function mandelbrot(options)
         full = strcmp(fig.WindowState, 'fullscreen');
     end
 
-    % The full-screen button's icon and tooltip, for the window as it is: four arrows
+    % The full-screen button's icon and tooltip, for the window as it is: two arrows
     % pointing out to the corners, to enter full screen, or pointing in, to leave it.
     function show_full_screen_button()
         if is_full_screen()
             set(full_screen_button, 'CData', button_icon('exit_full_screen', ...
-                theme.icon, theme.panel), 'TooltipString', 'Leave full screen (Esc)');
+                theme.icon, theme.field), 'TooltipString', 'Leave full screen (Esc)');
         else
             set(full_screen_button, 'CData', button_icon('full_screen', theme.icon, ...
-                theme.panel), 'TooltipString', ['Full screen: the frame fills the ', ...
-                'screen above the panel; Esc leaves it']);
+                theme.field), 'TooltipString', ['Full screen: the frame fills the ', ...
+                'screen; Esc leaves it']);
         end
     end
 
@@ -1202,10 +1232,12 @@ function mandelbrot(options)
     % mode, counts towards a zoom about the point under the pointer, event's
     % VerticalScrollCount notches, positive for down, in, and negative for up, out. The
     % first notch of a burst starts scroll_timer, and zoom_by_scroll zooms them all at
-    % once when it fires. A notch off the frame, or in movie mode, where a click does
-    % not zoom either, counts for nothing, as do the notches of a frame of another size.
+    % once when it fires. A notch off the frame or over the dock (POINT_OVER_DOCK), or
+    % in movie mode, where a click does not zoom either, counts for nothing, as do the
+    % notches of a frame of another size.
     function scroll_wheel(~, event)
-        if ~strcmp(state.app_mode, 'explore') || isempty(state.depth_map)
+        if ~strcmp(state.app_mode, 'explore') || isempty(state.depth_map) || ...
+                point_over_dock(state)
             return
         end
         pixel = frame_axes.CurrentPoint(1, 1:2);  % the frame's pixels, as a click's
@@ -1467,15 +1499,15 @@ function mandelbrot(options)
     end
 
     % The Zoom Movie toggle button's look: its icon white on a rounded plate of the
-    % accent blue while it is pressed, light grey on the panel's charcoal while it is
+    % accent blue while it is pressed, light grey on its dark tile while it is
     % released.
     function show_toggle_state(button)
         if get(button, 'Value')
-            set(button, 'CData', button_icon('movie', [1, 1, 1], theme.panel, theme.accent), ...
+            set(button, 'CData', button_icon('movie', [1, 1, 1], theme.field, theme.accent), ...
                 'BackgroundColor', theme.accent, 'ForegroundColor', [1, 1, 1]);
         else
-            set(button, 'CData', button_icon('movie', theme.icon, theme.panel), ...
-                'BackgroundColor', theme.panel, 'ForegroundColor', theme.text);
+            set(button, 'CData', button_icon('movie', theme.icon, theme.field), ...
+                'BackgroundColor', theme.field, 'ForegroundColor', theme.text);
         end
     end
 
@@ -1622,14 +1654,14 @@ function mandelbrot(options)
     end
 
     % Resize the figure, and place the axes in it, so that the frame is shown one screen
-    % pixel per frame pixel, above the control row and centred across a figure at least
-    % as wide as the row, as at launch (B2.27).
+    % pixel per frame pixel, filling the figure's height, the dock over its bottom, and
+    % centred across a figure at least as wide as the dock, as at launch (B2.27).
     % The window keeps its top-left corner where the screen allows, and is moved only as
     % far as it takes to lie wholly on the work area (SCREEN_WORK_AREA) of the monitor
-    % that holds it, the one it overlaps most, so the control row along its bottom stays
-    % in view and a window on a second monitor stays there (B3.10). If the work area
-    % cannot hold the frame and the row, the frame is shown scaled down to fit above the
-    % row, its aspect ratio kept, and a warning says so.
+    % that holds it, the one it overlaps most, so the dock along its bottom stays in
+    % view and a window on a second monitor stays there (B3.10). If the work area cannot
+    % hold the frame, it is shown scaled down to fit, its aspect ratio kept, and a
+    % warning says so.
     % The axes are placed from the figure size asked for, never from a size read back
     % after the resize (B2.33). The first figure MATLAB shows in a session is sized with
     % assumed borders, and once the window system has drawn it, MATLAB keeps its outer
@@ -1637,46 +1669,44 @@ function mandelbrot(options)
     % the size asked for again. A size read back then would leave the frame that much too
     % small, and warn that it does not fit.
     function fit_figure_to_frame()
-        row = lay_out_row(state.resolution(1));  % the figure's width, the row's height
         if is_full_screen()
-            % the window is the screen: the frame above the row, centred across
+            % the window is the screen: the frame filling it, centred, the dock over it
             window = getpixelposition(fig);
             laid_out_size = window(3:4);
+            lay_out_row(window(3));
             frame_axes.Units = 'normalized';
-            frame_axes.Position = [floor((window(3) - state.resolution(1)) / 2), row(2), ...
+            frame_axes.Position = [floor((window(3:4) - state.resolution) / 2), ...
                 state.resolution] ./ [window(3:4), window(3:4)];
             return
         end
 
         [room, window, screen, border_low, border_high] = window_room();
         fig.Units = 'pixels';
-        % the largest frame that fits, above the row, inside the borders
-        fitted = @(row_height) round(min([1, (room - [0, row_height]) ./ ...
+        % the largest frame that fits inside the borders, the dock laid out for it, and
+        % below it if it would cover too much of it (DOCK_BELOW), leaving less room
+        fitted = @(dock_height) round(min([1, (room - [0, dock_height]) ./ ...
             state.resolution]) * state.resolution);
-        shown = fitted(row(2));
-        % A frame scaled down is narrower, so its row may need more lines, which leave
-        % less room for the frame: lay the row out again for it until the two agree.
-        for pass = 1:3
-            if isequal(shown, state.resolution)
+        shown = fitted(0);
+        row = lay_out_row(shown(1));  % the figure's width, and the dock's height
+        below = dock_below(row(2), shown(2));
+        for pass = 1:3  % a frame scaled down to make room is narrower: lay it out again
+            if below == 0 || isequal(fitted(below), shown)
                 break
             end
+            shown = fitted(below);
             row = lay_out_row(shown(1));
-            again = fitted(row(2));
-            if isequal(again, shown)
-                break
-            end
-            shown = again;
+            below = dock_below(row(2), shown(2));
         end
-        figure_size = [row(1), shown(2) + row(2)];
+        figure_size = [row(1), shown(2) + below];
         corner = [window(1), window(2) + window(4) - figure_size(2)];  % same top-left
         lowest = screen(1:2) + border_low;
         highest = screen(1:2) + screen(3:4) - border_high - figure_size;
         laid_out_size = figure_size;  % before the resize, which calls window_resized
         fig.Position = [max(min(corner, highest), lowest), figure_size];
 
-        % centred across, directly above the row, as fractions of the figure asked for
+        % centred across, above the dock if it is below, as fractions of the figure
         frame_axes.Units = 'normalized';
-        frame_axes.Position = [floor((figure_size(1) - shown(1)) / 2), row(2), shown] ...
+        frame_axes.Position = [floor((figure_size(1) - shown(1)) / 2), below, shown] ...
             ./ [figure_size, figure_size];
         fig.Units = 'normalized';
         if any(shown < state.resolution)
@@ -1714,7 +1744,7 @@ function mandelbrot(options)
         room = screen(3:4) - border_low - border_high;
     end
 
-    % True if the window as laid out at launch, its frame, control row and borders, fits
+    % True if the window as laid out at launch, its frame and borders, fits
     % on the work area (SCREEN_WORK_AREA) of the monitor that holds it. The borders are
     % those MATLAB assumes for a window not yet drawn; fit_figure_to_frame, called when
     % this is false, measures them again once the window is shown.
@@ -1726,69 +1756,83 @@ function mandelbrot(options)
         fits = all(outer(3:4) <= screen(3:4));
     end
 
-    % Lay the control row out for a frame frame_width pixels wide on screen, and return
-    % [width height], the figure's width and the row's height, in pixels (B2.27). The
-    % figure is as wide as the frame, or as the widest item of the row (row_items) with
-    % its margins if that is wider. The items go left to right, from 6 pixels in from
-    % the left edge, in the order of row_items, each showing the controls of the mode
-    % (the movie controls in movie mode, the zoom menu in explore mode): 6 pixels apart
-    % within a group, and 21 apart between one group and the next, with the group's
-    % rule in the middle of those 21. An item that would come nearer than 6 pixels to
-    % the figure's right edge starts a new line below, so the row wraps rather than
-    % widen the figure, and a rule at the start of a line is hidden. The scale bar goes
-    % 6 pixels in from the right edge, on the last line, or on a line of its own if the
-    % last has no room. Each line is 50 pixels tall, and the row has as many as the
-    % mode that needs more, in either mode, so a switch of mode moves controls but never
-    % the frame; the top rule runs along the row's top edge, across the figure. A
-    % control hidden in the current mode is placed where the other mode shows it. The
-    % frame width is kept in layout_width for a switch of mode. With apply false,
-    % nothing is placed or kept: only the extent is returned, for a resize by hand to
-    % measure the row before its frame is computed.
+    % Lay the dock out for a frame frame_width pixels wide on screen, and return [width
+    % height], the figure's width and the dock's height in the mode whose dock is
+    % taller, in pixels (B2.27). The figure is as wide as the
+    % frame, or as the dock's widest item with its padding if that is wider.
+    % The items go left to right, in the order of row_items, each showing the controls
+    % of the mode (the movie controls in movie mode, the zoom menu in explore mode): 6
+    % pixels apart within a group, and 17 apart between one group and the next, with
+    % the group's rule in the middle of those 17. A line holds at most the figure's
+    % width less the dock's margins, 8 pixels each side, and its padding, 8 more (or,
+    % on a figure too narrow for that to hold the widest item, less the padding only);
+    % an item that would pass that starts a new line below, its whole group with it if
+    % the group then fits on that line, and a rule at the start of a line is hidden. On
+    % a dock of several lines the scale bar goes to the right end of the last, and if it
+    % would be alone there, the group before it goes down with it, where both fit
+    % (FLOW_ITEMS). The dock is as wide as its widest line with its padding, centred
+    % across the figure, sitting on its bottom edge, its lines 36 pixels tall: a
+    % semi-transparent plate (dock_plate), its top corners rounded, whose axes, dock_axes, are set to
+    % its box, their data units figure pixels, so the captions in them sit by their
+    % controls. It is laid out for the current mode, so it grows with the movie
+    % controls; a control hidden in the current mode is placed where the other mode
+    % shows it. The frame width is kept in layout_width for a switch of mode. With
+    % apply false, nothing is placed or kept: only the extent is returned.
     function extent = lay_out_row(frame_width, apply)
         if nargin < 2 || apply
             layout_width = frame_width;
         end
-        margin = 6;
+        margin = 8;  % the dock's distance from the window's sides
+        pad = 8;  % the dock's padding, either side
         gap = 6;
-        group_gap = 21;
-        line_height = 50;
+        group_gap = 17;
+        line_height = 36;
         modes = {'explore', 'movie'};
         n_items = numel(row_items);
         widths = zeros(n_items, 2);  % each item's width in each mode, 0 if not shown
         for m = 1:2
             widths(:, m) = arrayfun(@(item) item_width(item, modes{m}), row_items);
         end
-        figure_width = max([frame_width, max(widths(:)) + 2 * margin]);
-        right = figure_width - margin;  % the rightmost pixel an item may cover
-        places = cell(1, 2);  % for each mode, each item's [left line], NaN if not shown
+        % the figure, as wide as the frame or as the widest item with the dock's padding;
+        % a line, as wide as the figure less the dock's margins and padding, or, if
+        % that cannot hold the widest item, less the padding only
+        figure_width = max([frame_width, max(widths(:)) + 2 * pad]);
+        room = max(figure_width - 2 * (margin + pad), max(widths(:)));
+        % for each mode, each item's [left line first], left from the dock's padding,
+        % first true if it starts its line; NaN if not shown
+        places = cell(1, 2);
         lines = [1, 1];
+        content = [0, 0];  % each mode's widest line
+        starts = arrayfun(@(item) ~isempty(item.rule), row_items);
         for m = 1:2
-            place = nan(n_items, 2);
-            next = 1 + margin;  % the first pixel past the line's last item
-            for k = find(widths(:, m) > 0)'
-                if k == n_items  % the scale bar, at the right end
-                    if right - widths(k, m) + 1 < next + gap
-                        lines(m) = lines(m) + 1;
-                    end
-                    place(k, :) = [right - widths(k, m) + 1, lines(m)];
-                    continue
+            [place, lines(m)] = flow_items(widths(:, m), starts, room, gap, group_gap, []);
+            % the scale bar, last, alone on the last line: the group before it goes down
+            % with it, if both fit there, so neither line is left nearly empty
+            group = find(starts(1:end - 1) & widths(1:end - 1, m)' > 0, 1, 'last');
+            if lines(m) > 1 && place(n_items, 3) && ~isempty(group) && ~place(group, 3)
+                [balanced, n_lines] = flow_items(widths(:, m), starts, room, gap, ...
+                    group_gap, group);
+                if n_lines == lines(m)
+                    place = balanced;
                 end
-                left = next;
-                if next > 1 + margin  % not the first on its line
-                    left = next + gap + (group_gap - gap) * ~isempty(row_items(k).rule);
-                    if left + widths(k, m) - 1 > right
-                        lines(m) = lines(m) + 1;
-                        left = 1 + margin;
-                    end
-                end
-                place(k, :) = [left, lines(m)];
-                next = left + widths(k, m);
+            end
+            content(m) = max(place(:, 1) + widths(:, m), [], 'omitnan');
+            % the scale bar, last, at the dock's right end on a dock of several lines
+            if lines(m) > 1 && ~isnan(place(n_items, 1))
+                place(n_items, 1) = content(m) - widths(n_items, m);
             end
             places{m} = place;
         end
+        % each mode's dock, [left bottom width height], in figure pixels
+        docks = zeros(2, 4);
+        for m = 1:2
+            dock_width = content(m) + 2 * pad;
+            docks(m, :) = [floor((figure_width - dock_width) / 2) + 1, 1, ...
+                dock_width, lines(m) * line_height];
+        end
         current = 1 + strcmp(state.app_mode, 'movie');
-        n_lines = max(lines);
-        extent = [figure_width, n_lines * line_height];
+        % the taller mode's dock, so whether it goes below the frame is the same in both
+        extent = [figure_width, max(docks(:, 4))];
         if nargin > 1 && ~apply
             return
         end
@@ -1801,29 +1845,118 @@ function mandelbrot(options)
                 if ~any(strcmp(item.modes{c}, modes{m}))
                     m = 3 - m;
                 end
-                bottom = (n_lines - places{m}(k, 2)) * line_height;
-                item.controls(c).Position(1:2) = [places{m}(k, 1), bottom] + ...
-                    item.offsets(c, :);
+                bottom = docks(m, 2) + (lines(m) - places{m}(k, 2)) * line_height;
+                item.controls(c).Position(1:2) = [docks(m, 1) + pad + places{m}(k, 1), ...
+                    bottom] + item.offsets(c, :);
             end
             if ~isempty(item.rule)
                 place = places{current}(k, :);
-                shown = ~isnan(place(1)) && place(1) > 1 + margin;
+                dock = docks(current, :);
+                shown = ~isnan(place(1)) && ~place(3);
                 if shown
-                    item.rule.Position = [place(1) - ceil(group_gap / 2), ...
-                        (n_lines - place(2)) * line_height + 8, 1, 36];
-                else  % hidden, at the left margin, so it stays on the figure
-                    item.rule.Position = [1, 8, 1, 36];
+                    item.rule.Position = [dock(1) + pad + place(1) - ceil(group_gap / 2), ...
+                        dock(2) + (lines(current) - place(2)) * line_height + 8, 1, 20];
+                else  % hidden, at the dock's left end
+                    item.rule.Position = [dock(1), dock(2) + 8, 1, 20];
                 end
                 item.rule.Visible = on_off{1 + shown};
             end
         end
-        top_rule.Position = [1, n_lines * line_height, figure_width, 1];
+        dock = docks(current, :);
+        set(dock_axes, 'Position', dock, 'XLim', dock(1) + [0, dock(3)], ...
+            'YLim', dock(2) + [0, dock(4)]);
+        [x, y] = rounded_outline(dock, 10);
+        set(dock_plate, 'XData', x, 'YData', y);
     end
+end
+
+function [place, n_lines] = flow_items(widths, starts, room, gap, group_gap, breaks)
+% FLOW_ITEMS  Place the dock's items left to right on lines at most room pixels wide.
+%   [place, n_lines] = flow_items(widths, starts, room, gap, group_gap, breaks)
+%
+%   Items gap pixels apart, group_gap where an item starts a group; an item that would
+%   pass room starts a new line, its whole group with it if the group was not already
+%   first on its line and fits on one, so a group stays together; an item in breaks
+%   starts a new line whatever the room. An item 0 wide is not shown, and not placed.
+%
+% Inputs
+%   widths     n-by-1, each item's width in pixels, 0 if not shown
+%   starts     1-by-n logical, true for an item that starts a group
+%   room       the widest a line may be, pixels
+%   gap        pixels between items of a group
+%   group_gap  pixels between groups
+%   breaks     indices of items that must start a line, or empty
+% Outputs
+%   place      n-by-3 [left line first]: left from the line's start, pixels, its line,
+%              from 1, and first true if it starts its line; NaN rows for items not
+%              shown
+%   n_lines    the number of lines
+%
+% See also MANDELBROT
+
+    n_items = numel(widths);
+    place = nan(n_items, 3);
+    shown = find(widths > 0)';
+    n_lines = 1;
+    next = 0;  % the line's width so far
+    group_first = 1;  % the index in shown of the current group's first item
+    i = 1;
+    while i <= numel(shown)
+        k = shown(i);
+        if starts(k)
+            group_first = i;
+        end
+        left = 0;
+        first = true;
+        if next > 0  % not the first on its line
+            left = next + gap + (group_gap - gap) * starts(k);
+            first = false;
+            if ismember(k, breaks)
+                n_lines = n_lines + 1;
+                left = 0;
+                first = true;
+            elseif left + widths(k) > room
+                group = shown(group_first:i);
+                span = sum(widths(group)) + gap * (numel(group) - 1);
+                if group_first < i && ~place(shown(group_first), 3) && span <= room
+                    n_lines = n_lines + 1;
+                    next = 0;
+                    i = group_first;
+                    continue
+                end
+                n_lines = n_lines + 1;
+                left = 0;
+                first = true;
+            end
+        end
+        place(k, :) = [left, n_lines, first];
+        next = left + widths(k);
+        i = i + 1;
+    end
+end
+
+function below = dock_below(dock_height, frame_height)
+% DOCK_BELOW  How far below the frame the dock goes: 0, floating over it, unless it
+%   would cover more than a third of the frame's height, as on a narrow frame where it
+%   wraps onto several lines, when it goes below it, its whole height.
+%   below = dock_below(dock_height, frame_height)
+%
+% Inputs
+%   dock_height   the dock's height, pixels (MANDELBROT's lay_out_row)
+%   frame_height  the frame's height on screen, pixels
+% Output
+%   below         pixels the window has below the frame: 0 or dock_height
+%
+% See also MANDELBROT
+
+    below = dock_height * (dock_height > frame_height / 3);
 end
 
 function width = item_width(item, mode)
 % ITEM_WIDTH  How wide a row item is in a mode: the right edge of its rightmost control shown.
 %   width = item_width(item, mode)
+%
+%   A caption, text in the dock's axes (ROW_CAPTION), is as wide as its UserData says.
 %
 % Inputs
 %   item   a row item, ROW_ITEM's struct
@@ -1836,21 +1969,28 @@ function width = item_width(item, mode)
     width = 0;
     for c = 1:numel(item.controls)
         if any(strcmp(item.modes{c}, mode))
-            width = max(width, item.offsets(c, 1) + item.controls(c).Position(3));
+            control = item.controls(c);
+            if isa(control, 'matlab.graphics.primitive.Text')
+                across = control.UserData;
+            else
+                across = control.Position(3);
+            end
+            width = max(width, item.offsets(c, 1) + across);
         end
     end
 end
 
 function item = row_item(controls, offsets, modes, rule)
-% ROW_ITEM  One item of the control row: controls MANDELBROT's lay_out_row places together.
+% ROW_ITEM  One item of the dock: controls MANDELBROT's lay_out_row places together.
 %   item = row_item(controls, offsets, modes)
 %   item = row_item(controls, offsets, modes, rule)
 %
 % Inputs
 %   controls  1-by-n graphics handles, uicontrols, uipanels holding a flat button
-%             (FLAT_BUTTON) or an axes, each in pixels, its width and height already set
+%             (FLAT_BUTTON) or an axes, each in pixels, its width and height already set,
+%             or captions (ROW_CAPTION), text in the dock's axes
 %   offsets   n-by-2 [across up], pixels: each control's lower-left corner from the
-%             item's left edge and its line's bottom
+%             item's left edge and its line's bottom, or a caption's left end and middle
 %   modes     the modes the controls are shown in: one cell array of 'explore' and
 %             'movie' for them all, or a 1-by-n cell array of such, one per control
 %   rule      optional: the uipanel of the rule before the item, if it starts a group;
@@ -1871,27 +2011,56 @@ function item = row_item(controls, offsets, modes, rule)
         'rule', rule);
 end
 
-function label = row_caption(fig, text)
-% ROW_CAPTION  A caption of the control row: small grey text, as big as its text.
-%   label = row_caption(fig, text)
+function label = row_caption(dock_axes, words)
+% ROW_CAPTION  A caption of the dock: grey text on its plate, left of the control it names.
+%   label = row_caption(dock_axes, words)
 %
-%   In the figure's font at 8 points, in PANEL_THEME's caption grey on the panel, left
-%   aligned, and as wide and as tall as its Extent (B2.32), 19 pixels;
-%   MANDELBROT's lay_out_row places it, above the control it names.
+%   Text in the dock's axes, so the plate shows through around it, as no uicontrol's
+%   background can: in the panel's font at 9 points, in PANEL_THEME's caption grey,
+%   its Position its left end and middle, in figure pixels, the dock axes' data units;
+%   MANDELBROT's lay_out_row places it, level with the middle of the control it names,
+%   left of it. Its UserData is its width in pixels, its text's Extent rounded up,
+%   measured here, while the axes' data units are pixels (B2.32). It takes no click.
 %
 % Inputs
-%   fig    the figure
-%   text   the caption, char
+%   dock_axes  the dock's axes, whose data units are figure pixels
+%   words      the caption, char
 % Output
-%   label  handle of the text uicontrol
+%   label      handle of the text
 %
 % See also MANDELBROT, PANEL_THEME
 
     theme = panel_theme();
-    label = uicontrol(fig, ...
-        'Style', 'text', 'String', text, 'ForegroundColor', theme.caption, ...
-        'FontSize', 8, 'HorizontalAlignment', 'left', 'Position', [1, 30, 10, 19]);
-    label.Position(3:4) = ceil(label.Extent(3:4));
+    label = text(dock_axes, 1, 1, words, 'Color', theme.caption, 'FontName', ui_font(), ...
+        'FontSize', 9, 'HorizontalAlignment', 'left', 'VerticalAlignment', 'middle', ...
+        'Margin', 1, 'Clipping', 'off', 'HitTest', 'off', 'PickableParts', 'none', ...
+        'Tag', 'row_caption');
+    label.UserData = ceil(label.Extent(3));
+end
+
+function [x, y] = rounded_outline(box, radius)
+% ROUNDED_OUTLINE  A rectangle's outline, its top corners rounded, as patch vertices.
+%   [x, y] = rounded_outline(box, radius)
+%
+%   The dock's plate: its top corners rounded, its bottom ones square, as it sits on
+%   the window's bottom edge.
+%
+% Inputs
+%   box     [left bottom width height], in the units of the axes it is drawn in
+%   radius  the top corners' radius, in those units, at most half the shorter side
+% Outputs
+%   x, y    1-by-n vertices, anticlockwise from the right edge's top
+%
+% See also MANDELBROT
+
+    radius = min(radius, min(box(3:4)) / 2);
+    arc = linspace(0, pi / 2, 9);
+    left = box(1) + radius;
+    right = box(1) + box(3) - radius;
+    top = box(2) + box(4) - radius;
+    x = [right + radius * cos(arc), left + radius * cos(arc + pi / 2), box(1), ...
+        box(1) + box(3)];
+    y = [top + radius * sin(arc), top + radius * sin(arc + pi / 2), box(2), box(2)];
 end
 
 function [button, holder] = flat_button(fig, holder_size, varargin)
@@ -1900,7 +2069,7 @@ function [button, holder] = flat_button(fig, holder_size, varargin)
 %
 %   A button given a BackgroundColor is drawn in that colour, but with a raised border
 %   2 pixels wide, light on a dark background, which looks dated. So the button is put
-%   in a holder, a borderless uipanel of the panel's colour, and made 2 pixels bigger
+%   in a holder, a borderless uipanel of the field colour, and made 2 pixels bigger
 %   than it on every side: a panel clips what of its children lies outside it, so only
 %   the button's face shows, its colour and its icon (CData), centred, or its text. A
 %   24-pixel icon on a 24-pixel holder shows whole. The holder is what is placed and
@@ -1919,7 +2088,7 @@ function [button, holder] = flat_button(fig, holder_size, varargin)
 
     theme = panel_theme();
     holder = uipanel(fig, 'Units', 'pixels', 'Position', [1, 1, holder_size], ...
-        'BorderType', 'none', 'BackgroundColor', theme.panel);
+        'BorderType', 'none', 'BackgroundColor', theme.field);
     button = uicontrol(holder, varargin{:}, 'Units', 'pixels', ...
         'Position', [-1, -1, holder_size + 4]);
 end

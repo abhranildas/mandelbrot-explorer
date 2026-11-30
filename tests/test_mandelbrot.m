@@ -16,8 +16,9 @@ classdef test_mandelbrot < mandelbrot_test_case
 %   sometimes stays, through a root default CreateFcn it restores afterwards, and checks
 %   that the launch gives the window back the size it asked for (B2.38). The launch must
 %   open exactly one figure, undocked whatever the root default WindowStyle (B2.12),
-%   resizable by hand, and sized to hold
-%   the frame, resolution pixels, above the control row (B2.27). The row's layout is
+%   resizable by hand, and sized to the frame, resolution pixels, the dock of controls
+%   floating over its bottom, or below it where it would cover more than a third of it
+%   (B2.27). The dock's layout is
 %   checked by each control's text Extent and by overlaps in figure pixels, which depend
 %   on the font MATLAB draws with here. A control is driven by calling its callback the
 %   way MATLAB would, with a synthetic event, rather than by clicking it. Every figure
@@ -72,9 +73,10 @@ classdef test_mandelbrot < mandelbrot_test_case
 %   home button must sit at the left end of the row, the full-screen, screenshot and
 %   Zoom Movie buttons with it in the button group at the left, each a flat button whose border
 %   its holder clips (FLAT_BUTTON), and Zoom Movie must look different pressed. The
-%   panel must look as the header of MANDELBROT says: one font at a normal weight,
-%   dark flat fields with light text, grey captions above the controls, 24-pixel
-%   controls, and thin rules between the groups and along its top edge. The home button
+%   panel must look as the header of MANDELBROT says: a translucent plate on the
+%   window's bottom edge, centred, one font at a normal weight, dark flat fields with
+%   light text, grey captions left of the controls, 24-pixel controls, and thin rules
+%   between the groups; a click or a notch of the wheel on the dock does nothing. The home button
 %   must go back to the whole set, from a deep text centre too, and be as bright as the
 %   other icons and work in movie mode too, leaving it first, the controls as releasing
 %   Zoom Movie leaves them; the zoom menu must set the zoom factor and the rectangle at
@@ -82,14 +84,14 @@ classdef test_mandelbrot < mandelbrot_test_case
 %   window as it was when its compute fails (B2.39). There are no centre boxes, the
 %   position readout of explore mode or the movie centre of movie mode, in either mode.
 %   With a usable GPU the GPU checkbox must name it (GPU_SHORT_NAME), a name too long for
-%   it cut short with an ellipsis. The window must be exactly as wide
-%   as its frame, with no black bars, at every resolution entry in both modes, the row
-%   on one line, 50 pixels tall, from 1100x600 up in both modes and wrapping onto more
-%   below; pressed, Zoom Movie must show the movie controls just right of it on its
-%   line, Make Movie and then the movie-time box with its 'Seconds' caption, and
+%   it cut short with an ellipsis. The window must be exactly its frame, with no black
+%   bars, at every resolution entry in both modes, the dock on one line, 36 pixels
+%   tall, from 1100x600 up in both modes and wrapping onto more below; pressed, Zoom
+%   Movie must show the movie controls just right of it on its line, Make Movie and
+%   then the movie-time box with its 'Seconds' caption, and
 %   released, put every control back where it was. There is no max-depth box. The
 %   full-screen button, second in the button group, must put the shown window in full
-%   screen, the frame filling the screen above the row at the same view, laid out and
+%   screen, the frame filling the screen, the dock over it, at the same view, laid out and
 %   drawn, the menu showing its size and a screenshot that size, its icon turned to
 %   arrows pointing in; Escape on the frame or a control other than an edit box, or
 %   the button again, in either mode, must put the window and frame back as they
@@ -181,13 +183,12 @@ classdef test_mandelbrot < mandelbrot_test_case
             % The panel's look (MANDELBROT's header, Layout and look), in both modes:
             % the figure the panel's charcoal; every control in one font at a normal
             % weight; every edit box and menu a dark field, 24 pixels tall, with light
-            % text; each caption small and grey, on the panel,
-            % sitting on the control it names; each button flat, inside a borderless
-            % holder of the panel's colour 2 pixels smaller on every side, which clips its
-            % border away (FLAT_BUTTON); a top rule along the row's top edge, as wide as
-            % the figure; and each rule shown between two groups, in the middle of the
-            % gap between them on their line.
-            [fig, state] = start_gui(test_case);
+            % text; each caption grey text in the same font on the dock's translucent
+            % plate (DOCK_BOX), left of the control it names; each button flat, inside
+            % a borderless holder of the field colour 2 pixels smaller on every side,
+            % which clips its border away (FLAT_BUTTON); and each rule shown between two
+            % groups, in the middle of the gap between them on their line.
+            fig = start_gui(test_case);
             theme = panel_theme();
             test_case.verifyEqual(fig.Color, theme.panel, 'the figure: charcoal');
             for app_mode = {'Explore', 'Movie'}
@@ -209,18 +210,23 @@ classdef test_mandelbrot < mandelbrot_test_case
                     test_case.verifyEqual(field.Position(4), 24, [label, ': 24 tall, the ', ...
                         name]);
                 end
-                captions = controls(strcmp(get(controls, 'Style'), 'text') & ...
-                    cell2mat(get(controls, 'FontSize')) == 8);
-                test_case.verifyGreaterThanOrEqual(numel(captions), 5, [label, ': captions']);
-                named = [fields; controls(strcmp(get(controls, 'Style'), 'checkbox'))];
-                tops = cell2mat(arrayfun(@(h) h.Position(1:2) + [0, h.Position(4)], ...
-                    named, 'UniformOutput', false));
+                test_case.verifyEmpty(findall(fig, 'Type', 'uicontrol', 'Style', 'text', ...
+                    'Visible', 'on'), [label, ': no caption is a uicontrol, opaque']);
+                captions = findall(fig, 'Type', 'text', 'Tag', 'row_caption', 'Visible', 'on');
+                test_case.verifyNumElements(captions, 4, [label, ': four captions']);
+                lefts = cell2mat(arrayfun(@(h) h.Position(1:2) + [0, h.Position(4) / 2], ...
+                    fields, 'UniformOutput', false));
                 for caption = captions'
-                    name = control_name(caption);
-                    test_case.verifyEqual(caption.ForegroundColor, theme.caption, ...
+                    name = sprintf('caption ''%s''', caption.String);
+                    test_case.verifyEqual(caption.Color, theme.caption, ...
                         [label, ': a grey caption, the ', name]);
-                    test_case.verifyTrue(ismember(caption.Position(1:2), tops, 'rows'), ...
-                        [label, ': on the control it names, the ', name]);
+                    test_case.verifyEqual(caption.FontName, controls(1).FontName, ...
+                        [label, ': the controls'' font, the ', name]);
+                    test_case.verifyEqual(caption.Parent, findall(fig, 'Tag', 'dock_axes'), ...
+                        [label, ': on the dock, the ', name]);
+                    test_case.verifyTrue(ismember(round(caption.Position(1:2) + ...
+                        [caption.UserData + 5, 0]), round(lefts), 'rows'), ...
+                        [label, ': left of the field it names, the ', name]);
                 end
                 buttons = controls(ismember(get(controls, 'Style'), ...
                     {'pushbutton', 'togglebutton'}));
@@ -235,28 +241,26 @@ classdef test_mandelbrot < mandelbrot_test_case
                         [label, ': a borderless holder, the ', name]);
                     test_case.verifyEqual(button.Position, [-1, -1, holder.Position(3:4) + ...
                         4], [label, ': its border clipped, the ', name]);
+                    test_case.verifyEqual(holder.BackgroundColor, theme.field, ...
+                        [label, ': a holder of the field colour, the ', name]);
                 end
-                window = getpixelposition(fig);
-                frame = getpixelposition(state.frame_axes);
-                top_rule = findall(fig, 'Tag', 'panel_top_rule');
-                test_case.verifyEqual(getpixelposition(top_rule), ...
-                    [1, frame(2) - 1, window(3), 1], 'AbsTol', 1e-6, ...
-                    [label, ': the top rule along the row''s top edge']);
-                placed = [controls(arrayfun(@(h) h.Parent == fig, controls)); ...
-                    unique([buttons.Parent])'];
-                boxes = cell2mat(arrayfun(@(h) getpixelposition(h, true), placed, ...
-                    'UniformOutput', false));
+                test_case.verifyEmpty(findall(fig, 'Tag', 'panel_top_rule'), ...
+                    [label, ': no top rule: the dock floats over the frame']);
+                dock_box(fig);  % the plate, translucent, on the window's bottom edge
+                [boxes, names] = seen_items(fig);
                 rules = findall(fig, 'Tag', 'panel_group_rule', 'Visible', 'on');
                 test_case.verifyNotEmpty(rules, [label, ': rules between the groups']);
                 for rule = rules'
                     box = getpixelposition(rule);
-                    level = boxes(:, 2) < box(2) + box(4) & boxes(:, 2) + boxes(:, 4) > box(2);
-                    before = box(1) - (boxes(level, 1) + boxes(level, 3) - 1);
+                    level = boxes(:, 2) < box(2) + box(4) & boxes(:, 2) + boxes(:, 4) > ...
+                        box(2) & ~startsWith(names, 'uipanel');
+                    before = box(1) - (boxes(level, 1) + boxes(level, 3));
                     after = boxes(level, 1) - box(1);
-                    test_case.verifyEqual(min(before(before > 0)), 11, ...
-                        sprintf('%s: a group ends 11 left of the rule at %g', label, box(1)));
-                    test_case.verifyEqual(min(after(after > 0)), 11, ...
-                        sprintf('%s: a group starts 11 right of the rule at %g', label, box(1)));
+                    % 9 pixels each side, a caption's text a pixel or two in from its end
+                    test_case.verifyEqual(min(before(before > 0)), 8, 'AbsTol', 2, ...
+                        sprintf('%s: a group ends 8 left of the rule at %g', label, box(1)));
+                    test_case.verifyEqual(min(after(after > 0)), 9, 'AbsTol', 2, ...
+                        sprintf('%s: a group starts 9 right of the rule at %g', label, box(1)));
                 end
             end
             switch_mode(fig, 'Explore');
@@ -461,28 +465,28 @@ classdef test_mandelbrot < mandelbrot_test_case
         end
 
         function movie_boxes_are_labelled_and_explained(test_case)
-            % In Movie mode the movie-time box sits just right of Make Movie, on its
-            % line, with its caption 'Seconds' on it, left-aligned (the 's' label and the
-            % 'Seconds:' label before it are gone); and each box, Make Movie, the
+            % In Movie mode the movie-time box's caption 'Seconds' sits just right of
+            % Make Movie, on its line, and the box right of it (the caption above it, the
+            % 's' label and the 'Seconds:' label before them are gone); and each box, Make Movie, the
             % colour-levels box, every menu and the icon buttons have a
             % tooltip saying what they set or do (B2.34); Make Movie's gives the movie's
             % range in movie mode, and the colour-mode menu's says what each entry is.
             fig = start_gui(test_case);
             switch_mode(fig, 'Movie');
             drawnow
-            labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
-            test_case.verifyEmpty(labelled('Seconds:'), 'no "Seconds:" label');
-            test_case.verifyEmpty(labelled('s'), 'no "s" label');
-            label = labelled('Seconds');
+            test_case.verifyEmpty(caption_named(fig, 'Seconds:'), 'no "Seconds:" label');
+            test_case.verifyEmpty(caption_named(fig, 's'), 'no "s" label');
+            test_case.verifyEmpty(findall(fig, 'Type', 'uicontrol', 'Style', 'text'), ...
+                'no text uicontrol');
+            label = caption_named(fig, 'Seconds');
             test_case.assertSize(label, [1, 1], 'one "Seconds" caption');
             box = find_control(fig, 'set_movie_time');
             test_case.verifyEqual(char(label.Visible), 'on', '"Seconds" shown');
-            test_case.verifyEqual(label.Position(1:2), box.Position(1:2) + ...
-                [0, box.Position(4)], '"Seconds" on its box, left-aligned');
+            verify_caption_left_of(test_case, label, box, '"Seconds"');
             button = getpixelposition(find_control(fig, 'make_movie_callback').Parent);
-            beside = box.Position(1) - (button(1) + button(3));
-            test_case.verifyGreaterThanOrEqual(beside, 0, 'the box right of Make Movie');
-            test_case.verifyLessThanOrEqual(beside, 8, 'the box just right of Make Movie');
+            beside = label.Position(1) - (button(1) + button(3));
+            test_case.verifyGreaterThanOrEqual(beside, 0, 'the caption right of Make Movie');
+            test_case.verifyLessThanOrEqual(beside, 8, 'the caption just right of Make Movie');
             test_case.verifyEqual(button(2) + button(4) / 2, ...
                 box.Position(2) + box.Position(4) / 2, 'Make Movie on the box''s line');
             % what each tooltip must mention
@@ -555,11 +559,11 @@ classdef test_mandelbrot < mandelbrot_test_case
             % A window on a second monitor is fitted to that monitor's work area and
             % stays on it when a resolution entry is chosen (B3.10). SCREEN_MONITORS is a
             % temporary one first on the path that gives the real primary, with a
-            % 48-pixel taskbar, and a 1280x640 monitor with none to its right, wider than
-            % the control row; the window is moved onto that one.
+            % 48-pixel taskbar, and a 1280x620 monitor with none to its right, wider than
+            % the dock; the window is moved onto that one.
             primary = get(groot, 'MonitorPositions');
             primary = primary(1, :);
-            second = [primary(1) + primary(3), primary(2), 1280, 640];
+            second = [primary(1) + primary(3), primary(2), 1280, 620];
             shadow = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             file = fopen(fullfile(shadow.Folder, 'screen_monitors.m'), 'w');
             fprintf(file, ['function [monitors, work_areas] = screen_monitors()\n', ...
@@ -570,9 +574,9 @@ classdef test_mandelbrot < mandelbrot_test_case
             [fig, state] = start_gui(test_case);
             menu = find_control(fig, 'set_resolution');
             fig.Units = 'pixels';
-            % the window's top-left corner, on it, high enough for 858x480 with its row on
-            % two lines, 592 pixels and borders
-            corner = second(1:2) + [50, 605];
+            % the window's top-left corner, on it, high enough for 858x480 and its
+            % borders, and low enough for its title bar
+            corner = second(1:2) + [50, 580];
             fig.Position(1:2) = [corner(1), corner(2) - fig.Position(4)];
             fig.Units = 'normalized';
             % {entry, warning}: 858x480 fits the second monitor, below the corner; 1100x600
@@ -953,10 +957,9 @@ classdef test_mandelbrot < mandelbrot_test_case
             fig = start_gui(test_case);
             controls = findall(fig, 'Type', 'uicontrol');
             at_launch = control_states(controls, false(size(controls)));
-            labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
-            movie_only = [labelled('Seconds'), find_control(fig, 'make_movie_callback'), ...
-                find_control(fig, 'set_movie_time')];
-            explore_only = [labelled(['Zoom ', char(215)]), find_control(fig, ...
+            movie_only = [caption_named(fig, 'Seconds'), ...
+                find_control(fig, 'make_movie_callback'), find_control(fig, 'set_movie_time')];
+            explore_only = [caption_named(fig, ['Zoom ', char(215)]), find_control(fig, ...
                 'set_zoom_factor')];
             test_case.assertSize(movie_only, [1, 3], 'the three movie-only controls');
             test_case.assertSize(explore_only, [1, 2], 'the zoom menu and its caption');
@@ -1120,29 +1123,42 @@ classdef test_mandelbrot < mandelbrot_test_case
 
         function labels_name_their_settings_without_set(test_case)
             % Each caption names what its control sets, without a 'Set ' in front of it,
-            % in both modes: 'Colourmap', 'Colours', 'Levels' and 'Resolution', and
-            % 'Zoom x' in explore mode or 'Seconds' in movie mode.
+            % left of its control, level with its middle, in both modes: 'Colours' on the
+            % colourmap menu, 'Levels' and 'Resolution', and 'Zoom x' in explore mode or
+            % 'Seconds' in movie mode; the colour-mode menu has none of its own, and
+            % there is no 'Colourmap' caption.
             fig = start_gui(test_case);
-            texts = findall(fig, 'Type', 'uicontrol', 'Style', 'text');
+            texts = findall(fig, 'Type', 'text', 'Tag', 'row_caption');
+            test_case.verifyNumElements(texts, 5, 'five captions');
             for text = cellstr(get(texts, 'String'))'
                 test_case.verifyFalse(startsWith(text{1}, 'Set'), ...
                     sprintf('the label "%s" starts with "Set"', text{1}));
             end
+            test_case.verifyEmpty(caption_named(fig, 'Colourmap'), 'no "Colourmap"');
             % {mode, the label shown in that mode only, the one hidden}
             zoom_caption = ['Zoom ', char(215)];
             shown = {'Explore', zoom_caption, 'Seconds'; 'Movie', 'Seconds', zoom_caption};
+            named = {'Colours', 'set_color_map'; 'Levels', 'enter_color_levels'; ...
+                'Resolution', 'set_resolution'; zoom_caption, 'set_zoom_factor'; ...
+                'Seconds', 'set_movie_time'};
+            mode_menu = find_control(fig, 'set_color_mode');
             for row = shown'
                 [app_mode, mode_label, hidden] = row{:};
                 switch_mode(fig, app_mode);
                 drawnow
-                for text = {'Colourmap', 'Colours', 'Levels', 'Resolution', mode_label}
-                    label = findall(fig, 'Type', 'uicontrol', 'Style', 'text', ...
-                        'String', text{1});
+                for text = {'Colours', 'Levels', 'Resolution', mode_label}
+                    label = caption_named(fig, text{1});
                     test_case.assertSize(label, [1, 1], sprintf('one "%s" label', text{1}));
                     test_case.verifyEqual(char(label.Visible), 'on', ...
                         sprintf('%s: "%s" shown', app_mode, text{1}));
+                    control = find_control(fig, named{strcmp(named(:, 1), text{1}), 2});
+                    verify_caption_left_of(test_case, label, control, ...
+                        sprintf('%s: "%s"', app_mode, text{1}));
+                    test_case.verifyNotEqual(label.Position(1) + label.UserData + 5, ...
+                        mode_menu.Position(1), ...
+                        sprintf('%s: "%s" is not the colour-mode menu''s', app_mode, text{1}));
                 end
-                label = findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', hidden);
+                label = caption_named(fig, hidden);
                 test_case.verifyEqual(char(label.Visible), 'off', ...
                     sprintf('%s: "%s" hidden', app_mode, hidden));
             end
@@ -1428,7 +1444,7 @@ classdef test_mandelbrot < mandelbrot_test_case
 
         function window_is_sized_by_the_menu(test_case)
             % The resolution menu resizes the window, drawn on screen, and lays it out:
-            % the figure is the frame above the control row, and stays resizable by hand,
+            % the figure is the frame, the dock over it, and stays resizable by hand,
             % which no longer needs Resize 'off' (B2.37), and the resize settles with no
             % second redraw. Every launch checks Resize in start_gui; this the menu.
             fig = start_gui(test_case);
@@ -1449,11 +1465,12 @@ classdef test_mandelbrot < mandelbrot_test_case
                 test_case.verifyEqual(state_resolution(fig), before, ...
                     [label, ': the menu''s own resize is not taken for one by hand']);
                 state = window_state(fig);
-                row = control_row(fig);
+                dock = dock_box(fig);
                 window = getpixelposition(fig);
-                test_case.verifyEqual(window(3:4), [max(state.resolution(1), row(1)), ...
-                    state.resolution(2) + row(2)], 'AbsTol', 1e-6, ...
-                    [label, ': the menu resized the window to the frame and the row']);
+                verify_dock_below(test_case, window(4) - state.resolution(2), dock(4), ...
+                    state.resolution(2), label);
+                test_case.verifyEqual(window(3), state.resolution(1), 'AbsTol', 1e-6, ...
+                    [label, ': as wide as the frame']);
                 verify_frame_fits_figure(test_case, fig, label, warning_id);
             end
         end
@@ -1653,8 +1670,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             test_case.verifyEqual(menu.String, {'2'; '4'; '10'; '100'}, 'the entries');
             test_case.verifyEqual(menu.String{menu.Value}, '10', '10 selected at launch');
             test_case.verifyNotEmpty(menu.TooltipString, 'a tooltip');
-            label = findall(fig, 'Type', 'uicontrol', 'Style', 'text', ...
-                'String', ['Zoom ', char(215)]);
+            label = caption_named(fig, ['Zoom ', char(215)]);
             test_case.verifySize(label, [1, 1], 'one ''Zoom x'' caption');
             move_pointer(fig, [0.4, 0.5]);
             images = findall(fig, 'Type', 'image');
@@ -1697,14 +1713,14 @@ classdef test_mandelbrot < mandelbrot_test_case
         end
 
         function home_button_goes_back_to_the_whole_set(test_case)
-            % A button with a house icon, tooltip 'Whole set', at the left end of the row,
-            % 6 pixels in, goes back to the default launch view, the centre a double, from
+            % A button with a house icon, tooltip 'Whole set', at the left end of the dock,
+            % 8 pixels in, goes back to the default launch view, the centre a double, from
             % a deep view whose centre is text and from a clicked one, and redraws; a
             % compute that fails leaves the window as it was (B2.39). Its icon is the
             % light grey of the other icons, the camera's, in both modes. In movie mode
             % it works too: it releases Zoom Movie, every control as releasing it leaves
             % them, and goes to the whole set in explore mode, clicks zooming again.
-            [fig, state] = start_gui(test_case, 'resolution', [120, 80], 'width', 1e-20, ...
+            [fig, state] = start_gui(test_case, 'resolution', [400, 240], 'width', 1e-20, ...
                 'center', deep_center());
             test_case.assertClass(state.center, 'string', 'a deep launch keeps its text');
             home = find_control(fig, 'go_home');
@@ -1712,7 +1728,9 @@ classdef test_mandelbrot < mandelbrot_test_case
             test_case.verifySize(home.CData, [24, 24, 3], 'a 24-pixel RGB icon');
             test_case.verifyEqual(char(home.TooltipString), 'Whole set', 'its tooltip');
             seen = getpixelposition(home.Parent);  % its holder, the button as seen
-            test_case.verifyEqual(seen(1), 7, 'at the left end of the row, 6 pixels in');
+            dock = dock_box(fig);
+            test_case.verifyEqual(seen(1), dock(1) + 8, 'AbsTol', 1e-6, ...
+                'at the left end of the dock, 8 pixels in');
             others = findall(fig, 'Type', 'uicontrol', 'Visible', 'on');
             others = others(arrayfun(@(h) h.Parent == fig && h.Position(2) < seen(2) + ...
                 seen(4) && h.Position(2) + h.Position(4) > seen(2), others));
@@ -1738,8 +1756,8 @@ classdef test_mandelbrot < mandelbrot_test_case
             verify_drawn_frame(test_case, fig, 'home from a clicked view');
 
             theme = panel_theme();
-            test_case.verifyEqual(icon, button_icon('home', theme.icon, theme.panel), ...
-                'its icon in the other icons'' light grey on the panel');
+            test_case.verifyEqual(icon, button_icon('home', theme.icon, theme.field), ...
+                'its icon in the other icons'' light grey on its tile');
             camera = find_control(fig, 'save_screenshot');
             test_case.verifyEqual(max(icon, [], 'all'), max(camera.CData, [], 'all'), ...
                 'as bright as the camera icon');
@@ -1817,15 +1835,15 @@ classdef test_mandelbrot < mandelbrot_test_case
         end
 
         function row_fits_the_frame_with_no_black_bars(test_case)
-            % The window is exactly as wide as the frame it shows, with no black beside
-            % it, in both modes: at 1100x600, the default, 1280x720 and 1920x1080 (shown
-            % scaled down where the screen cannot hold it, the window then as wide as the
-            % frame shown) the row is one line, 50 pixels tall, and so it is at 858x480
-            % since the position boxes went; at 480x360 and 352x240 one line cannot hold
-            % it, and it wraps onto more. Every control
-            % lies on the figure, none overlaps another or the frame, and the scale bar
-            % shows its distance (VERIFY_ROW_LAYOUT).
-            [fig, state] = start_gui(test_case);
+            % The window is exactly the frame it shows, with no black beside or below it,
+            % in both modes, the dock floating over its bottom: at 1100x600, the default,
+            % 1280x720 and 1920x1080 (shown scaled down where the screen cannot hold it,
+            % the window then the frame shown) the dock is one line, 36 pixels tall; at
+            % 480x360 and 352x240 one line cannot hold it, and it wraps onto more, at
+            % 352x240 so many that it goes below the frame (DOCK_BELOW). Every
+            % control lies on the dock, none overlaps another, and the scale bar shows
+            % its distance (VERIFY_ROW_LAYOUT).
+            fig = start_gui(test_case);
             window = getpixelposition(fig);
             test_case.verifyEqual(window(3), 1100, 'AbsTol', 1e-6, ...
                 'launch: the window is 1100 wide, the frame''s width');
@@ -1843,14 +1861,16 @@ classdef test_mandelbrot < mandelbrot_test_case
                         [label, ': the window is the frame''s width, no black bars']);
                     test_case.verifyEqual(shown(1), 1, 'AbsTol', 1e-6, ...
                         [label, ': the frame at the window''s left edge']);
-                    row = control_row(fig);
-                    if state.resolution(1) >= 858
-                        test_case.verifyEqual(row(2), 50, [label, ': one line']);
-                    else
-                        test_case.verifyGreaterThan(row(2), 50, [label, ': wrapped']);
+                    dock = dock_box(fig);
+                    if shown(3) >= 1100
+                        test_case.verifyEqual(dock(4), 36, [label, ': one line']);
+                    elseif shown(3) <= 480
+                        test_case.verifyGreaterThan(dock(4), 36, [label, ': wrapped']);
                     end
-                    test_case.verifyEqual(window(4), shown(4) + row(2), 'AbsTol', 1e-6, ...
-                        [label, ': the frame directly above the row']);
+                    test_case.verifyLessThan(dock(3), window(3), ...
+                        [label, ': the dock narrower than the window']);
+                    verify_dock_below(test_case, window(4) - shown(4), dock(4), shown(4), ...
+                        label);
                     verify_row_layout(test_case, fig, label);
                 end
             end
@@ -1859,23 +1879,25 @@ classdef test_mandelbrot < mandelbrot_test_case
         end
 
         function movie_controls_sit_next_to_the_movie_button(test_case)
-            % Pressed, the Zoom Movie button shows Make Movie, then the movie-time box and
-            % its 'Seconds' caption, just right of it, on its line, at the default
-            % 1100x600 and on a narrow frame, 480x360, whose row wraps, and hides the zoom
-            % menu; released, every control, holder, rule and the scale bar are back
-            % where they were before.
+            % Pressed, the Zoom Movie button shows Make Movie, then the movie-time box's
+            % 'Seconds' caption and the box, just right of it, on its line, at the default
+            % 1100x600 and on a narrow frame, 480x360, whose dock wraps, and hides the zoom
+            % menu; released, every control, holder, rule, caption, the scale bar and the
+            % dock are back where they were before.
             [fig, state] = start_gui(test_case);
+            dock_axes = findall(fig, 'Tag', 'dock_axes');
             graphics = [findall(fig, 'Type', 'uicontrol'); ...
-                findall(fig, 'Type', 'uipanel'); state.scale_bar];
+                findall(fig, 'Type', 'uipanel'); state.scale_bar; dock_axes];
+            captions = findall(fig, 'Type', 'text', 'Tag', 'row_caption');
             where = @() [arrayfun(@(h) getpixelposition(h, true), graphics, ...
-                'UniformOutput', false), get(graphics, 'Visible')];
+                'UniformOutput', false), get(graphics, 'Visible'); ...
+                get(captions, 'Position'), get(captions, 'Visible')];
             toggle = find_control(fig, 'set_app_mode');
             zoom_menu = find_control(fig, 'set_zoom_factor');
             make_movie = find_control(fig, 'make_movie_callback');
-            movie_controls = [make_movie.Parent, ...
-                findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', 'Seconds'), ...
-                find_control(fig, 'set_movie_time')];
-            test_case.assertSize(movie_controls, [1, 3], 'the three movie controls');
+            seconds = caption_named(fig, 'Seconds');
+            movie_controls = [make_movie.Parent, find_control(fig, 'set_movie_time')];
+            test_case.assertSize(seconds, [1, 1], 'the "Seconds" caption');
             menu = find_control(fig, 'set_resolution');
             for entry = {'1100x600', '480x360'}
                 menu.Value = find(strcmp(menu.String, entry{1}));
@@ -1886,18 +1908,18 @@ classdef test_mandelbrot < mandelbrot_test_case
                     switch_mode(fig, 'Movie');
                     drawnow
                     seen = getpixelposition(toggle.Parent);  % the button as seen
-                    boxes = cell2mat(arrayfun(@(h) getpixelposition(h, true), ...
-                        movie_controls', 'UniformOutput', false));
+                    boxes = [cell2mat(arrayfun(@(h) getpixelposition(h, true), ...
+                        movie_controls', 'UniformOutput', false)); seconds.Extent];
                     beside = min(boxes(:, 1)) - (seen(1) + seen(3));
                     test_case.verifyGreaterThanOrEqual(beside, 0, ...
                         [label, ': right of the button']);
                     test_case.verifyLessThanOrEqual(beside, 8, [label, ': just right of it']);
                     test_case.verifyEqual(boxes(1, 1), min(boxes(:, 1)), ...
                         [label, ': Make Movie first']);
-                    test_case.verifyGreaterThanOrEqual(min(boxes(:, 2)), seen(2), ...
+                    test_case.verifyGreaterThanOrEqual(min(boxes(:, 2)), seen(2) - 6, ...
                         [label, ': on its line']);
-                    test_case.verifyLessThan(max(boxes(:, 2) + boxes(:, 4)), seen(2) + 50, ...
-                        [label, ': on its line']);
+                    test_case.verifyLessThanOrEqual(max(boxes(:, 2) + boxes(:, 4)), ...
+                        seen(2) + 30, [label, ': on its line']);
                     test_case.verifyEqual(char(zoom_menu.Visible), 'off', ...
                         [label, ': the zoom menu hidden']);
                     verify_row_layout(test_case, fig, label);
@@ -1913,8 +1935,8 @@ classdef test_mandelbrot < mandelbrot_test_case
         end
 
         function window_resized_by_hand_takes_the_new_size(test_case)
-            % Dragged to an inside of 1300 by 750 pixels, the frame becomes 1300x700,
-            % the row one 50-pixel line below it, at the same centre and width, drawn and
+            % Dragged to an inside of 1300 by 750 pixels, the frame becomes 1300x750,
+            % the dock one 36-pixel line over its bottom, at the same centre and width, drawn and
             % laid out with its scale bar, and the menu shows a custom entry, 1300x700;
             % another size replaces that entry; a preset's size selects the preset; a
             % tiny window gives the smallest frame, 320x180, and the window grows back
@@ -1935,17 +1957,22 @@ classdef test_mandelbrot < mandelbrot_test_case
                 resize_by_hand(fig, inside{1});
                 label = sprintf('resized to %dx%d', inside{1});
                 window = getpixelposition(fig);
-                row = control_row(fig);
                 if inside{1}(1) >= 320
-                    test_case.verifyEqual(state.resolution, [inside{1}(1), ...
-                        inside{1}(2) - row(2)], [label, ': the frame takes the window']);
+                    test_case.verifyEqual(state.resolution, inside{1}, ...
+                        [label, ': the frame takes the window']);
                     test_case.verifyEqual(window(3:4), inside{1}, 'AbsTol', 1e-6, ...
                         [label, ': the window kept its size']);
+                    dock = dock_box(fig);
+                    if inside{1}(1) >= 1100
+                        test_case.verifyEqual(dock(4), 36, [label, ': one line']);
+                    end
                 else
                     test_case.verifyEqual(state.resolution, [320, 180], ...
                         [label, ': the smallest frame']);
-                    test_case.verifyEqual(window(3:4), [320, 180 + row(2)], 'AbsTol', ...
-                        1e-6, [label, ': the window holds it']);
+                    dock = dock_box(fig);
+                    test_case.verifyEqual(window(3), 320, 'AbsTol', 1e-6, ...
+                        [label, ': the window holds it']);
+                    verify_dock_below(test_case, window(4) - 180, dock(4), 180, label);
                 end
                 test_case.verifyEqual(state.center, view_center, [label, ': centre kept']);
                 test_case.verifyEqual(state.width, view_width, [label, ': width kept']);
@@ -1968,8 +1995,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             switch_mode(fig, 'Movie');
             drawnow
             resize_by_hand(fig, [901, 557]);
-            row = control_row(fig);
-            test_case.verifyEqual(state.resolution, [901, 557 - row(2)], 'movie mode');
+            test_case.verifyEqual(state.resolution, [901, 557], 'movie mode');
             verify_drawn_frame(test_case, fig, 'movie mode');
             verify_row_layout(test_case, fig, 'resized in movie mode');
             fire_capturing_output(test_case, fig, find_control(fig, 'save_screenshot'), '');
@@ -2001,8 +2027,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             fig.Units = units;
             test_case.verifyEqual(state.resolution, before, 'nothing computed mid-drag');
             await_resize(fig);
-            row = control_row(fig);
-            test_case.verifyEqual(state.resolution, [700, 500 - row(2)], 'the last size');
+            test_case.verifyEqual(state.resolution, [700, 500], 'the last size');
             test_case.verifyEqual(getappdata(groot, 'generate_frame_calls'), 1, ...
                 'computed once');
             verify_scale_bar(test_case, fig, 'after the drag');
@@ -2019,8 +2044,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             view_center = state.center;
             test_case.assertClass(view_center, 'string', 'a deep centre, as text');
             resize_by_hand(fig, [517, 431]);
-            row = control_row(fig);
-            test_case.verifyEqual(state.resolution, [517, 431 - row(2)], 'the odd size');
+            test_case.verifyEqual(state.resolution, [517, 431], 'the odd size');
             test_case.verifyEqual(state.center, view_center, 'every digit kept');
             test_case.verifyEqual(state.width, 1e-20, 'the width kept');
             verify_drawn_frame(test_case, fig, 'deep, resized');
@@ -2226,7 +2250,7 @@ classdef test_mandelbrot < mandelbrot_test_case
         function scroll_wheel_does_nothing_in_movie_mode_or_off_the_frame(test_case)
             % In movie mode, where a click does not zoom either, a notch does nothing,
             % and so does one turned in explore mode just before a switch to movie mode;
-            % a notch over the control row, off the frame, does nothing either.
+            % a notch over the dock, which floats over the frame, does nothing either.
             [fig, state] = start_gui(test_case);
             count_generate_frame(test_case);
             view = {state.center, state.width};
@@ -2244,13 +2268,50 @@ classdef test_mandelbrot < mandelbrot_test_case
             switch_mode(fig, 'Explore');
             drawnow
             window = getpixelposition(fig);
-            fig.CurrentPoint = [600, 4] ./ window(3:4);  % on the control row
+            dock = dock_box(fig);
+            fig.CurrentPoint = (dock(1:2) + dock(3:4) / 2) ./ window(3:4);  % on the dock
             turn_wheel(fig, [], 1);
             await_scroll(fig);
-            test_case.verifyEqual({state.center, state.width}, view, 'off the frame');
+            test_case.verifyEqual({state.center, state.width}, view, 'over the dock');
             test_case.verifyEqual(getappdata(groot, 'generate_frame_calls'), 0, ...
                 'nothing computed');
             check_click_zooms(test_case, fig, 'after the notches that did nothing');
+        end
+
+        function click_on_the_dock_does_not_zoom(test_case)
+            % The dock floats over the frame's bottom, centred, narrower than the window
+            % at 1100x600, on its bottom edge, a translucent plate (DOCK_BOX); a left or
+            % right click on the plate, between its controls, is not a click on the
+            % frame: nothing is computed and the view stays (POINT_OVER_DOCK), while a
+            % click just above the dock zooms as ever.
+            [fig, state] = start_gui(test_case);
+            window = getpixelposition(fig);
+            dock = dock_box(fig);
+            test_case.verifyLessThan(dock(3), window(3) - 100, 'narrower than the window');
+            test_case.verifyEqual(dock(4), 36, 'one line, 36 pixels tall');
+            count_generate_frame(test_case);
+            view = {state.center, state.width};
+            % the plate's right end, between the scale bar and the dock's edge, and its
+            % middle, under whatever control is there
+            for point = [dock(1) + dock(3) - 3, dock(2) + dock(4) / 2; ...
+                    dock(1) + dock(3) / 2, dock(2) + 2]'
+                for click = {'normal', 'alt'}
+                    fig.CurrentPoint = point' ./ window(3:4);
+                    fig.SelectionType = click{1};
+                    callback = fig.WindowButtonDownFcn;
+                    callback(fig, []);
+                    test_case.verifyEqual({state.center, state.width}, view, ...
+                        sprintf('a %s click at [%g %g] on the dock', click{1}, point));
+                end
+            end
+            test_case.verifyEqual(getappdata(groot, 'generate_frame_calls'), 0, ...
+                'nothing computed');
+            fig.CurrentPoint = (dock(1:2) + [dock(3) / 2, dock(4) + 2]) ./ window(3:4);
+            fig.SelectionType = 'normal';
+            callback = fig.WindowButtonDownFcn;
+            callback(fig, []);
+            test_case.verifyEqual(state.width, view{2} / 10, 'RelTol', 4 * eps, ...
+                'a click just above the dock zooms');
         end
 
         function failed_scroll_leaves_the_window_as_it_was(test_case)
@@ -2282,7 +2343,7 @@ classdef test_mandelbrot < mandelbrot_test_case
         function full_screen_button_fills_the_screen_and_goes_back(test_case)
             % The full-screen button, in the button group at the left, just right of
             % home and just left of the screenshot button, puts the window in full
-            % screen: the frame takes the screen's width, and its height less the row's,
+            % screen: the frame takes the whole screen, the dock over its bottom,
             % at the same centre and width, drawn and laid out with its scale bar, the
             % menu showing the size, and the icon turns to arrows pointing in; a
             % screenshot is then that size. Escape in an edit box only abandons the
@@ -2309,7 +2370,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             test_case.verifyGreaterThanOrEqual(beside, 0, 'left of the screenshot button');
             test_case.verifyLessThanOrEqual(beside, 8, 'just left of it');
             test_case.verifyEqual(button.CData, button_icon('full_screen', theme.icon, ...
-                theme.panel), 'the icon at launch: arrows pointing out');
+                theme.field), 'the icon at launch: arrows pointing out');
             test_case.verifySubstring(char(button.TooltipString), 'Full screen');
             windowed = {state.resolution, getpixelposition(fig), button.CData};
             view = {state.center, state.width};
@@ -2326,13 +2387,12 @@ classdef test_mandelbrot < mandelbrot_test_case
                 monitors = get(groot, 'MonitorPositions');
                 test_case.verifyTrue(ismember(window(3:4), monitors(:, 3:4), 'rows'), ...
                     [label, ': the window is a whole screen']);
-                row = control_row(fig);
-                test_case.verifyEqual(state.resolution, [window(3), window(4) - row(2)], ...
-                    [label, ': the frame fills the screen above the row']);
+                test_case.verifyEqual(state.resolution, window(3:4), ...
+                    [label, ': the frame fills the screen']);
                 test_case.verifyEqual({state.center, state.width}, view, ...
                     [label, ': the view kept']);
                 test_case.verifyEqual(button.CData, button_icon('exit_full_screen', ...
-                    theme.icon, theme.panel), [label, ': arrows pointing in']);
+                    theme.icon, theme.field), [label, ': arrows pointing in']);
                 test_case.verifySubstring(char(button.TooltipString), 'Esc', label);
                 verify_drawn_frame(test_case, fig, label);
                 verify_frame_fits_figure(test_case, fig, label, '');
@@ -2423,8 +2483,9 @@ function [fig, state, launch_warning] = start_gui(test_case, varargin)
 %   EXPLORER_STATE it keeps as application data, and the identifier of the last warning
 %   the launch gave, '' if none. The launch's output is captured, not printed. The
 %   figure must be resizable by hand. Unless that warning is
-%   mandelbrot:frame_exceeds_screen, the frame must be laid out one pixel per pixel
-%   above the control row.
+%   mandelbrot:frame_exceeds_screen, the frame must be laid out one pixel per pixel,
+%   filling the window, the dock over its bottom, or, where the dock would cover more
+%   than a third of the frame's height, above the dock.
     old_figures = findall(groot, 'Type', 'figure');
     test_case.addTeardown(@close_new_figures, old_figures);
     % no hint, nor its timer, and no ffmpeg download, unless asked for
@@ -2449,16 +2510,22 @@ function [fig, state, launch_warning] = start_gui(test_case, varargin)
     if strcmp(launch_warning, 'mandelbrot:frame_exceeds_screen')
         return  % scaled down to fit: the caller checks the layout
     end
-    % the frame, one pixel per pixel, above the control row, centred across (B2.27)
+    % the frame, one pixel per pixel, filling the window, the dock over its bottom
+    % (B2.27); a figure wider than the frame only for a frame narrower than the dock
     position = getpixelposition(fig);
     shown = getpixelposition(fig.CurrentAxes);
-    row = control_row(fig);
-    test_case.verifyEqual(position(3:4), [max(state.resolution(1), row(1)), ...
-        state.resolution(2) + row(2)], 'AbsTol', 1e-6, ...
-        'the GUI figure size, pixels: the frame above the control row');
+    dock = dock_box(fig);
+    below = position(4) - state.resolution(2);
+    verify_dock_below(test_case, below, dock(4), state.resolution(2), 'launch');
+    test_case.verifyEqual(position(3), max(state.resolution(1), position(3)), ...
+        'AbsTol', 1e-6, 'the GUI figure width, pixels: the frame''s');
+    if position(3) > state.resolution(1)
+        test_case.verifyLessThan(position(3), 340, ...
+            'a figure wider than its frame only for a frame narrower than the dock''s items');
+    end
     test_case.verifyEqual(shown, [floor((position(3) - state.resolution(1)) / 2) + 1, ...
-        row(2) + 1, state.resolution], 'AbsTol', 1e-6, ...
-        'the axes, pixels: the frame above the control row');
+        below + 1, state.resolution], 'AbsTol', 1e-6, ...
+        'the axes, pixels: the frame filling the window, or above the dock');
 end
 
 function state = window_state(fig)
@@ -2479,6 +2546,24 @@ function view = window_view(test_case, fig)
         'cmap', state.cmap, 'depth_map', state.depth_map, ...
         'drawn', drawn_frame(test_case, fig), 'colormap', fig.Colormap, ...
         'zoom_rect', zoom_rect);
+end
+
+function verify_dock_below(test_case, below, dock_height, frame_height, label)
+% VERIFY_DOCK_BELOW  The window's height below the frame, below, must be 0, the dock
+%   floating over the frame and covering at most a third of it, or at least the dock's
+%   height, dock_height (the taller mode's, if the other's is taller), the dock below
+%   a frame it would cover more than a third of (MANDELBROT's DOCK_BELOW).
+    if abs(below) < 1e-6
+        test_case.verifyLessThanOrEqual(dock_height, frame_height / 3 + 1e-6, ...
+            [label, ': the dock over the frame covers at most a third of it']);
+    else
+        test_case.verifyGreaterThanOrEqual(below, dock_height - 1e-6, ...
+            [label, ': the dock below the frame']);
+        test_case.verifyGreaterThan(below, frame_height / 3, ...
+            [label, ': below, as it would cover more than a third of the frame']);
+        test_case.verifyEqual(abs(mod(below + 18, 36) - 18), 0, 'AbsTol', 1e-6, ...
+            [label, ': the band below, whole lines']);
+    end
 end
 
 function window = whole_window(test_case, fig)
@@ -2779,10 +2864,10 @@ function read_smaller_once_shown(fig)
 end
 
 function verify_frame_fits_figure(test_case, fig, label, warning_id)
-% VERIFY_FRAME_FITS_FIGURE  The axes must show the frame one pixel per pixel, above the
-%   control row and centred in the rest of the figure, or, if the callback warned that
-%   the screen cannot hold it, scaled down with its aspect ratio kept; and every
-%   control, flat button holder and rule must lie on the figure.
+% VERIFY_FRAME_FITS_FIGURE  The axes must show the frame one pixel per pixel, filling the
+%   figure's height and centred across it, the dock over its bottom, or, if the callback
+%   warned that the screen cannot hold it, scaled down with its aspect ratio kept; and
+%   every control, flat button holder and rule must lie on the figure, in the dock.
     state = window_state(fig);
     window = getpixelposition(fig);
     shown = getpixelposition(fig.CurrentAxes);
@@ -2795,12 +2880,14 @@ function verify_frame_fits_figure(test_case, fig, label, warning_id)
         test_case.verifyEqual(shown(3) / shown(4), state.resolution(1) / state.resolution(2), ...
             'RelTol', 2 / min(shown(3:4)), [label, ': aspect ratio kept']);
     end
-    % left and below, then right and above, in the figure less the control row (B2.27)
-    row = control_row(fig);
-    margins = [shown(1:2) - 1 - [0, row(2)]; window(3:4) - shown(1:2) - shown(3:4) + 1];
-    test_case.verifyGreaterThanOrEqual(margins, -1e-6, ...
-        [label, ': axes inside the figure, above the control row']);
-    test_case.verifyLessThanOrEqual(abs(diff(margins)), 1 + 1e-6, [label, ': axes centred']);
+    % left and below, then right and above, in the figure (B2.27)
+    dock = dock_box(fig);  % every control in the dock
+    margins = [shown(1:2) - 1; window(3:4) - shown(1:2) - shown(3:4) + 1];
+    test_case.verifyGreaterThanOrEqual(margins, -1e-6, [label, ': axes inside the figure']);
+    test_case.verifyLessThanOrEqual(abs(diff(margins(:, 1))), 1 + 1e-6, ...
+        [label, ': axes centred across']);
+    test_case.verifyEqual(margins(2, 2), 0, 'AbsTol', 1e-6, [label, ': the frame at the top']);
+    verify_dock_below(test_case, margins(1, 2), dock(4), shown(4), label);
     children = allchild(fig);
     controls = children(ismember(get(children, 'Type'), {'uicontrol', 'uipanel'}));
     for control = controls'
@@ -2811,43 +2898,68 @@ function verify_frame_fits_figure(test_case, fig, label, warning_id)
     end
 end
 
-function row = control_row(fig)
-% CONTROL_ROW  The control row's size, [width height] in pixels: the right edge of fig's
-%   controls, flat button holders and rules, hidden ones included, in figure pixels,
-%   with the 6-pixel right margin, and the bottom of its top rule, which runs along the
-%   row's top edge (MANDELBROT's lay_out_row); every one of them must lie below that
-%   rule, and the row must be whole lines of 50 pixels.
-    margin = 6;
-    children = allchild(fig);
-    controls = children(ismember(get(children, 'Type'), {'uicontrol', 'uipanel'}));
-    top_rule = findall(fig, 'Tag', 'panel_top_rule');
-    assert(isscalar(top_rule), 'one top rule');
-    rule = round(getpixelposition(top_rule));
-    row = [0, rule(2)];
-    for control = controls(controls ~= top_rule)'
-        box = round(getpixelposition(control));
-        row(1) = max(row(1), box(1) + box(3) - 1 + margin);
-        assert(box(2) + box(4) - 1 < rule(2), '%s above the top rule', ...
-            control_name(control));
+function dock = dock_box(fig)
+% DOCK_BOX  The dock's box, [left bottom width height] in figure pixels: its axes' box
+%   (MANDELBROT's lay_out_row), on the window's bottom edge, centred across it, whole
+%   lines of 36 pixels, its plate drawn to that box, translucent; every visible
+%   control, flat button holder, rule and caption of fig must lie inside it.
+    dock_axes = findall(fig, 'Tag', 'dock_axes');
+    assert(isscalar(dock_axes), 'one dock');
+    dock = getpixelposition(dock_axes);
+    window = getpixelposition(fig);
+    assert(abs(dock(2) - 1) < 1e-6, 'the dock, at %g, sits on the window''s bottom', dock(2));
+    assert(abs((window(3) - dock(3)) / 2 - (dock(1) - 1)) <= 1 + 1e-6, ...
+        'the dock is centred across the window');
+    assert(abs(mod(dock(4) + 18, 36) - 18) < 1e-6, ...
+        'the dock, %g pixels tall, is not whole lines', dock(4));
+    plate = findall(dock_axes, 'Tag', 'dock_plate');
+    assert(isscalar(plate) && plate.FaceAlpha > 0 && plate.FaceAlpha < 1, ...
+        'a translucent plate');
+    assert(abs(min(plate.XData) - dock(1)) < 1e-6 && ...
+        abs(max(plate.XData) - dock(1) - dock(3)) < 1e-6 && ...
+        abs(min(plate.YData) - dock(2)) < 1e-6 && ...
+        abs(max(plate.YData) - dock(2) - dock(4)) < 1e-6, 'the plate fills the dock');
+    for box = seen_items(fig)'
+        assert(box(1) >= dock(1) - 1e-6 && box(2) >= dock(2) - 1e-6 && ...
+            box(1) + box(3) <= dock(1) + dock(3) + 1e-6 && ...
+            box(2) + box(4) <= dock(2) + dock(4) + 1e-6, ...
+            'a control at [%g %g %g %g] lies outside the dock', box);
     end
-    assert(mod(row(2), 50) == 0, 'the row, %g pixels, is not whole lines', row(2));
+end
+
+function [boxes, names] = seen_items(fig)
+% SEEN_ITEMS  The boxes, [left bottom width height] in figure pixels, one row each, of
+%   what is seen on the dock: each visible uicontrol on the figure, each visible flat
+%   button holder and rule (uipanels), the scale bar's axes and each visible caption,
+%   from its Extent, in the dock's data units, figure pixels; and a name for each.
+    state = window_state(fig);
+    controls = findall(fig, 'Type', 'uicontrol', 'Visible', 'on');
+    controls = [controls(arrayfun(@(h) h.Parent == fig, controls)); ...
+        findall(fig, 'Type', 'uipanel', 'Visible', 'on'); state.scale_bar];
+    boxes = cell2mat(arrayfun(@(h) getpixelposition(h, true), controls, ...
+        'UniformOutput', false));
+    names = arrayfun(@control_name, controls, 'UniformOutput', false);
+    captions = findall(fig, 'Type', 'text', 'Tag', 'row_caption', 'Visible', 'on');
+    for caption = captions'
+        boxes(end + 1, :) = caption.Extent; %#ok<AGROW> a few
+        names{end + 1, 1} = sprintf('caption ''%s''', caption.String); %#ok<AGROW>
+    end
 end
 
 function verify_row_layout(test_case, fig, label)
-% VERIFY_ROW_LAYOUT  In fig as it is now, every visible label, caption, button and box
-%   must be at least as wide and as tall as its text's Extent, a checkbox with 16 pixels
-%   more across for its glyph, and every visible menu at least as wide as its widest
-%   entry's Extent with 19 pixels more for its arrow, whichever entry is selected
-%   (B2.32); no two visible controls may overlap, a flat button taken as its holder, the
-%   part of it seen (FLAT_BUTTON), nor the rules or the scale bar's axes overlap any of
-%   them; none of them may overlap the frame's axes (B2.27); and every one of them must
-%   lie on the figure. The scale bar must show its distance (VERIFY_SCALE_BAR).
+% VERIFY_ROW_LAYOUT  In fig as it is now, every visible label, button and box must be
+%   at least as wide and as tall as its text's Extent, a checkbox with 16 pixels more
+%   across for its glyph, and every visible menu at least as wide as its widest entry's
+%   Extent with 19 pixels more for its arrow, whichever entry is selected (B2.32); no
+%   two visible controls may overlap, a flat button taken as its holder, the part of it
+%   seen (FLAT_BUTTON), nor the rules, the scale bar's axes or the captions overlap any
+%   of them; and every one of them must lie on the dock (DOCK_BOX), floating over the
+%   frame's bottom (B2.27). The scale bar must show its distance (VERIFY_SCALE_BAR).
     glyph = 16;  % a checkbox's glyph and the gap beside it, pixels
     % a menu's arrow and the margins around its text, pixels: in R2024a, the narrowest
     % menu that draws an entry whole, not cut short with '...', is that entry's Extent
     % plus 19, for every entry tried, 18 to 100 pixels wide (B2.32)
     arrow = 19;
-    state = window_state(fig);
     texts = findall(fig, 'Type', 'uicontrol', 'Visible', 'on');
     test_case.assertNotEmpty(texts, [label, ': controls on screen']);
     for control = texts'
@@ -2862,28 +2974,19 @@ function verify_row_layout(test_case, fig, label)
         test_case.verifyLessThanOrEqual(needed, control.Position(3:4), sprintf( ...
             '%s: the %s is smaller than its text', label, control_name(control)));
     end
-    % what is seen on the panel: each control on the figure, each flat button's holder,
-    % each rule shown, and the scale bar
-    controls = [texts(arrayfun(@(h) h.Parent == fig, texts)); ...
-        findall(fig, 'Type', 'uipanel', 'Visible', 'on'); state.scale_bar];
-    boxes = cell2mat(arrayfun(@(h) getpixelposition(h, true), controls, ...
-        'UniformOutput', false));
-    names = arrayfun(@control_name, controls, 'UniformOutput', false);
-    for i = 1:numel(controls)
-        for j = i + 1:numel(controls)
-            test_case.verifyEqual(rectint(boxes(i, :), boxes(j, :)), 0, sprintf( ...
-                '%s: the %s overlaps the %s', label, names{i}, names{j}));
+    % what is seen on the dock: each control on the figure, each flat button's holder,
+    % each rule shown, the scale bar and each caption, none overlapping another, all on
+    % the dock (DOCK_BOX), and so on the figure
+    [boxes, names] = seen_items(fig);
+    for i = 1:size(boxes, 1)
+        for j = i + 1:size(boxes, 1)
+            test_case.verifyEqual(rectint(boxes(i, :), boxes(j, :)), 0, 'AbsTol', 1e-6, ...
+                sprintf('%s: the %s overlaps the %s', label, names{i}, names{j}));
         end
     end
-    frame = getpixelposition(fig.CurrentAxes);
+    dock = dock_box(fig);
     window = getpixelposition(fig);
-    for k = 1:numel(controls)
-        test_case.verifyEqual(rectint(boxes(k, :), frame), 0, 'AbsTol', 1e-6, sprintf( ...
-            '%s: the %s covers the frame', label, names{k}));
-        test_case.verifyTrue(all(boxes(k, 1:2) >= 1) && ...
-            all(boxes(k, 1:2) + boxes(k, 3:4) - 1 <= window(3:4) + 1e-6), ...
-            sprintf('%s: the %s lies on the figure', label, names{k}));
-    end
+    test_case.verifyLessThanOrEqual(dock(3), window(3) + 1e-6, [label, ': the dock on it']);
     verify_scale_bar(test_case, fig, label);
 end
 
@@ -2962,20 +3065,20 @@ function name = control_name(control)
 end
 
 function check_click_zooms(test_case, fig, label)
-% CHECK_CLICK_ZOOMS  A normal click 30% across and 40% down the frame must recentre on
-%   the complex point under it at the current resolution, divide the width by
-%   1 / zoom_rect_frac and draw the frame there.
+% CHECK_CLICK_ZOOMS  A normal click 30% across and 20% down the frame, clear of the dock
+%   over its bottom, must recentre on the complex point under it at the current
+%   resolution, divide the width by 1 / zoom_rect_frac and draw the frame there.
     state = window_state(fig);
     window = getpixelposition(fig);
     shown = getpixelposition(fig.CurrentAxes);
-    fig.CurrentPoint = (shown(1:2) - 1 + [0.3, 0.6] .* shown(3:4)) ./ window(3:4);
+    fig.CurrentPoint = (shown(1:2) - 1 + [0.3, 0.8] .* shown(3:4)) ./ window(3:4);
     fig.SelectionType = 'normal';
     pixel = fig.CurrentAxes.CurrentPoint(1, 1:2);
     % within a percent, or a pixel and a half on a small frame, where the figure's
     % normalized CurrentPoint can round a pixel off
-    test_case.verifyEqual(pixel ./ state.resolution, [0.3, 0.4], 'AbsTol', ...
+    test_case.verifyEqual(pixel ./ state.resolution, [0.3, 0.2], 'AbsTol', ...
         max(0.01, 1.5 ./ state.resolution), ...
-        [label, ': the click lands 30% across, 40% down the frame']);
+        [label, ': the click lands 30% across, 20% down the frame']);
     expected_center = complex_at_pixel(pixel, state.center, state.width, state.resolution);
     expected_width = state.zoom_rect_frac * state.width;
     callback = fig.WindowButtonDownFcn;
@@ -2992,6 +3095,23 @@ function control = find_control(fig, callback_name)
     control = controls(arrayfun(@(h) isa(h.Callback, 'function_handle') && ...
         endsWith(func2str(h.Callback), callback_name), controls));
     assert(isscalar(control), 'no single control calls %s', callback_name);
+end
+
+function caption = caption_named(fig, words)
+% CAPTION_NAMED  The dock's captions (ROW_CAPTION) whose text is words: text objects in
+%   the dock's axes, tagged row_caption.
+    caption = findall(fig, 'Type', 'text', 'Tag', 'row_caption', 'String', words);
+end
+
+function verify_caption_left_of(test_case, caption, control, label)
+% VERIFY_CAPTION_LEFT_OF  caption must sit left of control, 5 pixels from it, level
+%   with its middle, its text ending before the control begins.
+    test_case.verifyEqual(caption.Position(1) + caption.UserData + 5, control.Position(1), ...
+        'AbsTol', 1e-6, [label, ': 5 pixels left of its control']);
+    test_case.verifyEqual(caption.Position(2), control.Position(2) + ...
+        control.Position(4) / 2, 'AbsTol', 1e-6, [label, ': level with its middle']);
+    test_case.verifyLessThanOrEqual(caption.Extent(1) + caption.Extent(3), ...
+        control.Position(1), [label, ': its text clear of the control']);
 end
 
 function states = control_states(controls, skip_string)

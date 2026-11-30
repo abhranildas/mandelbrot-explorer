@@ -34,7 +34,8 @@ function explore_click(state)
 %   the width below 1e-290, the deepest GENERATE_FRAME computes, keeps the width and
 %   only recentres, with the warning explore_click:too_deep. Everything is read from
 %   and written to state, so a click in one window leaves every other window as it was
-%   (O2.2).
+%   (O2.2). A press over the window's dock of controls (POINT_OVER_DOCK) does nothing:
+%   the dock floats over the frame, but a click on it is not a click on the frame.
 %
 % Inputs
 %   state  the window's EXPLORER_STATE, a handle object:
@@ -58,12 +59,16 @@ function explore_click(state)
 %            computation_mode  read: 'cpu' or 'gpu'
 %            max_search_depth  read: hard cap on the search for the frame's shallowest
 %                              escape, step index, or empty for generate_frame's default
+%            dock              read: the dock's axes, or empty (POINT_OVER_DOCK)
 % Output
 %   none; the new frame is stored in state and drawn in its axes
 %
 % See also EXPLORER_STATE, EXPLORE_MOUSE_MOVE, GENERATE_FRAME, COMPLEX_AT_PIXEL,
-%          SHOW_FRAME, USE_PERTURBATION, CENTER_PARTS, FRAME_VALUES
+%          SHOW_FRAME, USE_PERTURBATION, CENTER_PARTS, FRAME_VALUES, POINT_OVER_DOCK
 
+    if point_over_dock(state)
+        return  % a click on the dock, not on the frame
+    end
     frame_axes = state.frame_axes;
     pixel_coords = get(frame_axes, 'CurrentPoint');
     pixel_coords = pixel_coords(1, [1, 2]);

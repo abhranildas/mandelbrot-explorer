@@ -49,8 +49,11 @@ classdef explorer_state < handle
 %                     only; in movie mode the deleted handle of the last one, or empty
 %   The window's graphics, set when it is built
 %   frame_axes        handle of the axes the frame is drawn in
-%   scale_bar         handle of the scale bar's axes in the control row, which
+%   scale_bar         handle of the scale bar's axes on the dock, which
 %                     SHOW_SCALE_BAR redraws on every draw, or empty (default) for none
+%   dock              handle of the dock's axes, the plate the controls float on over
+%                     the frame's bottom, whose box POINT_OVER_DOCK reads, so a click on
+%                     it does not zoom; empty (default) for none
 %   The movie, read by Make Movie, which zooms in on the view's centre
 %   movie_start_width the movie's first width, complex-plane units: the whole set, 5, or
 %                     the launch width if wider; its last is the view's width
@@ -81,6 +84,7 @@ classdef explorer_state < handle
         zoom_rect = []
         frame_axes
         scale_bar = []
+        dock = []
         movie_start_width = 5
         movie_seconds = []
         movie_file = ''
