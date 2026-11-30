@@ -14,7 +14,15 @@ An interactive Mandelbrot set explorer for MATLAB: click to explore, deep zoom, 
 
 <p>
 <img src="docs/images/zoom5.gif" alt="A fifth zoom movie made with the explorer" width="49%">
+<img src="docs/images/zoom6.gif" alt="A sixth zoom movie made with the explorer" width="49%">
 </p>
+
+## Authors
+
+- Abhranil Das (comments/questions/bugs/suggestions to [abhranil@abhranil.space](mailto:abhranil@abhranil.space))
+- Alicia Downard
+
+License: [MIT](LICENSE) © 2017 Abhranil Das and Alicia Downard
 
 ## Getting started
 
@@ -24,5 +32,3 @@ An interactive Mandelbrot set explorer for MATLAB: click to explore, deep zoom, 
 ![The explorer](docs/images/launch.png)
 
 ![Mini-Mandelbrots on the real axis](docs/images/minibrot.png)
-
-License: [MIT](LICENSE) © 2017 Abhranil Das and Alicia Downard
