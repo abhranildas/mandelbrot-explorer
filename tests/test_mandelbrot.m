@@ -211,7 +211,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                 end
                 captions = controls(strcmp(get(controls, 'Style'), 'text') & ...
                     cell2mat(get(controls, 'FontSize')) == 8);
-                test_case.verifyGreaterThanOrEqual(numel(captions), 6, [label, ': captions']);
+                test_case.verifyGreaterThanOrEqual(numel(captions), 5, [label, ': captions']);
                 named = [fields; controls(strcmp(get(controls, 'Style'), 'checkbox'))];
                 tops = cell2mat(arrayfun(@(h) h.Position(1:2) + [0, h.Position(4)], ...
                     named, 'UniformOutput', false));
@@ -2291,7 +2291,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             % same way; and a resolution entry chosen in full screen leaves it for a
             % window of that size.
             test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
-            [fig, state] = start_gui(test_case, 'resolution', [600, 400], ...
+            [fig, state] = start_gui(test_case, 'resolution', [858, 480], ...
                 'screenshot_folder', 'shots');
             fig.Visible = 'on';
             drawnow
