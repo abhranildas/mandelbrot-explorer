@@ -114,8 +114,7 @@ classdef test_explore_click < mandelbrot_test_case
                 fig.SelectionType = 'normal';
                 ax = findobj(fig, 'Type', 'axes');
                 pixel = ax.CurrentPoint(1, 1:2);
-                callback = fig.WindowButtonDownFcn;
-                callback(fig, []);
+                press_and_release(fig);
                 label = sprintf('click %d', k);
                 test_case.assertClass(state.center, 'string', label);
                 after = center_parts(state.center);
@@ -149,8 +148,7 @@ classdef test_explore_click < mandelbrot_test_case
             before = {state.center, state.width, state.depth_map, drawn_image(fig).CData};
             fig.CurrentPoint = [0.3, 0.6];
             fig.SelectionType = selection_type;
-            callback = fig.WindowButtonDownFcn;
-            verify_fails_in_generate_frame(test_case, @() callback(fig, []), ...
+            verify_fails_in_generate_frame(test_case, @() press_and_release(fig), ...
                 [selection_type, ' click']);
             test_case.verifyEqual({state.center, state.width, state.depth_map, ...
                 drawn_image(fig).CData}, before, ...
@@ -254,8 +252,7 @@ function check_click(test_case, fig, state, figure_point, selection_type, width_
     expected_width = state.width * width_factor;
     expected_center = complex_at_pixel(pixel, state.center, state.width, state.resolution);
 
-    callback = fig.WindowButtonDownFcn;
-    callback(fig, []);
+    press_and_release(fig);
 
     label = sprintf('%s click at pixel [%g %g]', selection_type, pixel);
     test_case.verifyEqual(state.width, expected_width, 'RelTol', 4 * eps, label);
@@ -291,6 +288,17 @@ function expected_center = click_at(fig, figure_point, selection_type, state)
     ax = findobj(fig, 'Type', 'axes');
     pixel = ax.CurrentPoint(1, 1:2);
     expected_center = complex_at_pixel(pixel, state.center, state.width, state.resolution);
-    callback = fig.WindowButtonDownFcn;
-    callback(fig, []);
+    press_and_release(fig);
+end
+
+function press_and_release(fig)
+% PRESS_AND_RELEASE  Press and let go of the mouse button at fig's CurrentPoint, without moving it.
+%   A left press on the frame zooms only when it is let go (EXPLORE_PRESS), so a click
+%   is the button-down callback and then, if the press installed one, the button-up.
+    press = fig.WindowButtonDownFcn;
+    press(fig, []);
+    release = fig.WindowButtonUpFcn;
+    if ~isempty(release)
+        release(fig, []);
+    end
 end
