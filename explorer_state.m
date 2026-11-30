@@ -16,7 +16,9 @@ classdef explorer_state < handle
 %
 %   Before O2.2 these were global variables shared by every window, and cmap_name,
 %   max_search_depth, the movie's zoom and movie_seconds were the figure's application
-%   data (B2.13).
+%   data (B2.13). The pointer's location, the position boxes that showed it, their
+%   readout_paused flags and the movie centre typed in them, x_center and y_center, went
+%   with the boxes: the movie zooms in on the view's centre.
 %
 % Properties
 %   The view
@@ -38,32 +40,18 @@ classdef explorer_state < handle
 %   zoom_rect_size    zoom rectangle size [width height], pixels, zoom_rect_frac *
 %                     resolution
 %   app_mode          'explore' (default) or 'movie'
-%   What the window shows, written by SHOW_FRAME and EXPLORE_MOUSE_MOVE
+%   What the window shows, written by SHOW_FRAME
 %   depth_map         the frame on screen: escape depths, log(depth + 1), continuous or
 %                     integer as colour_mode says (FRAME_VALUES), NaN for the interior;
 %                     empty before the first draw
 %   cmap              the colormap installed for the escapes, n-by-3 RGB
 %   zoom_rect         handle of the zoom rectangle, a rectangle object, explore mode
 %                     only; in movie mode the deleted handle of the last one, or empty
-%   location          complex-plane coordinate under the pointer, complex scalar, or
-%                     on a deep frame a 1-by-2 string of decimal text (COMPLEX_AT_PIXEL)
 %   The window's graphics, set when it is built
 %   frame_axes        handle of the axes the frame is drawn in
-%   show_x_center     handle of the box showing the real part of location, or empty
-%                     (default) for none
-%   show_y_center     handle of the box showing the imaginary part of location, or
-%                     empty (default) for none
-%   readout_paused    1-by-2 logical, [real imaginary]: true while that box is being
-%                     typed in, from its first key press until its entry is taken or
-%                     refused, so EXPLORE_MOUSE_MOVE leaves it alone; [false false]
-%                     (default)
 %   scale_bar         handle of the scale bar's axes in the control row, which
 %                     SHOW_SCALE_BAR redraws on every draw, or empty (default) for none
-%   The movie, read by Make Movie
-%   x_center          real part of the movie centre, complex-plane units, decimal text,
-%                     char, every digit typed
-%   y_center          imaginary part of the movie centre, complex-plane units, decimal
-%                     text, char
+%   The movie, read by Make Movie, which zooms in on the view's centre
 %   movie_start_width the movie's first width, complex-plane units: the whole set, 5, or
 %                     the launch width if wider; its last is the view's width
 %   movie_seconds     the movie's length, seconds, or empty (default) for automatic, 1 s
@@ -91,14 +79,8 @@ classdef explorer_state < handle
         depth_map = []
         cmap
         zoom_rect = []
-        location
         frame_axes
-        show_x_center = []
-        show_y_center = []
-        readout_paused = [false, false]
         scale_bar = []
-        x_center
-        y_center
         movie_start_width = 5
         movie_seconds = []
         movie_file = ''

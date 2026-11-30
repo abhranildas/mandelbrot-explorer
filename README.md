@@ -4,7 +4,7 @@
 
 An interactive Mandelbrot set explorer for MATLAB: click to zoom, down to 10⁻²⁹⁰ without pixelation, and make zoom movies.
 
-![A zoom movie from the whole set to 10⁻³⁰](docs/images/zoom.gif)
+![A zoom movie made with the explorer](docs/images/zoom.gif)
 
 ## Getting started
 

@@ -5,7 +5,8 @@ function theme = panel_theme()
 %   One place for the colours MANDELBROT draws its control panel in. Every text
 %   colour keeps a WCAG contrast of at least 4.5:1 with the background it is drawn on
 %   (B2.24): text on a field 11:1, a caption on the panel 5.6:1, white on the accent
-%   5:1. The grey of the max-depth box's automatic cap went with the box.
+%   5:1. The grey of the max-depth box's automatic cap went with the box, and the
+%   dimmed grey of the home button's icon in movie mode went when it became active there.
 %
 % Inputs
 %   none
@@ -17,7 +18,6 @@ function theme = panel_theme()
 %            caption    a caption above a control, and the '+ i' between the centre
 %                       boxes, muted grey
 %            icon       an icon on a released button, light grey
-%            dimmed     an icon on a button that does nothing in this mode
 %            accent     a pressed toggle button's background, and Make Movie's, blue
 %            rule       the thin lines between groups and along the panel's top edge
 %
@@ -29,7 +29,6 @@ function theme = panel_theme()
         'text', [0.90, 0.90, 0.92], ...
         'caption', [0.58, 0.58, 0.63], ...
         'icon', [0.88, 0.88, 0.90], ...
-        'dimmed', [0.36, 0.36, 0.40], ...
         'accent', [0.16, 0.42, 0.82], ...
         'rule', [0.24, 0.24, 0.27]);
 end

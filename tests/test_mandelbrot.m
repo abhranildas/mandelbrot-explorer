@@ -34,7 +34,7 @@ classdef test_mandelbrot < mandelbrot_test_case
 %   frames, and checks that Make Movie leaves the view alone, writes that one file, with
 %   its extension replaced by the profile's, .mp4, or .avi where no ffmpeg is found
 %   (MOVIE_PROFILE), prints that file's path, closes its waitbar, and that the movie is
-%   centred on the typed centre; one puts a temporary uiputfile first on the path, which
+%   centred on the view's centre; one puts a temporary uiputfile first on the path, which
 %   records what it was asked and answers as the test says, and checks that the dialog
 %   offers movie.mp4 (or .avi) in the current folder, that cancelling it writes nothing,
 %   and that a file chosen in it is written, its extension replaced; and one presses the
@@ -49,11 +49,12 @@ classdef test_mandelbrot < mandelbrot_test_case
 %   (B2.29, O2.2).
 %   Their parfor loops open a parallel pool if there is none, and the tests close that
 %   pool again. A fifth puts the stand-in WRITE_MOVIE first on the path and checks that
-%   the movie runs from the whole set, width 5, to the view, for the automatic length, 1
-%   s per decade, or a given one, and that a view with no zoom gives a warning and no
-%   movie. The frame widths themselves are tested by TEST_MOVIE_WIDTHS, its writing in
-%   blocks, with either profile, and its progress reports by TEST_WRITE_MOVIE, and its
-%   waitbar by TEST_MOVIE_WAITBAR. The GPU checkbox's tick is tested only where
+%   the movie runs from the whole set, width 5, to the view, for the automatic length, 1 s
+%   per decade, or a given one, of the view when Make Movie is pressed, and that a view
+%   with no zoom, the whole set, gives a note, no save dialog and no movie. The frame
+%   widths themselves are tested by TEST_MOVIE_WIDTHS, its writing in blocks, with either
+%   profile, and its progress reports by TEST_WRITE_MOVIE, and its waitbar by
+%   TEST_MOVIE_WAITBAR. The GPU checkbox's tick is tested only where
 %   canUseGPU() is true; its disabled state is tested everywhere, by putting a temporary
 %   canUseGPU that returns false first on the path. Whether the screen can hold a
 %   resolution menu entry's frame one pixel per pixel depends on the screen, so for each
@@ -74,14 +75,14 @@ classdef test_mandelbrot < mandelbrot_test_case
 %   panel must look as the header of MANDELBROT says: one font at a normal weight,
 %   dark flat fields with light text, grey captions above the controls, 24-pixel
 %   controls, and thin rules between the groups and along its top edge. The home button
-%   must go back to the whole set, from a deep text centre too, and be inactive, its
-%   icon dimmed, in movie mode; the zoom menu
-%   must set the zoom factor and the rectangle at once, with a launch fraction off its
-%   list added; a coordinate typed in a centre box in explore mode must recentre there,
-%   every digit kept at a deep view, a bad one be refused, and a key pressed pause the
-%   box's readout; and each of these must leave the window as it was when its compute
-%   fails (B2.39). With a usable GPU the GPU checkbox must name it (GPU_SHORT_NAME), a
-%   name too long for it cut short with an ellipsis. The window must be exactly as wide
+%   must go back to the whole set, from a deep text centre too, and be as bright as the
+%   other icons and work in movie mode too, leaving it first, the controls as releasing
+%   Zoom Movie leaves them; the zoom menu must set the zoom factor and the rectangle at
+%   once, with a launch fraction off its list added; and each of these must leave the
+%   window as it was when its compute fails (B2.39). There are no centre boxes, the
+%   position readout of explore mode or the movie centre of movie mode, in either mode.
+%   With a usable GPU the GPU checkbox must name it (GPU_SHORT_NAME), a name too long for
+%   it cut short with an ellipsis. The window must be exactly as wide
 %   as its frame, with no black bars, at every resolution entry in both modes, the row
 %   on one line, 50 pixels tall, from 1100x600 up in both modes and wrapping onto more
 %   below; pressed, Zoom Movie must show the movie controls just right of it on its
@@ -90,14 +91,14 @@ classdef test_mandelbrot < mandelbrot_test_case
 %   full-screen button, first in the output group, must put the shown window in full
 %   screen, the frame filling the screen above the row at the same view, laid out and
 %   drawn, the menu showing its size and a screenshot that size, its icon turned to
-%   corners pointing in; Escape on the frame or a control other than an edit box, or
+%   arrows pointing in; Escape on the frame or a control other than an edit box, or
 %   the button again, in either mode, must put the window and frame back as they
-%   were, while Escape in a centre box only abandons the typing; and a resolution
+%   were, while Escape in an edit box only abandons the typing; and a resolution
 %   entry chosen in full screen must leave it. The scroll wheel is turned by calling
 %   the figure's WindowScrollWheelFcn with a stand-in event (TURN_WHEEL), and the zoom
 %   awaited on the window's scroll timer (AWAIT_SCROLL): a notch down must zoom in by
 %   the zoom factor and one up out, each keeping the point under the pointer to a
-%   hundredth of a pixel, with the rectangle and readout at the pointer; a burst of
+%   hundredth of a pixel, with the rectangle at the pointer; a burst of
 %   notches must zoom once, by the factor to their number's power, one frame computed
 %   (COUNT_GENERATE_FRAME); a deep view must keep its centre as text, the point kept to
 %   every digit; the width must stop at 1e-290 and at the whole set's, a notch already
@@ -148,43 +149,32 @@ classdef test_mandelbrot < mandelbrot_test_case
             test_case.verifyEqual(state.colour_mode, 'layered', 'colour_mode kept');
         end
 
-        function movie_centre_defaults_to_view_and_refuses_bad_input(test_case)
-            % Movie mode starts from the view's centre; a bad entry is refused (B2.7)
-            [fig, state] = start_gui(test_case);
-            view_center = state.center;
-            switch_mode(fig, 'Movie');
-            % the parts as decimal text, which read back as the view's centre exactly
-            test_case.verifyEqual(str2double(state.x_center), real(view_center), ...
-                'x_center on entering Movie');
-            test_case.verifyEqual(str2double(state.y_center), imag(view_center), ...
-                'y_center on entering Movie');
-            test_case.verifyEqual(str2double(state.show_x_center.String), real(view_center), ...
-                'real-part box shows x_center in full');
-            test_case.verifyEqual(str2double(state.show_y_center.String), imag(view_center), ...
-                'imaginary-part box shows y_center in full');
-
-            for typed = {'abc', '', 'Inf', 'NaN', '1+2i'}
-                enter_text(test_case, state.show_x_center, typed{1}, ...
-                    'mandelbrot:invalid_center');
-                test_case.verifyEqual(str2double(state.x_center), real(view_center), ...
-                    sprintf('x_center kept after "%s"', typed{1}));
-                test_case.verifyEqual(str2double(state.show_x_center.String), ...
-                    real(view_center), sprintf('real-part box reverted after "%s"', typed{1}));
+        function no_centre_boxes_in_either_mode(test_case)
+            % The centre boxes are gone: explore mode's position readout, which also went
+            % where a coordinate typed in it said, and movie mode's movie centre, since
+            % the movie zooms in on the view's centre. The only edit boxes are the
+            % colour-levels box and, in movie mode, the movie-time box, and no caption
+            % says 'Position' or 'Center', nor any text '+ i'.
+            fig = start_gui(test_case);
+            for app_mode = {'Explore', 'Movie'}
+                switch_mode(fig, app_mode{1});
+                shown = findall(fig, 'Type', 'uicontrol', 'Visible', 'on');
+                boxes = shown(strcmp({shown.Style}, 'edit'));
+                expected = {'enter_color_levels'};
+                if strcmp(app_mode{1}, 'Movie')
+                    expected = {'enter_color_levels', 'set_movie_time'};
+                end
+                test_case.verifyEqual(sort(arrayfun(@(box) regexprep(func2str( ...
+                    box.Callback), '.*/', ''), boxes, 'UniformOutput', false))', ...
+                    sort(expected), [app_mode{1}, ': the edit boxes shown']);
+                all_controls = findall(fig, 'Type', 'uicontrol');
+                test_case.verifyEmpty(findobj(all_controls, 'String', 'Position'), ...
+                    [app_mode{1}, ': no Position caption']);
+                test_case.verifyEmpty(findobj(all_controls, 'String', 'Center'), ...
+                    [app_mode{1}, ': no Center caption']);
+                test_case.verifyEmpty(findobj(all_controls, 'String', '+ i'), ...
+                    [app_mode{1}, ': no + i']);
             end
-            enter_text(test_case, state.show_y_center, 'oops', 'mandelbrot:invalid_center');
-            test_case.verifyEqual(str2double(state.y_center), imag(view_center), ...
-                'y_center kept after "oops"');
-            test_case.verifyEqual(str2double(state.show_y_center.String), imag(view_center), ...
-                'imaginary-part box reverted after "oops"');
-
-            enter_text(test_case, state.show_x_center, '-0.75', '');
-            enter_text(test_case, state.show_y_center, '0.1', '');
-            test_case.verifyEqual(state.x_center, '-0.75', 'x_center after "-0.75"');
-            test_case.verifyEqual(state.y_center, '0.1', 'y_center after "0.1"');
-            % every digit typed is kept, past what a double holds
-            deep_part = '-0.743643887037158704752191506114774';
-            enter_text(test_case, state.show_x_center, ['  ', deep_part, ' '], '');
-            test_case.verifyEqual(state.x_center, deep_part, 'x_center keeps every digit');
         end
 
         function panel_is_dark_flat_and_in_one_font(test_case)
@@ -270,7 +260,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                 end
             end
             switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into text later, in Java; let that finish
+            drawnow  % let the switch of mode finish drawing
         end
 
         function colormap_menu_sets_escape_colours(test_case)
@@ -467,7 +457,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             test_case.verifyEmpty(state.movie_seconds, 'automatic again after ""');
             test_case.verifyEqual(box.String, '5', 'the box shows the automatic length');
             switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into text later, in Java; let that finish
+            drawnow  % let the switch of mode finish drawing
             test_case.verifyEqual(box.String, '', 'back to empty in explore mode');
         end
 
@@ -518,7 +508,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                 end
             end
             switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into text later, in Java; let that finish
+            drawnow  % let the switch of mode finish drawing
         end
 
         function resolution_menu_resizes_and_redraws(test_case)
@@ -666,9 +656,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                 'Movie: the same frame');
 
             switch_mode(fig, 'Explore');
-            % let the centre boxes finish turning back into text, which Java does later;
-            % closing the figure before then prints a Java NullPointerException
-            drawnow
+            drawnow  % let the switch of mode finish drawing
             test_case.verifyEqual(state.center, view_center, 'Explore: centre kept');
             test_case.verifyEqual(state.width, view_width, 'Explore: width kept');
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
@@ -694,7 +682,7 @@ classdef test_mandelbrot < mandelbrot_test_case
         function failed_redraw_leaves_the_window_as_it_was(test_case)
             % Each control that recomputes the frame, and a click, with a compute that
             % fails, as one stopped with Ctrl+C does: the view and every setting,
-            % depth_map, the frame on screen, the readouts and the window's size must stay
+            % depth_map, the frame on screen and the window's size must stay
             % as they were, and the control must show the state's setting again (B2.39).
             % Then a setting that does take, and a switch of mode, which redraws
             % depth_map (S3.6), must each show the frame of the state's view.
@@ -767,18 +755,18 @@ classdef test_mandelbrot < mandelbrot_test_case
         end
 
         function make_movie_leaves_the_view_alone(test_case)
-            % Make Movie renders a 2-frame movie towards a typed centre and leaves the view's
-            % centre, width and frame as they were, in Movie and back in Explore (B2.28)
+            % Make Movie renders a 2-frame movie towards the view's centre and leaves the
+            % view's centre, width and frame as they were, in Movie and back in Explore
+            % (B2.28)
             % Launched with a movie_file, Make Movie writes there without asking, the extension
             % replaced by the profile's: zoom.mp4, or zoom.avi without ffmpeg with a
             % warning (B3.2), relative to the current folder, a temporary one (O2.7)
             [movie_name, movie_warning] = temporary_movie_folder(test_case, 'zoom');
             movie_file = fullfile(pwd, movie_name);
-            [fig, state] = start_gui(test_case, 'movie_file', 'zoom.mov', 'width', 0.5);
+            [fig, state] = start_gui(test_case, 'movie_file', 'zoom.mov', 'width', 0.5, ...
+                'center', complex(-0.75, 0.1));
             switch_mode(fig, 'Movie');
             enter_text(test_case, find_control(fig, 'set_movie_time'), '0.05', '');
-            enter_text(test_case, state.show_x_center, '-0.75', '');
-            enter_text(test_case, state.show_y_center, '0.1', '');
             view_center = state.center;
             view_width = state.width;
             view_frame = drawn_frame(test_case, fig);
@@ -805,7 +793,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
                 'Explore after Make Movie: the same frame');
 
-            % the movie's first frame is centred on the typed centre, not the view's;
+            % the movie's first frame is centred on the view's centre, not the default's;
             % H.264 and Motion JPEG are lossy, so it is compared by mean difference,
             % each frame coloured from its own colour scale, as Make Movie colours it (B3.8),
             % here without its supersampling
@@ -820,9 +808,10 @@ classdef test_mandelbrot < mandelbrot_test_case
             difference = @(centre) mean(abs(first - colour(frame_values(5, ...
                 centre, state.resolution, state.depth_levels, state.colour_mode, ...
                 state.computation_mode, [], search_cap))), 'all');
-            test_case.verifyLessThan(difference(complex(-0.75, 0.1)), ...
-                difference(view_center), ...
-                'movie frame 1 is nearer the typed centre''s frame than the view''s');
+            defaults = launch_defaults();
+            test_case.verifyLessThan(difference(view_center), ...
+                difference(defaults.center), ...
+                'movie frame 1 is nearer the view centre''s frame than the default''s');
         end
 
         function make_movie_colours_each_frame_as_explore_would(test_case)
@@ -850,11 +839,9 @@ classdef test_mandelbrot < mandelbrot_test_case
             movie_center = complex(-0.75, 0.1);
             for colour_mode = {'smooth', 'layered'}
                 [fig, state] = start_gui(test_case, 'resolution', [60, 40], 'width', 3, ...
-                    'center', -0.5, 'cmap_name', 'jet', 'colour_mode', colour_mode{1}, ...
-                    'movie_seconds', 0.1, 'movie_file', 'zoom');
+                    'center', movie_center, 'cmap_name', 'jet', 'colour_mode', ...
+                    colour_mode{1}, 'movie_seconds', 0.1, 'movie_file', 'zoom');
                 switch_mode(fig, 'Movie');
-                enter_text(test_case, state.show_x_center, num2str(real(movie_center)), '');
-                enter_text(test_case, state.show_y_center, num2str(imag(movie_center)), '');
                 view_limits = state.frame_axes.CLim;
                 fire_capturing_output(test_case, fig, ...
                     find_control(fig, 'make_movie_callback'), movie_warning);
@@ -962,45 +949,35 @@ classdef test_mandelbrot < mandelbrot_test_case
         end
 
         function explore_after_movie_restores_the_launch_controls(test_case)
-            % Movie shows its controls and makes the centre boxes editable; Explore must
-            % undo all of it, leaving every control as it was at launch (B2.23). The two
-            % readouts' text follows the pointer, so it is left out of the comparison.
-            [fig, state] = start_gui(test_case);
+            % Movie shows its controls; Explore must undo all of it, leaving every
+            % control as it was at launch (B2.23).
+            fig = start_gui(test_case);
             controls = findall(fig, 'Type', 'uicontrol');
-            readouts = ismember(controls, [state.show_x_center, state.show_y_center]);
-            at_launch = control_states(controls, readouts);
+            at_launch = control_states(controls, false(size(controls)));
             labelled = @(text) findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', text);
-            movie_only = [labelled('Center'), labelled('Seconds'), ...
-                find_control(fig, 'make_movie_callback'), find_control(fig, 'set_movie_time')];
-            position_label = labelled('Position');
-            test_case.assertSize(movie_only, [1, 4], 'the four movie-only controls');
-            test_case.assertSize(position_label, [1, 1], 'one "Position" caption');
+            movie_only = [labelled('Seconds'), find_control(fig, 'make_movie_callback'), ...
+                find_control(fig, 'set_movie_time')];
+            explore_only = [labelled(['Zoom ', char(215)]), find_control(fig, ...
+                'set_zoom_factor')];
+            test_case.assertSize(movie_only, [1, 3], 'the three movie-only controls');
+            test_case.assertSize(explore_only, [1, 2], 'the zoom menu and its caption');
             visible = @(controls) arrayfun(@(h) char(h.Visible), controls, 'UniformOutput', false);
-            tooltips = @() {char(state.show_x_center.TooltipString), ...
-                char(state.show_y_center.TooltipString)};
-            test_case.verifyEqual(visible(movie_only), repmat({'off'}, 1, 4), ...
+            test_case.verifyEqual(visible(movie_only), repmat({'off'}, 1, 3), ...
                 'launch: the movie-only controls hidden');
-            test_case.verifyEqual(char(position_label.Visible), 'on', 'launch: "Position" shown');
-            hint = 'Type a coordinate and press Enter to go there';
-            test_case.verifyTrue(all(cellfun(@(tip) endsWith(tip, hint), tooltips())), ...
-                'launch: the readouts'' tooltips say a coordinate can be typed');
+            test_case.verifyEqual(visible(explore_only), repmat({'on'}, 1, 2), ...
+                'launch: the zoom menu shown');
 
             switch_mode(fig, 'Movie');
-            in_movie = control_states(controls, readouts);
-            test_case.verifyEqual(visible(movie_only), repmat({'on'}, 1, 4), ...
+            in_movie = control_states(controls, false(size(controls)));
+            test_case.verifyEqual(visible(movie_only), repmat({'on'}, 1, 3), ...
                 'Movie: the movie-only controls shown');
-            test_case.verifyEqual(char(position_label.Visible), 'off', 'Movie: "Position" hidden');
-            test_case.verifyEqual({state.show_x_center.Style, state.show_y_center.Style}, ...
-                {'edit', 'edit'}, 'Movie: the centre boxes are editable');
-            test_case.verifyTrue(all(cellfun(@(tip) contains(tip, 'movie''s centre'), ...
-                tooltips())), 'Movie: the centre boxes say what they set (B2.34)');
+            test_case.verifyEqual(visible(explore_only), repmat({'off'}, 1, 2), ...
+                'Movie: the zoom menu hidden');
             test_case.verifyNotEqual(in_movie, at_launch, 'Movie changes the controls');
 
             switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into text later, in Java; let that finish
-            test_case.verifyTrue(all(cellfun(@(tip) endsWith(tip, hint), tooltips())), ...
-                'Explore after Movie: the readouts'' tooltips as at launch');
-            again = control_states(controls, readouts);
+            drawnow  % let the switch of mode finish drawing
+            again = control_states(controls, false(size(controls)));
             for k = 1:numel(controls)
                 test_case.verifyEqual(again(k), at_launch(k), sprintf( ...
                     'Explore after Movie: the %s at [%g %g] as at launch', ...
@@ -1010,8 +987,7 @@ classdef test_mandelbrot < mandelbrot_test_case
 
         function every_visible_control_is_readable(test_case)
             % In both modes, every control on screen must draw its text at a WCAG contrast
-            % of at least 4.5:1 against its own background (B2.24), the Movie mode centre
-            % boxes included once they are edit boxes.
+            % of at least 4.5:1 against its own background (B2.24).
             fig = start_gui(test_case);
             for app_mode = {'Explore', 'Movie'}
                 switch_mode(fig, app_mode{1});
@@ -1026,76 +1002,6 @@ classdef test_mandelbrot < mandelbrot_test_case
                         app_mode{1}, control.Style, control.Position(1:2)));
                 end
             end
-        end
-
-        function centre_boxes_fit_the_readouts(test_case)
-            % The centre boxes are narrower than the 145 pixels that held any '%.17g'
-            % text (B2.26), but still wide enough for every readout explore mode writes
-            % at a frame width down to 1e-12, at every resolution entry, across and down,
-            % for a part on either side of zero, near it or not, and for every double
-            % readout of a part of magnitude 1/16 or more at any zoom. A longer readout is
-            % cut to fit, ending in an ellipsis, with the full text in the tooltip
-            % (B3.11). In movie mode a centre typed in full, wider than the box, is taken
-            % whole. No two visible controls overlap, nor cover the frame (B2.27).
-            [fig, state] = start_gui(test_case);
-            boxes = [state.show_x_center, state.show_y_center];
-            for box = boxes
-                test_case.verifyLessThan(box.Position(3), 145, ...
-                    'narrower than the full-precision boxes');
-            end
-            resolutions = cell2mat(cellfun(@(label) sscanf(label, '%dx%d')', ...
-                find_control(fig, 'set_resolution').String, 'UniformOutput', false));
-            values = [-1.9999999999999998, -0.88888888888888884, -0.3319119811897040, ...
-                0.77777777777777779, -0.0012345678901234567, 0.22430494167727100];
-            widths = [5, 10 .^ (0:-1:-12)];
-            spacings = unique(widths(:) ./ (resolutions(:)' - 1));
-            for value = values
-                for spacing = spacings'
-                    verify_fits_box(test_case, boxes(1), format_coordinate(value, spacing));
-                end
-                if abs(value) >= 1 / 16
-                    for spacing = 10 .^ (-12:-1:-25)
-                        verify_fits_box(test_case, boxes(1), ...
-                            format_coordinate(value, spacing));
-                    end
-                end
-            end
-
-            % a part of 0.0012345..., at a width of 1e-16, a deep frame whose readout is
-            % decimal text: 19 decimals, cut to fit
-            state.center = complex(0.0012345678901234, 0.0012345678901234);
-            state.width = 1e-16;
-            show_scale_bar(state);  % as a draw at that width would
-            move_pointer(fig, [0.5, 0.5]);
-            spacing = [state.width, state.width * state.resolution(2) / ...
-                state.resolution(1)] ./ (state.resolution - 1);
-            parts = state.location;
-            test_case.assertClass(parts, 'string', 'a deep frame''s location is text');
-            for p = 1:2
-                full_text = format_coordinate(parts(p), spacing(p));
-                label = sprintf('box %d, "%s"', p, full_text);
-                test_case.verifyEqual(boxes(p).TooltipString, sprintf('%s\n%s', ...
-                    full_text, boxes(p).UserData), ...
-                    [label, ': the full readout in the tooltip, above the hint']);
-                shown = boxes(p).String;
-                test_case.verifyEqual(shown(end), char(8230), [label, ': an ellipsis']);
-                test_case.verifyTrue(startsWith(full_text, shown(1:end - 1)), ...
-                    [label, ': the start of the readout']);
-                test_case.verifyLessThanOrEqual(boxes(p).Extent(3), boxes(p).Position(3), ...
-                    [label, ': cut to fit']);
-            end
-            verify_row_layout(test_case, fig, 'Explore, a readout cut to fit');
-
-            % movie mode: a centre wider than the box is taken in full
-            switch_mode(fig, 'Movie');
-            drawnow
-            typed = '-0.0012345678901234567';
-            enter_text(test_case, state.show_x_center, typed, '');
-            test_case.verifyEqual(state.x_center, typed, 'the centre, in full');
-            test_case.verifyEqual(state.show_x_center.String, typed, 'the box keeps it all');
-            verify_row_layout(test_case, fig, 'Movie, a centre typed in full');
-            switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into text later, in Java; let that finish
         end
 
         function control_row_is_readable_and_clear_of_the_frame(test_case)
@@ -1125,7 +1031,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                 end
             end
             switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into text later, in Java; let that finish
+            drawnow  % let the switch of mode finish drawing
         end
 
         function gpu_checkbox_switches_computation_mode(test_case)
@@ -1215,22 +1121,23 @@ classdef test_mandelbrot < mandelbrot_test_case
 
         function labels_name_their_settings_without_set(test_case)
             % Each caption names what its control sets, without a 'Set ' in front of it,
-            % in both modes: 'Colormap', 'Colours', 'Levels', 'Resolution',
-            % 'GPU', and 'Position' in explore mode or 'Center' in movie mode.
+            % in both modes: 'Colormap', 'Colours', 'Levels', 'Resolution' and 'GPU', and
+            % 'Zoom x' in explore mode or 'Seconds' in movie mode.
             fig = start_gui(test_case);
             texts = findall(fig, 'Type', 'uicontrol', 'Style', 'text');
             for text = cellstr(get(texts, 'String'))'
                 test_case.verifyFalse(startsWith(text{1}, 'Set'), ...
                     sprintf('the label "%s" starts with "Set"', text{1}));
             end
-            % {mode, the label shown above the real-part box, the one hidden}
-            shown = {'Explore', 'Position', 'Center'; 'Movie', 'Center', 'Position'};
+            % {mode, the label shown in that mode only, the one hidden}
+            zoom_caption = ['Zoom ', char(215)];
+            shown = {'Explore', zoom_caption, 'Seconds'; 'Movie', 'Seconds', zoom_caption};
             for row = shown'
-                [app_mode, centre_label, hidden] = row{:};
+                [app_mode, mode_label, hidden] = row{:};
                 switch_mode(fig, app_mode);
                 drawnow
                 for text = {'Colourmap', 'Colours', 'Levels', 'Resolution', ...
-                        'GPU', centre_label}
+                        'GPU', mode_label}
                     label = findall(fig, 'Type', 'uicontrol', 'Style', 'text', ...
                         'String', text{1});
                     test_case.assertSize(label, [1, 1], sprintf('one "%s" label', text{1}));
@@ -1242,7 +1149,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                     sprintf('%s: "%s" hidden', app_mode, hidden));
             end
             switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into text later, in Java; let that finish
+            drawnow  % let the switch of mode finish drawing
         end
 
         function zoom_movie_button_switches_modes_both_ways(test_case)
@@ -1287,25 +1194,18 @@ classdef test_mandelbrot < mandelbrot_test_case
                     [label, ': drawn pressed, another icon']);
                 test_case.verifyEqual(char(make_movie.Visible), 'on', ...
                     [label, ': Make Movie shown']);
-                test_case.verifyEqual({state.show_x_center.Style, ...
-                    state.show_y_center.Style}, {'edit', 'edit'}, ...
-                    [label, ': the centre boxes are editable']);
                 test_case.verifyEmpty(fig.WindowButtonDownFcn, [label, ': no click zoom']);
                 test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
                     [label, ': the same frame']);
 
                 label = sprintf('release %d', round);
                 switch_mode(fig, 'Explore');
-                drawnow  % the boxes turn back into text later, in Java; let that finish
+                drawnow  % let the switch of mode finish drawing
                 test_case.verifyEqual(state.app_mode, 'explore', [label, ': explore mode']);
                 test_case.verifyEqual({toggle.CData, toggle.BackgroundColor}, released, ...
                     [label, ': drawn released again']);
                 test_case.verifyEqual(char(make_movie.Visible), 'off', ...
                     [label, ': Make Movie hidden']);
-                test_case.verifyEqual({func2str(state.show_x_center.Callback), ...
-                    func2str(state.show_y_center.Callback)}, ...
-                    {'mandelbrot/go_to_x', 'mandelbrot/go_to_y'}, ...
-                    [label, ': the centre boxes are readouts that go where typed']);
                 test_case.verifyNotEmpty(fig.WindowButtonDownFcn, [label, ': click zoom']);
                 test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
                     [label, ': the same frame']);
@@ -1314,11 +1214,16 @@ classdef test_mandelbrot < mandelbrot_test_case
 
         function make_movie_zooms_from_the_whole_set_to_the_view(test_case)
             % The movie's first frame is the whole set, 5 wide, and its last as wide as
-            % the view, at the movie centre; automatic, it lasts 1 s per decade, at least
-            % 2 s, and a movie_seconds input wins. A launch width wider than 5 is the first
-            % frame's instead. A view no narrower than that gives no zoom: a warning, and
-            % no movie. WRITE_MOVIE is a temporary one first on the path, which records
-            % what Make Movie hands it and writes nothing.
+            % the view, at its centre; automatic, it lasts 1 s per decade, at least 2 s,
+            % and a movie_seconds input wins. A launch width wider than 5 is the first
+            % frame's instead. The view is read when Make Movie is pressed, not when Zoom
+            % Movie was: a view changed after the toggle, here a slight zoom elsewhere, is
+            % the movie's last frame, compared with that view as SHOW_FRAME draws it, to
+            % within the movie's supersampling. A view no narrower than the first frame,
+            % the whole set at launch, gives no zoom: a note over the frame in the launch
+            % hint's look, tagged movie_note, a line printed, no save dialog and no
+            % movie. WRITE_MOVIE and UIPUTFILE are temporary ones first on the path,
+            % which record what Make Movie hands them and write nothing.
             [~, movie_warning] = temporary_movie_folder(test_case, 'zoom');
             shadow = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             file = fopen(fullfile(shadow.Folder, 'write_movie.m'), 'w');
@@ -1328,8 +1233,14 @@ classdef test_mandelbrot < mandelbrot_test_case
                 '{file_name, frame_rate, n_frames, render_frame});\n', ...
                 'file_path = file_name;\nframes_written = n_frames;\nend\n']);
             fclose(file);
+            file = fopen(fullfile(shadow.Folder, 'uiputfile.m'), 'w');
+            fprintf(file, ['function [name, folder] = uiputfile(varargin)\n', ...
+                'setappdata(groot, ''test_uiputfile_inputs'', varargin);\n', ...
+                'name = 0;\nfolder = 0;\nend\n']);
+            fclose(file);
             test_case.applyFixture(matlab.unittest.fixtures.PathFixture(shadow.Folder));
-            test_case.addTeardown(@() rmappdata_if_set(groot, {'test_write_movie_inputs'}));
+            test_case.addTeardown(@() rmappdata_if_set(groot, {'test_write_movie_inputs', ...
+                'test_uiputfile_inputs'}));
             % {inputs, first width, frames}: 4.3 decades, 4.3 s; 0.5 decades, 2 s; a
             % movie_seconds input of 1 s; a launch width of 8, then zoomed into 0.08
             cases = {{'width', 2.5e-4}, 5, 129; {'width', 1.58}, 5, 60; ...
@@ -1356,15 +1267,51 @@ classdef test_mandelbrot < mandelbrot_test_case
                     'RelTol', 1e-12, [label, ': from the whole set to the view']);
             end
 
-            % the launch view: no zoom, no movie
-            [fig, state] = start_gui(test_case, 'movie_file', 'zoom');
+            % the view at the press, changed after the toggle: a slight zoom elsewhere
+            [fig, state] = start_gui(test_case, 'resolution', [60, 40], ...
+                'movie_file', 'zoom', 'cmap_name', 'jet');
             switch_mode(fig, 'Movie');
+            state.center = complex(-0.75, 0.1);
+            state.width = 2;
             rmappdata_if_set(groot, {'test_write_movie_inputs'});
             fire_capturing_output(test_case, fig, find_control(fig, 'make_movie_callback'), ...
-                'mandelbrot:no_zoom');
-            test_case.verifyFalse(isappdata(groot, 'test_write_movie_inputs'), ...
-                'no movie at the launch view');
-            test_case.verifyEqual(state.width, 5, 'the view is left alone');
+                movie_warning);
+            inputs = getappdata(groot, 'test_write_movie_inputs');
+            test_case.assertNotEmpty(inputs, 'a slight zoom: a movie');
+            [n_frames, render_frame] = inputs{3:4};
+            test_case.verifyEqual(n_frames, 60, 'a slight zoom: the automatic 2 s');
+            last = im2frame(render_frame(n_frames));
+            last = double(last.cdata) / 255;
+            shown = @(centre) double(shown_frame(frame_values(2, centre, ...
+                state.resolution, state.depth_levels, state.colour_mode, ...
+                state.computation_mode, [], state.max_search_depth), state.cmap_name)) / 255;
+            near_view = mean(abs(last - shown(state.center)), 'all');
+            test_case.verifyLessThan(near_view, 0.05, ...
+                'the last frame is the view at the press');
+            defaults = launch_defaults();
+            test_case.verifyLessThan(near_view, mean(abs(last - shown(defaults.center)), ...
+                'all'), 'the last frame at the view''s centre at the press, not the launch''s');
+
+            % the launch view, the whole set: no zoom, a note, no dialog, no movie
+            for movie_file = {'zoom', ''}
+                [fig, state] = start_gui(test_case, 'movie_file', movie_file{1});
+                switch_mode(fig, 'Movie');
+                rmappdata_if_set(groot, {'test_write_movie_inputs', 'test_uiputfile_inputs'});
+                printed = fire_capturing_output(test_case, fig, ...
+                    find_control(fig, 'make_movie_callback'), '');
+                label = sprintf('the launch view, movie_file ''%s''', movie_file{1});
+                test_case.verifySubstring(printed, 'zoom in first', label);
+                note = findall(fig, 'Tag', 'movie_note', 'Type', 'text');
+                test_case.assertSize(note, [1, 1], [label, ': a note']);
+                test_case.verifySubstring(strjoin(cellstr(note.String), ' '), ...
+                    'Zoom in first: the movie zooms from the whole set to the current view', ...
+                    label);
+                test_case.verifyFalse(isappdata(groot, 'test_uiputfile_inputs'), ...
+                    [label, ': no save dialog']);
+                test_case.verifyFalse(isappdata(groot, 'test_write_movie_inputs'), ...
+                    [label, ': no movie']);
+                test_case.verifyEqual(state.width, 5, [label, ': the view left alone']);
+            end
         end
 
         function screenshot_saves_the_frame_as_shown(test_case)
@@ -1406,7 +1353,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                 listing_before.bytes, 'the highest is left as it was');
             test_case.verifyNumElements(dir(fullfile('shots', '*.png')), 5, 'five files');
             switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into text later, in Java; let that finish
+            drawnow  % let the switch of mode finish drawing
 
             % the default folder: screenshots, here
             fig = start_gui(test_case, 'resolution', [60, 40]);
@@ -1428,9 +1375,10 @@ classdef test_mandelbrot < mandelbrot_test_case
             check_click_zooms(test_case, fig_a, 'window A, B current');
             set(groot, 'CurrentFigure', fig_b);
             move_pointer(fig_a, [0.7, 0.2]);
-            test_case.verifyEqual(str2double(state_a.show_x_center.String), ...
-                real(state_a.location), 'AbsTol', state_a.width / 1000, ...
-                'window A: its readout follows its pointer');
+            rectangle_a = state_a.zoom_rect.Position;
+            test_case.verifyEqual(rectangle_a(1:2) + rectangle_a(3:4) / 2, ...
+                state_a.frame_axes.CurrentPoint(1, 1:2), 'AbsTol', 1e-9, ...
+                'window A: its zoom rectangle follows its pointer');
             choose_colour_scale(fig_a, 'Layered');
             menu = find_control(fig_a, 'set_color_map');
             menu.Value = find(strcmp(menu.String, 'Jet'));
@@ -1749,86 +1697,14 @@ classdef test_mandelbrot < mandelbrot_test_case
             verify_row_layout(test_case, fig, 'zoom factor 3.333');
         end
 
-        function centre_boxes_go_where_typed(test_case)
-            % In explore mode the centre boxes show the pointer's coordinate over the
-            % frame and the view's centre off it. A part typed and entered recentres the
-            % view there, the other part and the width kept, and redraws; a bad entry is
-            % refused, the window as it was; a key pressed in a box pauses its readout
-            % until it is entered or Escape is pressed; and a compute that fails leaves the
-            % window as it was (B2.39). A deep view keeps a typed part as text, every digit.
-            [fig, state] = start_gui(test_case);
-            boxes = [state.show_x_center, state.show_y_center];
-            launch_center = state.center;
-            width = state.width;
-            move_pointer_off_frame(fig);
-            spacing = width / (state.resolution(1) - 1);
-            test_case.verifyEqual(str2double({boxes.String}), ...
-                [real(launch_center), imag(launch_center)], 'AbsTol', spacing, ...
-                'off the frame: the view''s centre');
-
-            enter_text(test_case, boxes(1), '-0.75', '');
-            test_case.verifyEqual(state.center, complex(-0.75, imag(launch_center)), ...
-                'the real part typed, the imaginary part kept');
-            test_case.verifyEqual(state.width, width, 'the width kept');
-            verify_drawn_frame(test_case, fig, 'a real part typed');
-            enter_text(test_case, boxes(2), ' 0.1 ', '');
-            test_case.verifyEqual(state.center, -0.75 + 0.1i, 'the imaginary part typed');
-            verify_drawn_frame(test_case, fig, 'an imaginary part typed');
-            test_case.verifyEqual(str2double({boxes.String}), [-0.75, 0.1], 'AbsTol', ...
-                spacing, 'the boxes show the new centre');
-
-            for typed = {'abc', '', 'Inf', 'NaN', '1+2i', '0.5i'}
-                before = whole_window(test_case, fig);
-                enter_text(test_case, boxes(1), typed{1}, 'mandelbrot:invalid_center');
-                test_case.verifyEqual(whole_window(test_case, fig), before, ...
-                    sprintf('"%s" refused: the window as it was, the box restored', typed{1}));
-            end
-
-            % a key pressed pauses that box's readout; Escape ends the pause
-            boxes(1).String = '-0.7';
-            press_key(boxes(1), '7');
-            move_pointer(fig, [0.3, 0.3]);
-            test_case.verifyEqual(boxes(1).String, '-0.7', 'the typing is kept');
-            test_case.verifyEqual(str2double(boxes(2).String), imag(state.location), ...
-                'AbsTol', spacing, 'the other box follows the pointer');
-            press_key(boxes(1), 'escape');
-            move_pointer(fig, [0.3, 0.3]);
-            test_case.verifyEqual(str2double(boxes(1).String), real(state.location), ...
-                'AbsTol', spacing, 'after Escape the box follows the pointer again');
-            boxes(1).String = '-0.5';
-            press_key(boxes(1), '5');
-            enter_text(test_case, boxes(1), '-0.5', '');
-            test_case.verifyEqual(state.readout_paused, [false, false], 'entered: no pause');
-            test_case.verifyEqual(state.center, -0.5 + 0.1i, 'entered: gone there');
-
-            before = whole_window(test_case, fig);
-            boxes(2).String = '0.25';
-            callback = boxes(2).Callback;
-            verify_fails_in_generate_frame(test_case, @() callback(boxes(2), []), ...
-                'a coordinate typed');
-            test_case.verifyEqual(whole_window(test_case, fig), before, ...
-                'the window after a failed go-to');
-
-            % a deep view: the typed part is kept as text, every digit
-            [fig, state] = start_gui(test_case, 'resolution', [60, 40], 'width', 1e-20, ...
-                'center', deep_center());
-            test_case.assertClass(state.center, 'string', 'a deep launch keeps its text');
-            view_imag = state.center(2);
-            typed = '-0.74364388703715870475219150611477';
-            enter_text(test_case, state.show_x_center, typed, '');
-            test_case.verifyEqual(state.center, [string(typed), view_imag], ...
-                'the deep real part kept as typed, every digit');
-            test_case.verifyEqual(state.width, 1e-20, 'the deep width kept');
-            verify_drawn_frame(test_case, fig, 'a deep real part typed');
-        end
-
         function home_button_goes_back_to_the_whole_set(test_case)
             % A button with a house icon, tooltip 'Whole set', at the left end of the row,
             % 6 pixels in, goes back to the default launch view, the centre a double, from
             % a deep view whose centre is text and from a clicked one, and redraws; a
-            % compute that fails leaves the window as it was (B2.39). In movie mode it is
-            % inactive, so a press does nothing, and its icon dimmed; back in explore
-            % mode it works, its icon as at launch.
+            % compute that fails leaves the window as it was (B2.39). Its icon is the
+            % light grey of the other icons, the camera's, in both modes. In movie mode
+            % it works too: it releases Zoom Movie, every control as releasing it leaves
+            % them, and goes to the whole set in explore mode, clicks zooming again.
             [fig, state] = start_gui(test_case, 'resolution', [120, 80], 'width', 1e-20, ...
                 'center', deep_center());
             test_case.assertClass(state.center, 'string', 'a deep launch keeps its text');
@@ -1862,15 +1738,35 @@ classdef test_mandelbrot < mandelbrot_test_case
                 [defaults.center, defaults.width], 'home from a clicked view');
             verify_drawn_frame(test_case, fig, 'home from a clicked view');
 
-            switch_mode(fig, 'Movie');
-            test_case.verifyEqual(char(home.Enable), 'inactive', 'inactive in movie mode');
             theme = panel_theme();
-            test_case.verifyLessThan(max(home.CData, [], 'all'), max(theme.icon), ...
-                'its icon dimmed in movie mode');
+            test_case.verifyEqual(icon, button_icon('home', theme.icon, theme.panel), ...
+                'its icon in the other icons'' light grey on the panel');
+            camera = find_control(fig, 'save_screenshot');
+            test_case.verifyEqual(max(icon, [], 'all'), max(camera.CData, [], 'all'), ...
+                'as bright as the camera icon');
+
+            % movie mode, the controls as Explore leaves them noted first
+            controls = findall(fig, 'Type', 'uicontrol');
+            plain = false(size(controls));
+            switch_mode(fig, 'Movie');
             switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into readouts later, in Java; let that finish
-            test_case.verifyEqual(char(home.Enable), 'on', 'enabled in explore mode');
-            test_case.verifyEqual(home.CData, icon, 'its icon as at launch');
+            drawnow  % let the switch of mode finish drawing
+            released = control_states(controls, plain);
+            check_click_zooms(test_case, fig, 'before home in movie mode');
+            switch_mode(fig, 'Movie');
+            test_case.verifyEqual(char(home.Enable), 'on', 'active in movie mode');
+            test_case.verifyEqual(home.CData, icon, 'as bright in movie mode');
+            fire(test_case, fig, home, '');
+            drawnow
+            test_case.verifyEqual(state.app_mode, 'explore', 'home leaves movie mode');
+            test_case.verifyEqual(find_control(fig, 'set_app_mode').Value, 0, ...
+                'Zoom Movie released');
+            test_case.verifyEqual(control_states(controls, plain), released, ...
+                'every control as releasing Zoom Movie leaves it');
+            test_case.verifyEqual([state.center, state.width], ...
+                [defaults.center, defaults.width], 'home from movie mode');
+            verify_drawn_frame(test_case, fig, 'home from movie mode');
+            check_click_zooms(test_case, fig, 'after home from movie mode');
         end
 
         function gpu_checkbox_names_the_gpu(test_case)
@@ -1926,8 +1822,9 @@ classdef test_mandelbrot < mandelbrot_test_case
             % The window is exactly as wide as the frame it shows, with no black beside
             % it, in both modes: at 1100x600, the default, 1280x720 and 1920x1080 (shown
             % scaled down where the screen cannot hold it, the window then as wide as the
-            % frame shown) the row is one line, 50 pixels tall; at 858x480, 480x360 and
-            % 352x240 one line cannot hold it, and it wraps onto more. Every control
+            % frame shown) the row is one line, 50 pixels tall, and so it is at 858x480
+            % since the position boxes went; at 480x360 and 352x240 one line cannot hold
+            % it, and it wraps onto more. Every control
             % lies on the figure, none overlaps another or the frame, and the scale bar
             % shows its distance (VERIFY_ROW_LAYOUT).
             [fig, state] = start_gui(test_case);
@@ -1949,7 +1846,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                     test_case.verifyEqual(shown(1), 1, 'AbsTol', 1e-6, ...
                         [label, ': the frame at the window''s left edge']);
                     row = control_row(fig);
-                    if state.resolution(1) >= 1100
+                    if state.resolution(1) >= 858
                         test_case.verifyEqual(row(2), 50, [label, ': one line']);
                     else
                         test_case.verifyGreaterThan(row(2), 50, [label, ': wrapped']);
@@ -1960,7 +1857,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                 end
             end
             switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into text later, in Java; let that finish
+            drawnow  % let the switch of mode finish drawing
         end
 
         function movie_controls_sit_next_to_the_movie_button(test_case)
@@ -2008,7 +1905,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                     verify_row_layout(test_case, fig, label);
 
                     switch_mode(fig, 'Explore');
-                    drawnow  % the boxes turn back into text later, in Java; let that finish
+                    drawnow  % let the switch of mode finish drawing
                     test_case.verifyEqual(where(), before, sprintf(['%s, release %d: ', ...
                         'every control where it was'], entry{1}, round));
                     test_case.verifyEqual(char(zoom_menu.Visible), 'on', ...
@@ -2081,7 +1978,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             test_case.verifySize(imread(fullfile('shots', 'screenshot_001.png')), ...
                 [flip(state.resolution), 3], 'the screenshot at the new size');
             switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into text later, in Java; let that finish
+            drawnow  % let the switch of mode finish drawing
             check_click_zooms(test_case, fig, 'after a resize by hand');
         end
 
@@ -2204,8 +2101,8 @@ classdef test_mandelbrot < mandelbrot_test_case
             % A notch down zooms in by the zoom factor, a notch up out, and three notches
             % by its cube, each about the point under the pointer, which stays under it
             % to a hundredth of a pixel, at the same pixel of the new frame; the frame
-            % is drawn, the zoom rectangle centred on the pointer, the readout the
-            % pointer's point, and the scale bar right for the new width.
+            % is drawn, the zoom rectangle centred on the pointer, and the scale bar right
+            % for the new width.
             [fig, state] = start_gui(test_case);
             factor = state.zoom_rect_frac;
             turns = {1, [0.3, 0.4]; -1, [0.8, 0.15]; 3, [0.62, 0.71]; -3, [0.1, 0.9]; ...
@@ -2226,7 +2123,6 @@ classdef test_mandelbrot < mandelbrot_test_case
                 test_case.verifyLessThan(abs(after - before), 0.01 * ...
                     frame_spacing(state.width, state.resolution), ...
                     [label, ': the point under the pointer stays']);
-                test_case.verifyEqual(state.location, after, [label, ': the readout']);
                 rectangle_box = state.zoom_rect.Position;
                 test_case.verifyEqual(rectangle_box(1:2) + rectangle_box(3:4) / 2, ...
                     pixel, 'AbsTol', 1e-9, [label, ': the rectangle at the pointer']);
@@ -2341,7 +2237,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             await_scroll(fig);
             test_case.verifyEqual({state.center, state.width}, view, 'movie mode');
             switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into text later, in Java; let that finish
+            drawnow  % let the switch of mode finish drawing
             turn_wheel(fig, [0.3, 0.4], 1);
             switch_mode(fig, 'Movie');
             await_scroll(fig);
@@ -2362,7 +2258,7 @@ classdef test_mandelbrot < mandelbrot_test_case
         function failed_scroll_leaves_the_window_as_it_was(test_case)
             % A zoom by the scroll wheel whose compute fails warns
             % (mandelbrot:zoom_failed) and leaves the window as it was: the view,
-            % every setting, the frame on screen and the readouts (B2.39).
+            % every setting, the frame on screen and the zoom rectangle (B2.39).
             fig = start_gui(test_case);
             move_pointer(fig, [0.3, 0.4]);
             before = whole_window(test_case, fig);
@@ -2390,12 +2286,13 @@ classdef test_mandelbrot < mandelbrot_test_case
             % checkbox and just left of the screenshot button, puts the window in full
             % screen: the frame takes the screen's width, and its height less the row's,
             % at the same centre and width, drawn and laid out with its scale bar, the
-            % menu showing the size, and the icon turns to corners pointing in; a
-            % screenshot is then that size. Escape in a centre box only abandons the
-            % typing; Escape on the frame, or on a button, leaves full screen, and the
-            % window and frame are as they were, the icon as at launch. Pressed again,
-            % in movie mode, the button leaves it the same way; and a resolution entry
-            % chosen in full screen leaves it for a window of that size.
+            % menu showing the size, and the icon turns to arrows pointing in; a
+            % screenshot is then that size. Escape in an edit box only abandons the
+            % typing, the box having no KeyPressFcn of its own; Escape on the frame, or on
+            % a button, leaves full screen, and the window and frame are as they were, the
+            % icon as at launch. Pressed again, in movie mode, the button leaves it the
+            % same way; and a resolution entry chosen in full screen leaves it for a
+            % window of that size.
             test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
             [fig, state] = start_gui(test_case, 'resolution', [600, 400], ...
                 'screenshot_folder', 'shots');
@@ -2412,7 +2309,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             test_case.verifyGreaterThanOrEqual(beside, 0, 'left of the screenshot button');
             test_case.verifyLessThanOrEqual(beside, 8, 'just left of it');
             test_case.verifyEqual(button.CData, button_icon('full_screen', theme.icon, ...
-                theme.panel), 'the icon at launch: corners pointing out');
+                theme.panel), 'the icon at launch: arrows pointing out');
             test_case.verifySubstring(char(button.TooltipString), 'Full screen');
             windowed = {state.resolution, getpixelposition(fig), button.CData};
             view = {state.center, state.width};
@@ -2435,7 +2332,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                 test_case.verifyEqual({state.center, state.width}, view, ...
                     [label, ': the view kept']);
                 test_case.verifyEqual(button.CData, button_icon('exit_full_screen', ...
-                    theme.icon, theme.panel), [label, ': corners pointing in']);
+                    theme.icon, theme.panel), [label, ': arrows pointing in']);
                 test_case.verifySubstring(char(button.TooltipString), 'Esc', label);
                 verify_drawn_frame(test_case, fig, label);
                 verify_frame_fits_figure(test_case, fig, label, '');
@@ -2446,12 +2343,9 @@ classdef test_mandelbrot < mandelbrot_test_case
                         find_control(fig, 'save_screenshot'), '');
                     test_case.verifySize(imread(fullfile('shots', 'screenshot_001.png')), ...
                         [flip(state.resolution), 3], [label, ': the screenshot']);
-                    press_key(state.show_x_center, '7');
-                    press_key(state.show_x_center, 'escape');
-                    test_case.verifyEqual(fig.WindowState, 'fullscreen', ...
-                        [label, ': Escape in a centre box']);
-                    test_case.verifyEqual(state.readout_paused, [false, false], ...
-                        [label, ': Escape in a centre box abandons the typing']);
+                    test_case.verifyEmpty(find_control(fig, ...
+                        'enter_color_levels').KeyPressFcn, ...
+                        [label, ': Escape in an edit box only abandons the typing']);
                     press_key(fig, 'a');
                     test_case.verifyEqual(fig.WindowState, 'fullscreen', ...
                         [label, ': another key']);
@@ -2471,7 +2365,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                 verify_custom_entry(test_case, fig, label);
             end
             switch_mode(fig, 'Explore');
-            drawnow  % the boxes turn back into text later, in Java; let that finish
+            drawnow  % let the switch of mode finish drawing
 
             fire(test_case, fig, button, '');
             await_resize(fig);
@@ -2574,13 +2468,17 @@ end
 
 function view = window_view(test_case, fig)
 % WINDOW_VIEW  What a window holds and shows, for comparing it before and after: its
-%   view, colour settings, frame on screen, colormap, pointer location and readouts.
+%   view, colour settings, frame on screen, colormap and zoom rectangle, if it has one.
     state = window_state(fig);
+    zoom_rect = [];
+    if isscalar(state.zoom_rect) && isgraphics(state.zoom_rect)
+        zoom_rect = state.zoom_rect.Position;
+    end
     view = struct('center', state.center, 'width', state.width, ...
         'colour_mode', state.colour_mode, 'cmap_name', state.cmap_name, ...
-        'cmap', state.cmap, 'depth_map', state.depth_map, 'location', state.location, ...
+        'cmap', state.cmap, 'depth_map', state.depth_map, ...
         'drawn', drawn_frame(test_case, fig), 'colormap', fig.Colormap, ...
-        'readouts', {{state.show_x_center.String, state.show_y_center.String}});
+        'zoom_rect', zoom_rect);
 end
 
 function window = whole_window(test_case, fig)
@@ -2609,19 +2507,9 @@ function move_pointer(fig, fraction)
     callback(fig, []);
 end
 
-function move_pointer_off_frame(fig)
-% MOVE_POINTER_OFF_FRAME  Move the pointer onto the control row, 4 pixels up from the
-%   figure's bottom edge and 600 across, off the frame, and fire the figure's mouse-move
-%   callback, as MATLAB would.
-    window = getpixelposition(fig);
-    fig.CurrentPoint = [600, 4] ./ window(3:4);
-    callback = fig.WindowButtonMotionFcn;
-    callback(fig, []);
-end
-
 function press_key(box, key)
-% PRESS_KEY  Fire an edit box's KeyPressFcn as MATLAB would for the key named key, such
-%   as '7' or 'escape': a one-character key types itself, and Escape char(27).
+% PRESS_KEY  Fire a figure's or control's KeyPressFcn as MATLAB would for the key named
+%   key, such as '7' or 'escape': a one-character key types itself, and Escape char(27).
     character = '';
     if isscalar(key)
         character = key;
@@ -2950,12 +2838,10 @@ function verify_row_layout(test_case, fig, label)
 %   must be at least as wide and as tall as its text's Extent, a checkbox with 16 pixels
 %   more across for its glyph, and every visible menu at least as wide as its widest
 %   entry's Extent with 19 pixels more for its arrow, whichever entry is selected
-%   (B2.32), except a centre box in movie mode, which holds the centre in full and
-%   scrolls it (in explore mode a centre box is a readout, cut to fit); no two visible
-%   controls may overlap, a flat button taken as its holder, the part of it seen
-%   (FLAT_BUTTON), nor the rules or the scale bar's axes overlap any of them; none of
-%   them may overlap the frame's axes (B2.27); and every one of them must lie on the
-%   figure. The scale bar must show its distance (VERIFY_SCALE_BAR).
+%   (B2.32); no two visible controls may overlap, a flat button taken as its holder, the
+%   part of it seen (FLAT_BUTTON), nor the rules or the scale bar's axes overlap any of
+%   them; none of them may overlap the frame's axes (B2.27); and every one of them must
+%   lie on the figure. The scale bar must show its distance (VERIFY_SCALE_BAR).
     glyph = 16;  % a checkbox's glyph and the gap beside it, pixels
     % a menu's arrow and the margins around its text, pixels: in R2024a, the narrowest
     % menu that draws an entry whole, not cut short with '...', is that entry's Extent
@@ -2964,11 +2850,7 @@ function verify_row_layout(test_case, fig, label)
     state = window_state(fig);
     texts = findall(fig, 'Type', 'uicontrol', 'Visible', 'on');
     test_case.assertNotEmpty(texts, [label, ': controls on screen']);
-    centre_boxes = [state.show_x_center, state.show_y_center];
     for control = texts'
-        if strcmp(state.app_mode, 'movie') && any(control == centre_boxes)
-            continue  % a movie-mode centre box: the full centre, scrolled
-        end
         if strcmp(control.Style, 'popupmenu')
             needed = widest_entry(control) + [arrow, 0];
         else

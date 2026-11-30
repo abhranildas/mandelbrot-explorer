@@ -23,10 +23,10 @@ function show_frame(state, frame)
 %
 %   It stores frame in state.depth_map, in either mode, so that depth_map is always the
 %   frame on screen, in the colour mode it was drawn in. Every draw goes through here,
-%   so a click can read it as the frame under the pointer (EXPLORE_CLICK, B2.10). For
-%   the same reason it redraws the window's scale bar (SHOW_SCALE_BAR), so the bar
-%   matches the view after a click, the home button, a go-to, a resolution change or a
-%   switch of mode.
+%   so a click can read it as the frame under the pointer (EXPLORE_CLICK, B2.10). For the
+%   same reason it redraws the window's scale bar (SHOW_SCALE_BAR), so the bar matches the
+%   view after a click, the home button, the scroll wheel, a resolution change or a switch
+%   of mode.
 %
 %   In 'explore' mode it also creates a zero-size zoom rectangle, places it with
 %   explore_mouse_move, and sets explore_mouse_move and explore_click, both given state,

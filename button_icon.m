@@ -16,9 +16,10 @@ function cdata = button_icon(name, colour, background, plate)
 %   toggle button. 'home' is a house, a roof and walls in one outline with a door;
 %   'camera' a still camera, a rounded body with a hump on top and a round lens;
 %   'movie' a video camera, a rounded body with a triangle to its right;
-%   'full_screen' four corner brackets at the corners of the square, pointing out, to
-%   enter full screen; and 'exit_full_screen' the same four corners turned inward,
-%   their points towards the middle, to leave it.
+%   'full_screen' four diagonal arrows pointing out, each from near the middle to a
+%   corner, its head there, to enter full screen; and 'exit_full_screen' the same four
+%   arrows pointing in, from the corners, their heads near the middle, to leave it.
+%   They replaced four corner brackets, which did not read as full screen.
 %
 % Inputs
 %   name        'home', 'camera', 'movie', 'full_screen' or 'exit_full_screen'
@@ -51,19 +52,11 @@ function cdata = button_icon(name, colour, background, plate)
             d = min(rounded_box_distance(x, y, [2, 6, 15.5, 18], 2.5), ...
                 polyline_distance(x, y, [15.5, 10; 22, 6.5; 22, 17.5; 15.5, 14]));
         case 'full_screen'
-            % a bracket at each corner, its point at the corner, its arms along the edges
-            d = min(cat(3, ...
-                polyline_distance(x, y, corner_bracket([2.5, 2.5], [1, 1])), ...
-                polyline_distance(x, y, corner_bracket([21.5, 2.5], [-1, 1])), ...
-                polyline_distance(x, y, corner_bracket([21.5, 21.5], [-1, -1])), ...
-                polyline_distance(x, y, corner_bracket([2.5, 21.5], [1, -1]))), [], 3);
+            % an arrow to each corner, its head at the corner, its shaft from near the middle
+            d = corner_arrows_distance(x, y, true);
         case 'exit_full_screen'
-            % a bracket in each corner, its point towards the middle, its arms outward
-            d = min(cat(3, ...
-                polyline_distance(x, y, corner_bracket([9.5, 9.5], [-1, -1])), ...
-                polyline_distance(x, y, corner_bracket([14.5, 9.5], [1, -1])), ...
-                polyline_distance(x, y, corner_bracket([14.5, 14.5], [1, 1])), ...
-                polyline_distance(x, y, corner_bracket([9.5, 14.5], [-1, 1]))), [], 3);
+            % an arrow from each corner, its head near the middle, its shaft from the corner
+            d = corner_arrows_distance(x, y, false);
         otherwise
             error('button_icon:unknown', 'No icon is called %s.', name);
     end
@@ -84,16 +77,33 @@ function cdata = button_icon(name, colour, background, plate)
     cdata = cdata + alpha .* (reshape(colour, 1, 1, 3) - cdata);
 end
 
-function points = corner_bracket(corner, arms)
-% CORNER_BRACKET  The vertices of an L-shaped bracket, n-by-2 units: its point at corner,
-%   [x y], its two arms 6 units long, across in the direction arms(1), 1 or -1, and down
-%   in the direction arms(2), the point rounded to a radius of 2 units, so the stroke
-%   meets the pixel grid at many angles and is anti-aliased all along its bend.
-    arm = 6;
-    radius = 2;
-    turn = linspace(0, pi / 2, 9)';
-    bend = corner + radius * arms - radius * [arms(1) * sin(turn), arms(2) * cos(turn)];
-    points = [corner + [arms(1) * arm, 0]; bend; corner + [0, arms(2) * arm]];
+function d = corner_arrows_distance(x, y, outward)
+% CORNER_ARROWS_DISTANCE  Each point's distance to four diagonal arrows, one per corner.
+%   Each arrow runs along a diagonal between a corner of the glyph, 2.5 units in from
+%   the grid's edge, and a point 9.25 units in from that edge, 2.75 from the middle
+%   along each axis, so the four shafts stay apart there. Its head is an L with arms 5
+%   units long, along the edges' directions: at the corner, pointing out, with outward
+%   true, to enter full screen; at the inner end, pointing in, with outward false, to
+%   leave it. The joins are round, as every polyline's is.
+    edge = 2.5;  % the corners' distance in from the grid's edge, units
+    inner = 9.25;  % the inner ends' distance in from it
+    arm = 5;  % each arm of a head
+    d = inf(size(x));
+    for corner = [edge, edge; 24 - edge, edge; 24 - edge, 24 - edge; edge, 24 - edge]'
+        towards = sign(12 - corner');  % from the corner towards the middle, [across down]
+        outer_end = corner';
+        inner_end = outer_end + towards * (inner - edge);
+        if outward
+            tip = outer_end;
+            back = towards;  % the arms run from the tip back towards the middle
+        else
+            tip = inner_end;
+            back = -towards;
+        end
+        d = min(d, polyline_distance(x, y, [outer_end; inner_end]));
+        d = min(d, polyline_distance(x, y, [tip + [back(1) * arm, 0]; tip; ...
+            tip + [0, back(2) * arm]]));
+    end
 end
 
 function d = polyline_distance(x, y, points)

@@ -2,10 +2,10 @@ classdef test_explore_click < mandelbrot_test_case
 % TEST_EXPLORE_CLICK  Tests for EXPLORE_CLICK, the click-to-zoom callback, in a hidden figure.
 %   results = runtests('tests/test_explore_click.m')
 %
-%   Each test builds the explore state the way MANDELBROT does, at a small frame size:
-%   an EXPLORER_STATE, a hidden figure whose axes fill it, the two coordinate boxes, and
-%   a first frame drawn with SHOW_FRAME in 'explore' mode. It then sets the figure's
-%   CurrentPoint (which moves the axes' CurrentPoint) and SelectionType, and calls the
+%   Each test builds the explore state the way MANDELBROT does, at a small frame size: an
+%   EXPLORER_STATE, a hidden figure whose axes fill it, and a first frame drawn with
+%   SHOW_FRAME in 'explore' mode. It then sets the figure's CurrentPoint (which moves the
+%   axes' CurrentPoint) and SelectionType, and calls the
 %   WindowButtonDownFcn that show_frame installed. A normal click must divide the width
 %   by 1 / zoom_rect_frac, an alt click multiply it, and any other click keep it; every
 %   click must recentre on the complex point under the pointer and draw the frame
@@ -219,7 +219,6 @@ function [fig, state] = start_explorer(test_case, device, earlier_map)
     state = explorer_state();
     state.resolution = [60, 40];
     state.center = -0.5 + 0.1i;
-    state.location = state.center;
     state.width = 3;
     state.depth_levels = 50;
     state.colour_mode = 'smooth';
@@ -237,8 +236,6 @@ function [fig, state] = start_explorer(test_case, device, earlier_map)
         'Position', [100, 100, state.resolution]);
     test_case.addTeardown(@close, fig);
     state.frame_axes = axes(fig, 'Position', [0, 0, 1, 1]);
-    state.show_x_center = uicontrol(fig, 'Style', 'text');
-    state.show_y_center = uicontrol(fig, 'Style', 'text');
     fig.Units = 'normalized';  % as mandelbrot leaves it; CurrentPoint is then in [0 1]
     show_frame(state, frame_values(state.width, state.center, state.resolution, ...
         state.depth_levels, state.colour_mode, device));
