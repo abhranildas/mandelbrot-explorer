@@ -2,7 +2,10 @@
 
 An interactive Mandelbrot set explorer for MATLAB: click to explore, deep zoom, GPU acceleration, save images and zoom movies.
 
-![A zoom movie made with the explorer](docs/images/zoom.gif)
+<p>
+<img src="docs/images/zoom2.gif" alt="A zoom movie made with the explorer" width="49%">
+<img src="docs/images/zoom.gif" alt="Another zoom movie made with the explorer" width="49%">
+</p>
 
 ## Getting started
 
