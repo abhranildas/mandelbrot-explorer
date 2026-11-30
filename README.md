@@ -9,6 +9,7 @@ An interactive Mandelbrot set explorer for MATLAB: click to explore, deep zoom, 
 
 <p>
 <img src="docs/images/zoom3.gif" alt="A third zoom movie made with the explorer" width="49%">
+<img src="docs/images/zoom4.gif" alt="A fourth zoom movie made with the explorer" width="49%">
 </p>
 
 ## Getting started
