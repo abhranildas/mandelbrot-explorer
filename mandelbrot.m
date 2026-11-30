@@ -259,14 +259,13 @@ function mandelbrot(options)
 %                        usable GPU at launch the checkbox is disabled, greyed out, with a
 %                        tooltip saying why, and a computation_mode input of 'gpu' gives
 %                        the same warning and launches on the CPU, the checkbox cleared.
-%                        Its caption is 'GPU', and with a usable GPU its label names
-%                        it, its short name (GPU_SHORT_NAME of gpuDevice().Name, read
-%                        once at launch), such as 'RTX 4080', its full name in the
-%                        tooltip; without one the label is 'None', and if gpuDevice
-%                        errors, 'Use' (GPU_CHECKBOX_TEXT). A label too long for 96
-%                        pixels, wider than 'RX 9070 XT', is cut short with an ellipsis
-%                        (SHORTEN_TO_FIT). The label was 'GPU: ' and the name, with no
-%                        caption.
+%                        It has no caption: its label says what it does, 'Use GPU',
+%                        with a usable GPU's short name after it in brackets
+%                        (GPU_SHORT_NAME of gpuDevice().Name, read once at launch),
+%                        such as 'Use GPU (RTX 4080)', its full name in the tooltip;
+%                        without one, or if gpuDevice errors, just 'Use GPU'
+%                        (GPU_CHECKBOX_TEXT). A name too long for 170 pixels is cut
+%                        short with an ellipsis inside the brackets.
 %     scale bar          not a control: a light line with a tick at each end, in a small
 %                        axes of its own at the right end of the row, with the distance
 %                        it stands for above it, 1, 2 or 5 times a power of ten, such as
@@ -367,7 +366,7 @@ function mandelbrot(options)
 %   pixels tall, from 6 up in their line, and the four icon buttons 24 square, from 6 up,
 %   each a thin-stroke icon (BUTTON_ICON). Each box and menu has a caption above it, 19
 %   pixels tall, from 30 up, as wide as its text (ROW_CAPTION): 'Zoom x' (with a
-%   multiplication sign), 'Colourmap', 'Colours', 'Levels', 'Resolution', 'GPU' and
+%   multiplication sign), 'Colourmap', 'Colours', 'Levels', 'Resolution' and
 %   'Seconds'; each menu is as wide as its widest entry with its arrow (MENU_WIDTH), and
 %   the colour-levels box as its caption, at least 44. The scale bar's line is level with
 %   the controls' middle, and its distance written above it.
@@ -445,9 +444,8 @@ function mandelbrot(options)
 %                     log_colour: the linear colour scale is gone, both modes are log
 %   cmap_name         the escapes' colormap: one of the colourmap menu's names, in any
 %                     case (the explorer's own Lagoon, Ember, Aurora, Opal and Frost,
-%                     PALETTE_COLORMAP, then MATLAB's Jet, HSV, Hot, Cool, Spring,
-%                     Summer, Autumn, Winter, Gray, Bone, Copper, Pink and Lines);
-%                     default 'hot'
+%                     PALETTE_COLORMAP, then MATLAB's Jet, HSV, Spring, Gray and
+%                     Copper); default 'ember'
 %   computation_mode  'cpu' or 'gpu', in any case; default 'gpu' if canUseGPU() is
 %                     true, else 'cpu'. 'gpu' without a usable GPU warns
 %                     (mandelbrot:no_gpu) and launches on the CPU
@@ -543,7 +541,7 @@ function mandelbrot(options)
             mustBeGreaterThan(options.zoom_rect_frac, 0), ...
             mustBeLessThan(options.zoom_rect_frac, 1)} = 0.1
         options.colour_mode {must_be_colour_mode} = 'smooth'
-        options.cmap_name {must_be_colormap_name} = 'hot'
+        options.cmap_name {must_be_colormap_name} = 'ember'
         options.computation_mode {must_be_computation_mode} = default_computation_mode()
         options.max_search_depth {must_be_search_cap} = []
         options.movie_seconds {must_be_movie_time} = []
@@ -626,7 +624,7 @@ function mandelbrot(options)
     setappdata(fig, 'explorer_state', state);  % the window's state, kept with it
 
     % the settings the controls below set, from the inputs (see the header)
-    state.cmap_name = lower(char(options.cmap_name));  % by default 'hot'
+    state.cmap_name = lower(char(options.cmap_name));  % by default 'ember'
     state.max_search_depth = double(options.max_search_depth);  % empty: the default
     state.movie_seconds = double(options.movie_seconds);  % by default empty: automatic
     state.movie_start_width = max(5, initial_width);  % the movie's first frame: the set
@@ -783,18 +781,20 @@ function mandelbrot(options)
     resolution_menu.Position(3) = menu_width(resolution_menu);
     resolution_label = row_caption(fig, 'Resolution');
 
-    % The GPU checkbox, captioned 'GPU' as the boxes and menus are: its label the GPU's
-    % short name (GPU_SHORT_NAME), with its full name in the tooltip, or 'None' without
-    % one (GPU_CHECKBOX_TEXT); as wide as its text with 18 pixels for the glyph, at least
-    % 44 and at most 96, a name too long for that cut short with an ellipsis
-    % (SHORTEN_TO_FIT), 'RX 9070 XT' still whole
-    gpu_caption = row_caption(fig, 'GPU');
-    [gpu_label, gpu_tip] = gpu_checkbox_text();
+    % The GPU checkbox, with no caption: its label 'Use GPU', and a usable GPU's short
+    % name (GPU_SHORT_NAME) after it in brackets, with its full name in the tooltip
+    % (GPU_CHECKBOX_TEXT); as wide as its text with 18 pixels for the glyph, at most
+    % 170, a name too long for that cut short with an ellipsis inside the brackets
+    [gpu_label, gpu_tip, gpu_name] = gpu_checkbox_text();
     gpu_mode = uicontrol(fig, ...
-        'Style', 'checkbox', 'Position', [1, 6, 44, 24], 'String', gpu_label, ...
+        'Style', 'checkbox', 'Position', [1, 6, 60, 24], 'String', gpu_label, ...
         'Value', double(strcmp(state.computation_mode, 'gpu')), ...
         'TooltipString', gpu_tip, 'Visible', 'on', 'Callback', @set_gpu_mode);
-    gpu_mode.Position(3) = max(44, shorten_to_fit(gpu_mode, 18, 96));
+    while gpu_mode.Extent(3) + 18 > 170 && numel(gpu_name) > 1
+        gpu_name = strtrim(gpu_name(1:end - 1));
+        gpu_mode.String = sprintf('Use GPU (%s%s)', gpu_name, char(8230));
+    end
+    gpu_mode.Position(3) = ceil(gpu_mode.Extent(3)) + 18;
     if ~canUseGPU()
         set(gpu_mode, 'Enable', 'off', ...
             'TooltipString', 'No usable GPU (canUseGPU() is false)');
@@ -845,7 +845,7 @@ function mandelbrot(options)
         row_item([levels_box, levels_label], [0, 6; 0, 30], both), ...
         row_item([resolution_menu, resolution_label], [0, 6; 0, 30], both, ...
         group_rules(2)), ...
-        row_item([gpu_mode, gpu_caption], [0, 6; 0, 30], both), ...
+        row_item(gpu_mode, [0, 6], both), ...
         row_item([full_screen_holder, camera_holder, zoom_movie_holder, ...
         make_movie_holder, movie_time, movie_time_label], [0, 6; 24 + 6, 6; ...
         2 * (24 + 6), 6; make_movie_across, 6; time_across, 6; time_across, 30], ...
@@ -1980,31 +1980,6 @@ function width = menu_width(menu)
     width = ceil(widest) + 19;
 end
 
-function width = shorten_to_fit(control, glyph, widest)
-% SHORTEN_TO_FIT  Cut a control's text short, with an ellipsis, until it fits a width.
-%   width = shorten_to_fit(control, glyph, widest)
-%
-%   While the control's text Extent with glyph pixels more is wider than widest, its
-%   String loses its last character and ends in an ellipsis, char(8230), instead; the
-%   String is left whole if it fits. Its tooltip should give it whole.
-%
-% Inputs
-%   control  handle of a uicontrol with a one-line String
-%   glyph    pixels beside the text, such as a checkbox's glyph
-%   widest   the widest the control may be, pixels
-% Output
-%   width    the width the control's text needs now, its Extent and glyph, pixels
-%
-% See also MANDELBROT
-
-    text = char(control.String);
-    while control.Extent(3) + glyph > widest && numel(text) > 1
-        text = strtrim(text(1:end - 1));
-        control.String = [text, char(8230)];
-    end
-    width = ceil(control.Extent(3)) + glyph;
-end
-
 function render_frame = movie_frame_renderer(plan, movie_center, depth_levels, ...
     colour_mode, computation_mode, search_cap, cmap_name)
 % MOVIE_FRAME_RENDERER  Make Movie's frame k, cut from keyframes, as a function of k.
@@ -2289,10 +2264,9 @@ function names = colormap_names()
 % Inputs
 %   none
 % Output
-%   names  18-by-1 cell array of char
+%   names  10-by-1 cell array of char
 
-    names = [palette_colormap(); {'Jet'; 'HSV'; 'Hot'; 'Cool'; 'Spring'; 'Summer'; ...
-        'Autumn'; 'Winter'; 'Gray'; 'Bone'; 'Copper'; 'Pink'; 'Lines'}];
+    names = [palette_colormap(); {'Jet'; 'HSV'; 'Spring'; 'Gray'; 'Copper'}];
 end
 
 function center = whole_set_center()
@@ -2325,35 +2299,37 @@ function width = whole_set_width()
     width = 5;
 end
 
-function [label, tip] = gpu_checkbox_text()
+function [label, tip, name] = gpu_checkbox_text()
 % GPU_CHECKBOX_TEXT  The GPU checkbox's label and tooltip, naming the GPU if there is one.
-%   [label, tip] = gpu_checkbox_text()
+%   [label, tip, name] = gpu_checkbox_text()
 %
-%   The checkbox's caption, 'GPU', says what it is, so its label names the device: with
-%   a usable GPU (canUseGPU()), its short name (GPU_SHORT_NAME of gpuDevice().Name),
-%   such as 'RTX 4080', and the tooltip gives the full name. Without one the label is
-%   'None', with an empty tooltip, which MANDELBROT replaces with one saying why the
-%   checkbox is disabled; if gpuDevice errors, it is 'Use', and the tooltip says what
-%   ticking it does.
+%   The label says what the checkbox does, 'Use GPU', and with a usable GPU
+%   (canUseGPU()) its short name follows in brackets (GPU_SHORT_NAME of
+%   gpuDevice().Name), such as 'Use GPU (RTX 4080)', the tooltip giving the full name.
+%   Without one the tooltip is empty, which MANDELBROT replaces with one saying why the
+%   checkbox is disabled; if gpuDevice errors, the label is plain 'Use GPU' and the
+%   tooltip says what ticking it does.
 %
 % Inputs
 %   none
-% Output
+% Outputs
 %   label  the checkbox's String, char
 %   tip    its TooltipString, char
+%   name   the short name in the label's brackets, char, '' if there is none
 
-    label = 'None';
+    label = 'Use GPU';
     tip = '';
+    name = '';
     if ~canUseGPU()
         return
     end
-    label = 'Use';
     tip = 'Compute on the GPU when ticked, on the CPU when cleared';
     try
         device = gpuDevice();
-        name = char(device.Name);
-        label = gpu_short_name(name);
-        tip = sprintf('%s: compute on it when ticked, on the CPU when cleared', name);
+        full_name = char(device.Name);
+        name = gpu_short_name(full_name);
+        label = sprintf('Use GPU (%s)', name);
+        tip = sprintf('%s: compute on it when ticked, on the CPU when cleared', full_name);
     catch
         % keep the plain label: the checkbox works without the name
     end

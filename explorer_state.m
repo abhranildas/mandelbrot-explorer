@@ -34,7 +34,7 @@ classdef explorer_state < handle
 %   computation_mode  'cpu' (default) or 'gpu'
 %   max_search_depth  hard cap on the search for the frame's shallowest escape, step
 %                     index, or empty (default) for GENERATE_FRAME's default
-%   cmap_name         name of the escapes' colormap function, char, 'hot' by default
+%   cmap_name         name of the escapes' colormap function, char, 'ember' by default
 %   zoom_rect_frac    zoom rectangle as a fraction of the frame, also the zoom factor;
 %                     MANDELBROT's zoom menu sets it to 1 / its entry
 %   zoom_rect_size    zoom rectangle size [width height], pixels, zoom_rect_frac *
@@ -72,7 +72,7 @@ classdef explorer_state < handle
         colour_mode = 'smooth'
         computation_mode = 'cpu'
         max_search_depth = []
-        cmap_name = 'hot'
+        cmap_name = 'ember'
         zoom_rect_frac
         zoom_rect_size
         app_mode = 'explore'

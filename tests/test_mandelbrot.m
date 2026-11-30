@@ -271,11 +271,10 @@ classdef test_mandelbrot < mandelbrot_test_case
             names = menu.String;
             test_case.verifyEqual(names(1:5), palette_colormap(), ...
                 'the explorer''s own palettes first');
-            test_case.verifyEqual(names(6:end), {'Jet'; 'HSV'; 'Hot'; 'Cool'; 'Spring'; ...
-                'Summer'; 'Autumn'; 'Winter'; 'Gray'; 'Bone'; 'Copper'; 'Pink'; 'Lines'}, ...
+            test_case.verifyEqual(names(6:end), {'Jet'; 'HSV'; 'Spring'; 'Gray'; 'Copper'}, ...
                 'then MATLAB''s');
-            test_case.verifyEqual(names{menu.Value}, 'Hot', 'Hot is selected at launch');
-            test_case.verifyEqual(state.cmap_name, 'hot', 'cmap_name at launch');
+            test_case.verifyEqual(names{menu.Value}, 'Ember', 'Ember is selected at launch');
+            test_case.verifyEqual(state.cmap_name, 'ember', 'cmap_name at launch');
             frame = state.depth_map;
             [n_colours, colour_limits] = colour_scale(frame);  % one row per escape (B2.25)
             for k = 1:numel(names)
@@ -1076,7 +1075,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             test_case.verifyEqual(state.computation_mode, 'cpu', 'the default is the CPU');
             box = find_control(fig, 'set_gpu_mode');
             test_case.verifyEqual(box.Value, 0, 'cleared at launch');
-            test_case.verifyEqual(box.String, 'None', 'no GPU to name');
+            test_case.verifyEqual(box.String, 'Use GPU', 'no GPU to name');
             test_case.verifyEqual(char(box.Enable), 'off', 'disabled');
             test_case.verifyNotEmpty(box.TooltipString, 'the tooltip says why');
             box.Value = 1;
@@ -1121,7 +1120,7 @@ classdef test_mandelbrot < mandelbrot_test_case
 
         function labels_name_their_settings_without_set(test_case)
             % Each caption names what its control sets, without a 'Set ' in front of it,
-            % in both modes: 'Colormap', 'Colours', 'Levels', 'Resolution' and 'GPU', and
+            % in both modes: 'Colourmap', 'Colours', 'Levels' and 'Resolution', and
             % 'Zoom x' in explore mode or 'Seconds' in movie mode.
             fig = start_gui(test_case);
             texts = findall(fig, 'Type', 'uicontrol', 'Style', 'text');
@@ -1136,8 +1135,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                 [app_mode, mode_label, hidden] = row{:};
                 switch_mode(fig, app_mode);
                 drawnow
-                for text = {'Colourmap', 'Colours', 'Levels', 'Resolution', ...
-                        'GPU', mode_label}
+                for text = {'Colourmap', 'Colours', 'Levels', 'Resolution', mode_label}
                     label = findall(fig, 'Type', 'uicontrol', 'Style', 'text', ...
                         'String', text{1});
                     test_case.assertSize(label, [1, 1], sprintf('one "%s" label', text{1}));
@@ -1770,33 +1768,31 @@ classdef test_mandelbrot < mandelbrot_test_case
         end
 
         function gpu_checkbox_names_the_gpu(test_case)
-            % With a usable GPU the checkbox reads the GPU's short name, under the caption
-            % 'GPU', its full name in the tooltip, and is wide enough for it
+            % With a usable GPU the checkbox reads 'Use GPU (<short name>)', with no
+            % caption, its full name in the tooltip, and is wide enough for it
             % (verify_row_layout).
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
             fig = start_gui(test_case);
             device = gpuDevice();
             box = find_control(fig, 'set_gpu_mode');
-            full_label = gpu_short_name(device.Name);
+            full_label = sprintf('Use GPU (%s)', gpu_short_name(device.Name));
             shown = box.String;
-            if endsWith(shown, char(8230))  % a long name, cut short to fit
-                test_case.verifyTrue(startsWith(full_label, shown(1:end - 1)), ...
+            if endsWith(shown, [char(8230), ')'])  % a long name, cut short to fit
+                test_case.verifyTrue(startsWith(full_label, shown(1:end - 2)), ...
                     'the label names the GPU, cut short');
             else
                 test_case.verifyEqual(shown, full_label, 'the label names the GPU');
             end
-            test_case.verifyLessThanOrEqual(box.Position(3), 96, 'at most 96 wide');
+            test_case.verifyLessThanOrEqual(box.Position(3), 170, 'at most 170 wide');
             caption = findall(fig, 'Type', 'uicontrol', 'Style', 'text', 'String', 'GPU');
-            test_case.assertSize(caption, [1, 1], 'one caption, ''GPU''');
-            test_case.verifyEqual(caption.Position(1), box.Position(1), 'over the checkbox');
-            test_case.verifyEqual(caption.Position(2), box.Position(2) + 24, 'just above it');
+            test_case.verifyEmpty(caption, 'no caption above it');
             test_case.verifySubstring(char(box.TooltipString), char(device.Name), ...
                 'the tooltip gives its full name');
             verify_row_layout(test_case, fig, 'the GPU named');
         end
 
         function long_gpu_name_is_cut_to_fit(test_case)
-            % A GPU name too long for the checkbox's 96 pixels is cut short with an
+            % A GPU name too long for the checkbox's 170 pixels is cut short with an
             % ellipsis, its full name still in the tooltip, played by a temporary
             % gpuDevice first on the path that names a long one.
             test_case.assumeTrue(canUseGPU(), 'No usable GPU (canUseGPU() is false).');
@@ -1810,10 +1806,11 @@ classdef test_mandelbrot < mandelbrot_test_case
             fig = start_gui(test_case, 'computation_mode', 'cpu', 'resolution', [300, 200]);
             box = find_control(fig, 'set_gpu_mode');
             shown = box.String;
-            test_case.verifyEqual(shown(end), char(8230), 'cut short, with an ellipsis');
-            test_case.verifyTrue(startsWith(gpu_short_name(name), ...
-                shown(1:end - 1)), 'the start of the label');
-            test_case.verifyLessThanOrEqual(box.Position(3), 96, 'at most 96 wide');
+            test_case.verifyEqual(shown(end - 1:end), [char(8230), ')'], ...
+                'cut short, with an ellipsis inside the brackets');
+            test_case.verifyTrue(startsWith(sprintf('Use GPU (%s)', gpu_short_name(name)), ...
+                shown(1:end - 2)), 'the start of the label');
+            test_case.verifyLessThanOrEqual(box.Position(3), 170, 'at most 170 wide');
             test_case.verifySubstring(char(box.TooltipString), name, 'the full name');
             verify_row_layout(test_case, fig, 'a long GPU name');
         end
@@ -2398,7 +2395,7 @@ function defaults = launch_defaults()
     end
     defaults = struct('center', -0.840018751752590 + 0.224304941677271i, 'width', 5, ...
         'resolution', [1100, 600], 'depth_levels', 50, 'zoom_rect_frac', 0.1, ...
-        'colour_mode', 'smooth', 'cmap_name', 'hot', 'computation_mode', computation_mode, ...
+        'colour_mode', 'smooth', 'cmap_name', 'ember', 'computation_mode', computation_mode, ...
         'max_search_depth', [], 'movie_seconds', [], 'movie_file', '', ...
         'screenshot_folder', 'screenshots');
 end

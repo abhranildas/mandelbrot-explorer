@@ -14,9 +14,8 @@ classdef test_escape_colormap < mandelbrot_test_case
 
     properties (Constant)
         % the GUI's colormap menu
-        names = {'lagoon', 'ember', 'aurora', 'opal', 'frost', 'jet', 'hsv', 'hot', ...
-            'cool', 'spring', 'summer', 'autumn', 'winter', 'gray', 'bone', 'copper', ...
-            'pink', 'lines'}
+        names = {'lagoon', 'ember', 'aurora', 'opal', 'frost', 'jet', 'hsv', 'spring', ...
+            'gray', 'copper'}
     end
 
     methods (Test)
