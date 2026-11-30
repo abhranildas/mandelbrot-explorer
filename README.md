@@ -12,6 +12,10 @@ An interactive Mandelbrot set explorer for MATLAB: click to explore, deep zoom, 
 <img src="docs/images/zoom4.gif" alt="A fourth zoom movie made with the explorer" width="49%">
 </p>
 
+<p>
+<img src="docs/images/zoom5.gif" alt="A fifth zoom movie made with the explorer" width="49%">
+</p>
+
 ## Getting started
 
 1. Get the code: `git clone https://github.com/abhranildas/mandelbrot-explorer.git` (or **Code → Download ZIP** and unzip).
