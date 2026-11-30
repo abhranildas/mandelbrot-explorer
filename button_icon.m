@@ -80,14 +80,14 @@ end
 
 function d = corner_arrows_distance(x, y, outward)
 % CORNER_ARROWS_DISTANCE  Each point's distance to two diagonal arrows, top right and bottom left.
-%   Each arrow runs along the rising diagonal between a corner of the glyph, 3 units
+%   Each arrow runs along the rising diagonal between a corner of the glyph, 3.2 units
 %   in from the grid's edge, and a point 10.5 units in from that edge, 1.5 from the
 %   middle along each axis, so the two shafts stay apart there. Two arrows rather than
 %   four, which crowded the 24 pixels into a blot. Its head is an L with arms 6 units
 %   long, along the edges' directions: at the corner, pointing out, with outward
 %   true, to enter full screen; at the inner end, pointing in, with outward false, to
 %   leave it. The joins are round, as every polyline's is.
-    edge = 3;  % the corners' distance in from the grid's edge, units
+    edge = 3.2;  % the corners' distance in from the grid's edge, units
     inner = 10.5;  % the inner ends' distance in from it
     arm = 6;  % each arm of a head
     d = inf(size(x));

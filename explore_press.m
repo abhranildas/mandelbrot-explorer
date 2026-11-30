@@ -16,9 +16,9 @@ function explore_press(state)
 %   leaves the view, depth_map and the frame on screen as they were (B2.39).
 %   Any other press, a right click, a double click, or one off the frame or before
 %   there is a frame, goes straight to EXPLORE_CLICK in explore mode, as before, and
-%   does nothing in movie mode. While the button is held the window's
-%   WindowButtonMotionFcn and WindowButtonUpFcn are this press's; both are put back as
-%   they were when it is let go.
+%   does nothing in movie mode. A press on the dock (POINT_OVER_DOCK) does nothing.
+%   While the button is held the window's WindowButtonMotionFcn and WindowButtonUpFcn
+%   are this press's; both are put back as they were when it is let go.
 %
 % Inputs
 %   state  the window's EXPLORER_STATE, a handle object; reads frame_axes, app_mode,
@@ -27,8 +27,12 @@ function explore_press(state)
 % Output
 %   none
 %
-% See also EXPLORE_CLICK, SHOW_FRAME, SHIFT_CENTER, GRAB_POINTER, MANDELBROT
+% See also EXPLORE_CLICK, SHOW_FRAME, SHIFT_CENTER, GRAB_POINTER, MANDELBROT,
+%          POINT_OVER_DOCK
 
+    if point_over_dock(state)
+        return  % a press on the dock: neither a click nor a drag
+    end
     frame_axes = state.frame_axes;
     fig = ancestor(frame_axes, 'figure');
     explore = strcmp(state.app_mode, 'explore');

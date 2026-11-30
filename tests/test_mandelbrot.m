@@ -690,8 +690,8 @@ classdef test_mandelbrot < mandelbrot_test_case
 
         function deep_drag_keeps_every_digit(test_case)
             % At width 1e-40, a drag moves the centre's decimal text by the drag's
-            % offset exactly, to a ten-thousandth of a pixel (SHIFT_CENTER), and keeps
-            % it as text, with the digits a double would lose.
+            % offset, to within a pixel of the pointer's rounding (SHIFT_CENTER), and
+            % keeps it as text, with the digits a double would lose.
             center = ["-0.743643887037158704752191506114774", ...
                 "0.131825904205311970493132056385139"];
             [fig, state] = start_gui(test_case, 'resolution', [120, 80], ...
@@ -706,7 +706,9 @@ classdef test_mandelbrot < mandelbrot_test_case
             for p = 1:2
                 change = java.math.BigDecimal(char(after(p))).subtract( ...
                     java.math.BigDecimal(char(before(p)))).doubleValue();
-                test_case.verifyEqual(change, shift(p), 'AbsTol', spacing(p) * 1e-4, ...
+                % to within a pixel: the window rounds where the pointer is to whole
+                % screen pixels, and the frame need not start at the window's corner
+                test_case.verifyEqual(change, shift(p), 'AbsTol', spacing(p) * 1.0001, ...
                     sprintf('part %d moved by the drag', p));
             end
             test_case.verifyEqual(state.width, 1e-40, 'the same width');
@@ -2397,8 +2399,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                 for click = {'normal', 'alt'}
                     fig.CurrentPoint = point' ./ window(3:4);
                     fig.SelectionType = click{1};
-                    callback = fig.WindowButtonDownFcn;
-                    callback(fig, []);
+                    press_and_release(fig);
                     test_case.verifyEqual({state.center, state.width}, view, ...
                         sprintf('a %s click at [%g %g] on the dock', click{1}, point));
                 end
@@ -2407,8 +2408,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                 'nothing computed');
             fig.CurrentPoint = (dock(1:2) + [dock(3) / 2, dock(4) + 2]) ./ window(3:4);
             fig.SelectionType = 'normal';
-            callback = fig.WindowButtonDownFcn;
-            callback(fig, []);
+            press_and_release(fig);
             test_case.verifyEqual(state.width, view{2} / 10, 'RelTol', 4 * eps, ...
                 'a click just above the dock zooms');
         end
