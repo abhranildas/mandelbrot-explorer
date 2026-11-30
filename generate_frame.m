@@ -52,8 +52,9 @@ function [depth_map, smooth_map] = generate_frame(width, center, resolution, dep
 %   escape depths are returned as well, as smooth_map: SMOOTH_DEPTH's normalised
 %   iteration count nu, from each escaped pixel's value at its escape step, iterated on
 %   past it, so continuous across the contours of depth_map. All three paths, CPU, GPU
-%   and perturbation, keep that value, and give the same nu to the bit, since it is
-%   taken on the CPU from escape values that are. Then the frame is iterated two steps further
+%   and perturbation, keep that value, and give the same nu: to the bit on the direct
+%   paths, since it is taken on the CPU from escape values that are, and within a
+%   rounding step by perturbation, whose GPU path takes it on the GPU. Then the frame is iterated two steps further
 %   than depth_levels asks, to step m + depth_levels + 1, and depth_map is cut back to
 %   m + depth_levels - 1, which leaves it what it is with one output, since an escape's
 %   step does not depend on how far the frame runs. smooth_map holds nu for every pixel
