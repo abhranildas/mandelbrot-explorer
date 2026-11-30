@@ -318,22 +318,23 @@ classdef test_mandelbrot < mandelbrot_test_case
         end
 
         function launch_hint_shows_and_goes_away(test_case)
-            % At launch a hint, 'Left-click to zoom in, right-click to zoom out', is
+            % At launch a hint, 'Scroll down or left-click to zoom in, ...', is
             % drawn over the frame near its top, centred, white on a semi-transparent
             % box, and takes no click; no other window opens (start_gui). It is in no
             % screenshot. It goes on the first click, and otherwise after about 5 s, and
             % its timer goes with the window.
             test_case.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
             [fig, state] = start_gui(test_case, 'launch_hint', true, ...
-                'resolution', [600, 300], 'screenshot_folder', 'shots');
+                'resolution', [800, 300], 'screenshot_folder', 'shots');
             hint = findall(fig, 'Tag', 'launch_hint');
             test_case.assertNumElements(hint, 2, 'a hint, its text and its box');
             words = findall(hint, 'Type', 'text');
             box = findall(hint, 'Type', 'patch');
             test_case.verifyEqual(words.String, ['Scroll down or left-click to zoom in, ', ...
-                'scroll up or right-click to zoom out'], 'the hint''s text, on one line');
+                'scroll up or right-click to zoom out, drag to pan'], ...
+                'the hint''s text, on one line');
             test_case.verifyEqual(words.Parent, state.frame_axes, 'over the frame');
-            test_case.verifyEqual(words.Position(1), 300.5, 'AbsTol', 1e-9, 'centred across');
+            test_case.verifyEqual(words.Position(1), 400.5, 'AbsTol', 1e-9, 'centred across');
             test_case.verifyLessThan(words.Position(2), 75, 'near the top');
             test_case.verifyGreaterThan(box.FaceAlpha, 0, 'the box: seen');
             test_case.verifyLessThan(box.FaceAlpha, 1, 'the box: semi-transparent');
@@ -355,7 +356,8 @@ classdef test_mandelbrot < mandelbrot_test_case
             box = findall(fig, 'Tag', 'launch_hint', 'Type', 'patch');
             test_case.verifyEqual(reshape(cellstr(words.String), 1, []), ...
                 {'Scroll down or left-click to zoom in,', ...
-                'scroll up or right-click to zoom out'}, 'on a narrow frame, on two lines');
+                'scroll up or right-click to zoom out,', 'drag to pan'}, ...
+                'on a narrow frame, on three lines');
             test_case.verifyGreaterThanOrEqual(min(box.XData), 0.5, 'the box on the frame');
             test_case.verifyLessThanOrEqual(max(box.XData), 300.5, 'the box on the frame');
             test_case.verifyGreaterThanOrEqual(min(box.YData), 0.5, 'the box on the frame');
@@ -628,9 +630,107 @@ classdef test_mandelbrot < mandelbrot_test_case
             end
         end
 
+        function drag_pans_the_view_with_a_grabbing_hand(test_case)
+            % A left press on the frame, moved more than 4 pixels with the button held,
+            % pans: while it is held the pointer is a closed hand (GRAB_POINTER), the
+            % zoom rectangle is hidden and the frame follows the pointer, with nothing
+            % computed; let go, the point that was under the pointer is under it again,
+            % at the same width, the frame computed there, and the pointer and the mouse
+            % callbacks are as they were (EXPLORE_PRESS).
+            [fig, state] = start_gui(test_case, 'resolution', [600, 400], ...
+                'computation_mode', 'cpu');
+            before = {state.center, state.width};
+            pointer = fig.Pointer;
+            motion = func2str(fig.WindowButtonMotionFcn);
+            [hand, hotspot] = grab_pointer();
+            [moved, during] = drag(fig, [0.5, 0.5], [0.6, 0.4]);
+            test_case.verifyEqual(during.pointer, 'custom', 'a custom pointer while held');
+            test_case.verifyEqual(during.cdata, hand, 'the closed hand');
+            test_case.verifyEqual(during.hotspot, hotspot, 'its hotspot');
+            test_case.verifyEqual(during.rect, 'off', 'the zoom rectangle hidden');
+            test_case.verifyEqual(during.xlim, [0.5, 600.5] - moved(1), 'AbsTol', 1e-9, ...
+                'the frame follows the pointer across');
+            test_case.verifyEqual(during.ylim, [0.5, 400.5] - moved(2), 'AbsTol', 1e-9, ...
+                'and down');
+            test_case.verifyEqual(during.computed, before, 'nothing computed while held');
+            test_case.verifyEqual(moved, [60, 40], 'AbsTol', 1.5, ...
+                'the pointer moved 60 right and 40 down');
+            test_case.verifyEqual(fig.Pointer, pointer, 'the pointer put back');
+            test_case.verifyEmpty(fig.WindowButtonUpFcn, 'no button-up callback left');
+            test_case.verifyEqual(func2str(fig.WindowButtonMotionFcn), motion, ...
+                'the zoom rectangle follows the pointer again');
+            test_case.verifyEqual(state.width, before{2}, 'the same width');
+            spacing = before{2} ./ (state.resolution - 1) .* ...
+                [1, state.resolution(2) / state.resolution(1)];
+            expected = before{1} + complex(-moved(1) * spacing(1), moved(2) * spacing(2));
+            test_case.verifyEqual(state.center, expected, 'AbsTol', 1e-12, ...
+                'the point under the pointer stays under it');
+            test_case.verifyEqual(fig.CurrentAxes.XLim, [0.5, 600.5], 'the axes as before');
+            verify_drawn_frame(test_case, fig, 'after a drag');
+        end
+
+        function small_move_is_still_a_click(test_case)
+            % A press let go within 4 pixels of where it went down is a click: it zooms
+            % in on the point under the pointer as it is let go.
+            [fig, state] = start_gui(test_case, 'resolution', [600, 400], ...
+                'computation_mode', 'cpu');
+            before = {state.center, state.width};
+            pointer = fig.Pointer;
+            [~, ~, pixel] = drag(fig, [0.3, 0.6], [0.3 + 2 / 600, 0.6]);
+            test_case.verifyEqual(state.width, state.zoom_rect_frac * before{2}, ...
+                'RelTol', 4 * eps, 'zoomed in');
+            test_case.verifyEqual(state.center, complex_at_pixel(pixel, before{1}, ...
+                before{2}, state.resolution), 'on the point let go at');
+            test_case.verifyEqual(fig.Pointer, pointer, 'the pointer as it was');
+        end
+
+        function deep_drag_keeps_every_digit(test_case)
+            % At width 1e-40, a drag moves the centre's decimal text by the drag's
+            % offset exactly, to a ten-thousandth of a pixel (SHIFT_CENTER), and keeps
+            % it as text, with the digits a double would lose.
+            center = ["-0.743643887037158704752191506114774", ...
+                "0.131825904205311970493132056385139"];
+            [fig, state] = start_gui(test_case, 'resolution', [120, 80], ...
+                'computation_mode', 'cpu', 'center', center, 'width', 1e-40);
+            before = center_parts(state.center);
+            moved = drag(fig, [0.5, 0.5], [0.3, 0.7]);
+            test_case.assertClass(state.center, 'string', 'still decimal text');
+            after = center_parts(state.center);
+            spacing = 1e-40 ./ (state.resolution - 1) .* ...
+                [1, state.resolution(2) / state.resolution(1)];
+            shift = [-moved(1), moved(2)] .* spacing;
+            for p = 1:2
+                change = java.math.BigDecimal(char(after(p))).subtract( ...
+                    java.math.BigDecimal(char(before(p)))).doubleValue();
+                test_case.verifyEqual(change, shift(p), 'AbsTol', spacing(p) * 1e-4, ...
+                    sprintf('part %d moved by the drag', p));
+            end
+            test_case.verifyEqual(state.width, 1e-40, 'the same width');
+            test_case.verifyGreaterThan(strlength(after(1)), 40, 'every digit kept');
+        end
+
+        function drag_pans_in_movie_mode_too(test_case)
+            % In movie mode, where a click does not zoom, a drag still pans, so the
+            % movie can be aimed; the mouse-move callback stays cleared.
+            [fig, state] = start_gui(test_case, 'resolution', [600, 400], ...
+                'computation_mode', 'cpu');
+            switch_mode(fig, 'Movie');
+            before = {state.center, state.width};
+            moved = drag(fig, [0.5, 0.5], [0.4, 0.5]);
+            test_case.verifyEqual(state.width, before{2}, 'the same width');
+            spacing = before{2} / (state.resolution(1) - 1);
+            test_case.verifyEqual(real(state.center), real(before{1}) - moved(1) * ...
+                spacing, 'AbsTol', 1e-12, 'panned');
+            test_case.verifyEmpty(fig.WindowButtonMotionFcn, 'no mouse-move callback');
+            test_case.verifyEmpty(findall(fig.CurrentAxes, 'Type', 'rectangle'), ...
+                'no zoom rectangle');
+            verify_drawn_frame(test_case, fig, 'after a drag in movie mode');
+        end
+
         function mode_switch_keeps_the_view_and_movie_clicks_do_not_zoom(test_case)
-            % Movie mode takes away both mouse callbacks and the zoom rectangle, so a
-            % click cannot zoom; Explore comes back at the same view, with both (B2.15).
+            % Movie mode takes away the mouse-move callback and the zoom rectangle, and
+            % a click there does not zoom (a drag still pans, EXPLORE_PRESS); Explore
+            % comes back at the same view, with both callbacks (B2.15).
             [fig, state] = start_gui(test_case);
             check_click_zooms(test_case, fig, 'first click');
             check_click_zooms(test_case, fig, 'second click');
@@ -644,7 +744,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                     choose_colour_scale(fig, step{1});  % a redraw in movie mode
                 end
                 label = ['Movie, after ', step{1}];
-                test_case.verifyEmpty(fig.WindowButtonDownFcn, [label, ': button-down callback']);
+                click_middle(fig);  % must not zoom: the view is checked below
                 test_case.verifyEmpty(fig.WindowButtonMotionFcn, [label, ': motion callback']);
                 test_case.verifyEmpty(findall(fig.CurrentAxes, 'Type', 'rectangle'), ...
                     [label, ': a zoom rectangle on the frame']);
@@ -735,8 +835,7 @@ classdef test_mandelbrot < mandelbrot_test_case
             shown = getpixelposition(fig.CurrentAxes);
             fig.CurrentPoint = (shown(1:2) - 1 + [0.3, 0.6] .* shown(3:4)) ./ window(3:4);
             fig.SelectionType = 'normal';
-            callback = fig.WindowButtonDownFcn;
-            verify_fails_in_generate_frame(test_case, @() callback(fig, []), 'a click');
+            verify_fails_in_generate_frame(test_case, @() press_and_release(fig), 'a click');
             test_case.verifyEqual(whole_window(test_case, fig), before, ...
                 'the window after a failed click');
 
@@ -1192,7 +1291,7 @@ classdef test_mandelbrot < mandelbrot_test_case
                     [label, ': drawn pressed, another icon']);
                 test_case.verifyEqual(char(make_movie.Visible), 'on', ...
                     [label, ': Make Movie shown']);
-                test_case.verifyEmpty(fig.WindowButtonDownFcn, [label, ': no click zoom']);
+                click_middle(fig);  % no click zoom: the same frame, below
                 test_case.verifyTrue(isequaln(drawn_frame(test_case, fig), view_frame), ...
                     [label, ': the same frame']);
 
@@ -2975,8 +3074,7 @@ function check_click_zooms(test_case, fig, label)
         [label, ': the click lands 30% across, 40% down the frame']);
     expected_center = complex_at_pixel(pixel, state.center, state.width, state.resolution);
     expected_width = state.zoom_rect_frac * state.width;
-    callback = fig.WindowButtonDownFcn;
-    callback(fig, []);
+    press_and_release(fig);
     test_case.verifyEqual(state.center, expected_center, [label, ': click centre']);
     test_case.verifyEqual(state.width, expected_width, 'RelTol', 4 * eps, ...
         [label, ': click width']);
@@ -3168,4 +3266,56 @@ function close_new_figures(old_figures)
 % CLOSE_NEW_FIGURES  Close every figure not in old_figures.
     figures = findall(groot, 'Type', 'figure');
     delete(figures(~ismember(figures, old_figures)));
+end
+
+function press_and_release(fig)
+% PRESS_AND_RELEASE  Press and let go of the mouse button at fig's CurrentPoint, without moving it.
+%   A left press on the frame zooms only when it is let go (EXPLORE_PRESS), so a click
+%   is the button-down callback and then, if the press installed one, the button-up.
+    press = fig.WindowButtonDownFcn;
+    press(fig, []);
+    release = fig.WindowButtonUpFcn;
+    if ~isempty(release)
+        release(fig, []);
+    end
+end
+
+function click_middle(fig)
+% CLICK_MIDDLE  A left click in the middle of fig's frame (PRESS_AND_RELEASE).
+    window = getpixelposition(fig);
+    shown = getpixelposition(fig.CurrentAxes);
+    fig.CurrentPoint = (shown(1:2) - 1 + 0.5 * shown(3:4)) ./ window(3:4);
+    fig.SelectionType = 'normal';
+    press_and_release(fig);
+end
+
+function [moved, during, pixel] = drag(fig, from, to)
+% DRAG  Press the left button at from, move to to, both fractions of the frame shown
+%   (across from the left, up from the bottom), and let go: the pointer's movement in
+%   frame pixels, [right down]; what the window was while the button was held, a
+%   struct; and the frame pixel it was let go at.
+    window = getpixelposition(fig);
+    shown = getpixelposition(fig.CurrentAxes);
+    at = @(f) (shown(1:2) - 1 + f .* shown(3:4)) ./ window(3:4);
+    state = window_state(fig);
+    fig.SelectionType = 'normal';
+    fig.CurrentPoint = at(from);
+    start = fig.CurrentAxes.CurrentPoint(1, 1:2);
+    press = fig.WindowButtonDownFcn;
+    press(fig, []);
+    fig.CurrentPoint = at(to);
+    pixel = fig.CurrentAxes.CurrentPoint(1, 1:2);  % before the limits move with it
+    moved = pixel - start;
+    motion = fig.WindowButtonMotionFcn;
+    motion(fig, []);
+    rect = 'none';
+    if isscalar(state.zoom_rect) && isgraphics(state.zoom_rect)
+        rect = char(state.zoom_rect.Visible);
+    end
+    during = struct('pointer', fig.Pointer, 'cdata', fig.PointerShapeCData, ...
+        'hotspot', fig.PointerShapeHotSpot, 'rect', rect, ...
+        'xlim', fig.CurrentAxes.XLim, 'ylim', fig.CurrentAxes.YLim);
+    during.computed = {state.center, state.width};
+    release = fig.WindowButtonUpFcn;
+    release(fig, []);
 end

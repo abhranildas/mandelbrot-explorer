@@ -8,8 +8,8 @@ function center = zoom_about_pixel(pixel_coords, center, width, resolution, fact
 %   of the new frame, so the point under the pointer stays under it. The pixel's
 %   offset from the centre, a double, is COMPLEX_AT_PIXEL's, the inverse of FRAME_GRID,
 %   and since the offset is in proportion to the width, the new centre is center +
-%   offset * (1 - factor). Everything comes in as an argument, and nothing else is
-%   read or written.
+%   offset * (1 - factor), added by SHIFT_CENTER. Everything comes in as an argument,
+%   and nothing else is read or written.
 %   The new centre is decimal text, a 1-by-2 string (CENTER_PARTS), every digit kept,
 %   while the new frame is deep (USE_PERTURBATION), and a double otherwise, as a
 %   click leaves it (B3.1). Where it is text, or the centre given was, the sum is
@@ -34,7 +34,7 @@ function center = zoom_about_pixel(pixel_coords, center, width, resolution, fact
 %                 a deep new frame a 1-by-2 string, its parts as decimal text
 %
 % See also COMPLEX_AT_PIXEL, EXPLORE_CLICK, MANDELBROT, USE_PERTURBATION,
-%          CENTER_PARTS, FRAME_SPACING
+%          CENTER_PARTS, FRAME_SPACING, SHIFT_CENTER
 
     columns = resolution(1);
     rows = resolution(2);
@@ -47,34 +47,5 @@ function center = zoom_about_pixel(pixel_coords, center, width, resolution, fact
     if rows > 1
         offset(2) = ((rows + 1) / 2 - pixel_coords(2)) * height / (rows - 1);
     end
-    shift = offset * (1 - factor);
-    new_width = width * factor;
-    [parts, value] = center_parts(center);
-    moved = value + complex(shift(1), shift(2));
-    deep = use_perturbation(moved, new_width, resolution);
-    if isnumeric(center) && ~deep
-        center = moved;
-        return
-    end
-    if isnumeric(center)
-        exact = {java.math.BigDecimal(real(value)), java.math.BigDecimal(imag(value))};
-    else
-        exact = {java.math.BigDecimal(char(parts(1))), java.math.BigDecimal(char(parts(2)))};
-    end
-    decimals = ceil(-log10(frame_spacing(new_width, resolution))) + 4;
-    center = [add_shift(exact{1}, shift(1), decimals), ...
-        add_shift(exact{2}, shift(2), decimals)];
-    if ~deep
-        [~, center] = center_parts(center);  % a shallow frame computes from a double
-    end
-end
-
-function text = add_shift(part, shift, decimals)
-% ADD_SHIFT  part + shift, exactly, rounded to decimals places, as decimal text.
-%   part is a java.math.BigDecimal and shift a double, whose exact binary value is
-%   added; the sum is rounded half to even and written without trailing zeros or an
-%   exponent, as COMPLEX_AT_PIXEL writes a deep point.
-    total = part.add(java.math.BigDecimal(shift));
-    total = total.setScale(decimals, java.math.RoundingMode.HALF_EVEN).stripTrailingZeros();
-    text = string(total.toPlainString());
+    center = shift_center(center, offset * (1 - factor), width * factor, resolution);
 end

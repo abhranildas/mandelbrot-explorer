@@ -11,8 +11,10 @@ function mandelbrot(options)
 %   axes above the row, resolution pixels in size (the layout is below), shows it
 %   centred on the screen and, in 'explore' mode, draws the first frame, width wide at
 %   center, with show_frame, which makes left and right clicks zoom in and out
-%   (explore_click) and the zoom rectangle on the pointer (explore_mouse_move), and the
-%   scroll wheel zooms about the pointer (scroll wheel, below). Every
+%   (explore_click), a drag with the left button held pan the view, the pointer a
+%   closed hand while it does (explore_press), and the zoom rectangle on the pointer
+%   (explore_mouse_move), and the scroll wheel zooms about the pointer (scroll wheel,
+%   below). Every
 %   control starts at the input it sets. The figure's WindowStyle is set to 'normal' on
 %   the figure itself, so that it keeps its size even when the root default WindowStyle
 %   is 'docked'; the root defaults are left alone. Each call opens a window of its own,
@@ -77,7 +79,8 @@ function mandelbrot(options)
 %                        movie's range (set_movie_controls), shows the automatic movie
 %                        length in the movie-time box if movie_seconds is empty, and
 %                        redraws the current frame, which leaves no zoom rectangle and
-%                        no mouse callback, so a click does not zoom (SHOW_FRAME).
+%                        no mouse-move callback, and a click does not zoom, though a
+%                        drag still pans, so the movie can be aimed (SHOW_FRAME).
 %                        Released again, or by the home button, it switches back to
 %                        explore mode: it hides every control movie mode shows and shows
 %                        the zoom menu again, lays the row out as it was, so the
@@ -295,10 +298,10 @@ function mandelbrot(options)
 %                        notch off the frame, or in movie mode, where a click does not
 %                        zoom either, does nothing.
 %     launch hint        not a control: at launch, 'Scroll down or left-click to zoom in,
-%                        scroll up or right-click to zoom out', white on a
+%                        scroll up or right-click to zoom out, drag to pan', white on a
 %                        semi-transparent charcoal box, over the frame near its top,
-%                        centred, on two lines, broken after the comma, on a frame too
-%                        narrow for one (show_launch_hint). It is not a dialog and
+%                        centred, on three lines, broken after each comma, on a frame
+%                        too narrow for one (show_launch_hint). It is not a dialog and
 %                        takes no click, so the window can be used at once; it goes
 %                        after 5 s or on the first mouse press in the window or notch of
 %                        the wheel over the frame, whichever comes first, and with any
@@ -486,7 +489,7 @@ function mandelbrot(options)
 %   The window's state is one EXPLORER_STATE, a handle object made at launch and kept as
 %   the figure's application data 'explorer_state', so getappdata(fig, 'explorer_state')
 %   returns it. The nested callbacks below share it through this function's workspace,
-%   and pass it to show_frame, explore_click and explore_mouse_move, which install the
+%   and pass it to show_frame, explore_press and explore_mouse_move, which install the
 %   mouse callbacks with it; no global variable is used (O2.2). At launch:
 %   resolution        the input; the resolution menu and a resize by hand write it
 %   center            the input, double or decimal text (above); clicks, the scroll
@@ -929,10 +932,10 @@ function mandelbrot(options)
     %   called with these two arguments only.
 
     % The launch hint: 'Scroll down or left-click to zoom in, scroll up or right-click to
-    % zoom out' in white, in the panel's font, on a semi-transparent box of the panel's
-    % charcoal, centred across the frame near its top, in the frame's own axes, on one
-    % line, or on two, broken after the comma, if one line and its box are wider than
-    % the frame, as at 480x360 and below. It is not a dialog: it takes no
+    % zoom out, drag to pan' in white, in the panel's font, on a semi-transparent box of
+    % the panel's charcoal, centred across the frame near its top, in the frame's own
+    % axes, on one line, or on three, broken after each comma, if one line and its box
+    % are wider than the frame, as at 600x400 and below. It is not a dialog: it takes no
     % click (HitTest off, PickableParts none), so a click on it zooms as anywhere on the
     % frame. It goes after 5 s (a single-shot timer) or on the first mouse press in the
     % window (a WindowMousePress listener) or notch of the scroll wheel over the frame
@@ -941,7 +944,7 @@ function mandelbrot(options)
     % in a screenshot, drawn from depth_map, nor in a movie frame, computed afresh.
     function show_launch_hint()
         show_note({'Scroll down or left-click to zoom in,', ...
-            'scroll up or right-click to zoom out'}, 5, 'launch_hint')
+            'scroll up or right-click to zoom out,', 'drag to pan'}, 5, 'launch_hint')
     end
 
     % A note over the frame, in the launch hint's look (above), its text the parts of
@@ -974,7 +977,14 @@ function mandelbrot(options)
         x = extent(1) + [-pad, extent(3) + pad];
         % centred on the text, which is centred on its Position: the axes run down,
         % so Extent's own bottom need not be the box's
-        y = words.Position(2) + [-1, 1] * (abs(extent(4)) / 2 + 0.6 * pad);
+        half = abs(extent(4)) / 2 + 0.6 * pad;
+        % lines that would reach above the frame are moved down until they are 8 pixels
+        % below its top
+        lowest = 0.5 + 8 * per_pixel + half;
+        if words.Position(2) < lowest
+            words.Position(2) = lowest;
+        end
+        y = words.Position(2) + [-1, 1] * half;
         set(box, 'XData', x([1, 2, 2, 1]), 'YData', y([1, 1, 2, 2]));
         launch_hint = [box, words];
         hint_listener = addlistener(fig, 'WindowMousePress', @(~, ~) hide_launch_hint());

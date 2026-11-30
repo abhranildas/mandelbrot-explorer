@@ -11,7 +11,7 @@ function show_frame(state, frame)
 %   log(depth + 1) in its colour mode (FRAME_VALUES): continuous depths in 'smooth'
 %   mode, which take COLOUR_SCALE's most rows, 4096, so their colours run without
 %   contours, or integer ones in 'layered' mode, a row, and a band, for each.
-%   cmap_name is 'hot' at launch, and MANDELBROT's colormap menu sets it. The NaN
+%   cmap_name is 'ember' at launch, and MANDELBROT's colormap menu sets it. The NaN
 %   pixels, the interior of the set, are then painted black by a second, truecolor image
 %   laid over the first and opaque only on them (AlphaData); a frame with no escape is
 %   drawn all black. ESCAPE_COLORMAP never returns a row that is black, nor one that the
@@ -29,12 +29,13 @@ function show_frame(state, frame)
 %   of mode.
 %
 %   In 'explore' mode it also creates a zero-size zoom rectangle, places it with
-%   explore_mouse_move, and sets explore_mouse_move and explore_click, both given state,
-%   as the figure's mouse-move and mouse-button-down callbacks. In 'movie' mode it
-%   clears both, so the rectangle no longer follows the pointer and a click no longer
-%   zooms (B2.15), and it draws no zoom rectangle: imagesc has already deleted the
-%   previous one, so none is left on the frame, and state.zoom_rect is left holding
-%   that deleted handle, which only the cleared callbacks would use.
+%   explore_mouse_move, and sets explore_mouse_move and explore_press, both given state,
+%   as the figure's mouse-move and mouse-button-down callbacks: a click zooms
+%   (EXPLORE_CLICK) and a drag pans. In 'movie' mode it clears the mouse-move callback,
+%   so no rectangle follows the pointer, and keeps explore_press, which there only pans:
+%   a click no longer zooms (B2.15). It draws no zoom rectangle in movie mode: imagesc
+%   has already deleted the previous one, so none is left on the frame, and
+%   state.zoom_rect is left holding that deleted handle, which nothing then uses.
 %
 %   The zoom rectangle is a plain rectangle object (base MATLAB), drawn in the colour of
 %   the imrect it replaces, which needed the Image Processing Toolbox. It is only an
@@ -82,11 +83,12 @@ function show_frame(state, frame)
             'EdgeColor', [72, 72, 248] / 255, 'LineWidth', 0.75);
         explore_mouse_move(state)
         set(fig, 'WindowButtonMotionFcn', @(src, event) explore_mouse_move(state));
-        set(fig, 'WindowButtonDownFcn', @(src, event) explore_click(state));
+        set(fig, 'WindowButtonDownFcn', @(src, event) explore_press(state));
 
     elseif strcmp(state.app_mode, 'movie')
         set(fig, 'WindowButtonMotionFcn', '');
-        set(fig, 'WindowButtonDownFcn', '');  % a click in movie mode must not zoom
+        % a drag pans; a click in movie mode must not zoom, and explore_press sees to it
+        set(fig, 'WindowButtonDownFcn', @(src, event) explore_press(state));
     end
     show_scale_bar(state)
 end
