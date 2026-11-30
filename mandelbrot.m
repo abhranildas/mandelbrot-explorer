@@ -635,7 +635,7 @@ function mandelbrot(options)
 
     % The dock: the controls float over the bottom of the frame on a semi-transparent
     % charcoal plate on the window's bottom edge, its top corners rounded, so the frame shows through it. uicontrols cannot be
-    % transparent, so the plate is a patch, FaceAlpha 0.78, in an axes of its own laid over
+    % transparent, so the plate is a patch, FaceAlpha 0.88, in an axes of its own laid over
     % the frame axes (made after them, so drawn above them), as big as the dock, whose
     % data units are figure pixels; the captions are text in it, transparent too.
     % lay_out_row places and sizes it. It takes no click itself (HitTest off, PickableParts
@@ -644,7 +644,7 @@ function mandelbrot(options)
     dock_axes = axes(fig, 'Units', 'pixels', 'Position', [1, 1, 10, 10], ...
         'XLim', [1, 11], 'YLim', [1, 11], 'Visible', 'off', 'HitTest', 'off', ...
         'PickableParts', 'none', 'HandleVisibility', 'off', 'Tag', 'dock_axes');
-    dock_plate = patch(dock_axes, NaN, NaN, theme.panel, 'FaceAlpha', 0.78, ...
+    dock_plate = patch(dock_axes, NaN, NaN, theme.panel, 'FaceAlpha', 0.88, ...
         'EdgeColor', [1, 1, 1], 'EdgeAlpha', 0.12, 'HitTest', 'off', ...
         'PickableParts', 'none', 'Clipping', 'off', 'Tag', 'dock_plate');
     fig.CurrentAxes = frame_axes;
@@ -1875,7 +1875,7 @@ function mandelbrot(options)
         dock = docks(current, :);
         set(dock_axes, 'Position', dock, 'XLim', dock(1) + [0, dock(3)], ...
             'YLim', dock(2) + [0, dock(4)]);
-        [x, y] = rounded_outline(dock, 10);
+        [x, y] = rounded_outline(dock, 6);
         set(dock_plate, 'XData', x, 'YData', y);
     end
 end
