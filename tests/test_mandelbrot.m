@@ -69,8 +69,8 @@ classdef test_mandelbrot < mandelbrot_test_case
 %   is refused by the arguments block before any window opens. The screenshot button is
 %   pressed with a temporary current folder: its PNG must be the frame read back from
 %   the screen, numbered one past the highest already there, in a folder it makes. The
-%   home button must sit at the left end of the row, the screenshot and Zoom Movie
-%   buttons in the output group after the GPU checkbox, each a flat button whose border
+%   home button must sit at the left end of the row, the full-screen, screenshot and
+%   Zoom Movie buttons with it in the button group at the left, each a flat button whose border
 %   its holder clips (FLAT_BUTTON), and Zoom Movie must look different pressed. The
 %   panel must look as the header of MANDELBROT says: one font at a normal weight,
 %   dark flat fields with light text, grey captions above the controls, 24-pixel
@@ -88,7 +88,7 @@ classdef test_mandelbrot < mandelbrot_test_case
 %   below; pressed, Zoom Movie must show the movie controls just right of it on its
 %   line, Make Movie and then the movie-time box with its 'Seconds' caption, and
 %   released, put every control back where it was. There is no max-depth box. The
-%   full-screen button, first in the output group, must put the shown window in full
+%   full-screen button, second in the button group, must put the shown window in full
 %   screen, the frame filling the screen above the row at the same view, laid out and
 %   drawn, the menu showing its size and a screenshot that size, its icon turned to
 %   arrows pointing in; Escape on the frame or a control other than an edit box, or
@@ -1152,7 +1152,8 @@ classdef test_mandelbrot < mandelbrot_test_case
 
         function zoom_movie_button_switches_modes_both_ways(test_case)
             % One toggle button with a movie-camera icon, tooltip 'Zoom movie', in the
-            % output group after the GPU checkbox, just right of the screenshot button,
+            % button group at the left, before the GPU checkbox, just right of the
+            % screenshot button,
             % in place of the Explore / Movie radio buttons: released at launch, in
             % explore mode; pressed, drawn white on the accent blue, movie mode, with the
             % movie controls and 'Make Movie' shown and no click callback; released
@@ -1170,13 +1171,13 @@ classdef test_mandelbrot < mandelbrot_test_case
                 'no Explore or Movie button');
             seen = getpixelposition(toggle.Parent);  % its holder, the button as seen
             gpu = getpixelposition(find_control(fig, 'set_gpu_mode'));
-            test_case.verifyGreaterThan(seen(1), gpu(1) + gpu(3), 'right of the GPU checkbox');
+            test_case.verifyLessThan(seen(1) + seen(3), gpu(1), 'left of the GPU checkbox');
             camera = getpixelposition(find_control(fig, 'save_screenshot').Parent);
             beside = seen(1) - (camera(1) + camera(3));
             test_case.verifyGreaterThanOrEqual(beside, 0, 'right of the screenshot button');
             test_case.verifyLessThanOrEqual(beside, 8, 'just right of it');
-            test_case.verifyGreaterThan(camera(1), gpu(1) + gpu(3), ...
-                'the screenshot button right of the GPU checkbox');
+            test_case.verifyLessThan(camera(1) + camera(3), gpu(1), ...
+                'the screenshot button left of the GPU checkbox');
             make_movie = find_control(fig, 'make_movie_callback');
             test_case.verifyEqual(make_movie.String, 'Make Movie', 'Make Movie''s label');
             test_case.verifyEmpty(findall(fig, 'Type', 'uicontrol', 'String', 'GO!'), ...
@@ -2279,8 +2280,8 @@ classdef test_mandelbrot < mandelbrot_test_case
         end
 
         function full_screen_button_fills_the_screen_and_goes_back(test_case)
-            % The full-screen button, first in the output group, right of the GPU
-            % checkbox and just left of the screenshot button, puts the window in full
+            % The full-screen button, in the button group at the left, just right of
+            % home and just left of the screenshot button, puts the window in full
             % screen: the frame takes the screen's width, and its height less the row's,
             % at the same centre and width, drawn and laid out with its scale bar, the
             % menu showing the size, and the icon turns to arrows pointing in; a
@@ -2301,7 +2302,9 @@ classdef test_mandelbrot < mandelbrot_test_case
             seen = getpixelposition(button.Parent);
             gpu = getpixelposition(find_control(fig, 'set_gpu_mode'));
             camera = getpixelposition(find_control(fig, 'save_screenshot').Parent);
-            test_case.verifyGreaterThan(seen(1), gpu(1) + gpu(3), 'right of the GPU checkbox');
+            home = getpixelposition(find_control(fig, 'go_home').Parent);
+            test_case.verifyLessThan(seen(1) + seen(3), gpu(1), 'left of the GPU checkbox');
+            test_case.verifyGreaterThan(seen(1), home(1) + home(3), 'right of home');
             beside = camera(1) - (seen(1) + seen(3));
             test_case.verifyGreaterThanOrEqual(beside, 0, 'left of the screenshot button');
             test_case.verifyLessThanOrEqual(beside, 8, 'just left of it');

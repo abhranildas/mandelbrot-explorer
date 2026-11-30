@@ -16,10 +16,11 @@ function cdata = button_icon(name, colour, background, plate)
 %   toggle button. 'home' is a house, a roof and walls in one outline with a door;
 %   'camera' a still camera, a rounded body with a hump on top and a round lens;
 %   'movie' a video camera, a rounded body with a triangle to its right;
-%   'full_screen' four diagonal arrows pointing out, each from near the middle to a
-%   corner, its head there, to enter full screen; and 'exit_full_screen' the same four
-%   arrows pointing in, from the corners, their heads near the middle, to leave it.
-%   They replaced four corner brackets, which did not read as full screen.
+%   'full_screen' two diagonal arrows pointing out, from near the middle to the top
+%   right and bottom left corners, their heads there, to enter full screen; and
+%   'exit_full_screen' the same two arrows pointing in, their heads near the middle,
+%   to leave it. They replaced four corner brackets, which did not read as full
+%   screen, and then four arrows, which looked too big beside the other icons.
 %
 % Inputs
 %   name        'home', 'camera', 'movie', 'full_screen' or 'exit_full_screen'
@@ -78,18 +79,19 @@ function cdata = button_icon(name, colour, background, plate)
 end
 
 function d = corner_arrows_distance(x, y, outward)
-% CORNER_ARROWS_DISTANCE  Each point's distance to four diagonal arrows, one per corner.
-%   Each arrow runs along a diagonal between a corner of the glyph, 2.5 units in from
-%   the grid's edge, and a point 9.25 units in from that edge, 2.75 from the middle
-%   along each axis, so the four shafts stay apart there. Its head is an L with arms 5
-%   units long, along the edges' directions: at the corner, pointing out, with outward
+% CORNER_ARROWS_DISTANCE  Each point's distance to two diagonal arrows, top right and bottom left.
+%   Each arrow runs along the rising diagonal between a corner of the glyph, 3 units
+%   in from the grid's edge, and a point 10.5 units in from that edge, 1.5 from the
+%   middle along each axis, so the two shafts stay apart there. Two arrows rather than
+%   four, which crowded the 24 pixels into a blot. Its head is an L with arms 6 units
+%   long, along the edges' directions: at the corner, pointing out, with outward
 %   true, to enter full screen; at the inner end, pointing in, with outward false, to
 %   leave it. The joins are round, as every polyline's is.
-    edge = 2.5;  % the corners' distance in from the grid's edge, units
-    inner = 9.25;  % the inner ends' distance in from it
-    arm = 5;  % each arm of a head
+    edge = 3;  % the corners' distance in from the grid's edge, units
+    inner = 10.5;  % the inner ends' distance in from it
+    arm = 6;  % each arm of a head
     d = inf(size(x));
-    for corner = [edge, edge; 24 - edge, edge; 24 - edge, 24 - edge; edge, 24 - edge]'
+    for corner = [24 - edge, edge; edge, 24 - edge]'
         towards = sign(12 - corner');  % from the corner towards the middle, [across down]
         outer_end = corner';
         inner_end = outer_end + towards * (inner - edge);

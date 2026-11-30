@@ -84,14 +84,16 @@ classdef test_button_icon < mandelbrot_test_case
                 alpha = icon_alpha(button_icon(names{k}, theme.icon, theme.panel), ...
                     theme.icon, theme.panel);
                 alpha = alpha(:, :, 1);
-                test_case.verifyEqual(fliplr(alpha), alpha, 'AbsTol', 1e-12, names{k});
-                test_case.verifyEqual(flipud(alpha), alpha, 'AbsTol', 1e-12, names{k});
-                test_case.verifyEqual(rot90(alpha), alpha, 'AbsTol', 1e-12, names{k});
-                test_case.verifyLessThan(max(alpha(12:13, 12:13), [], 'all'), 0.02, ...
-                    [names{k}, ': the middle clear']);
-                corner = alpha(1:7, 1:7);  % the top-left corner's arrow, as each is
+                test_case.verifyEqual(rot90(alpha, 2), alpha, 'AbsTol', 1e-12, names{k});
+                test_case.verifyEqual(alpha', fliplr(flipud(alpha))', 'AbsTol', 1e-12, ...
+                    names{k});
+                test_case.verifyLessThan(max(alpha([12, 13], [12, 13]) .* [1, 0; 0, 1], [], 'all'), ...
+                    0.02, [names{k}, ': the middle clear across the arrows']);
+                test_case.verifyLessThan(max(alpha(1:6, 1:6), [], 'all'), 0.02, ...
+                    [names{k}, ': the top-left corner clear: two arrows, not four']);
+                corner = alpha(1:7, 18:24);  % the top-right corner's arrow, as each is
                 corners(k) = sum(corner(:));
-                middle = alpha(8:12, 8:12);  % the top-left quarter of the middle
+                middle = alpha(8:12, 13:17);  % the top-right quarter of the middle
                 middles(k) = sum(middle(:));
             end
             test_case.verifyGreaterThan(corners(1), corners(2), 'heads at the corners');
